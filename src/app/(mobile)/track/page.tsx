@@ -9,6 +9,7 @@ import { useDailyLog } from '@/hooks/use-daily-log'
 import { useFavorites } from '@/hooks/use-favorites'
 import { useDailySummary } from '@/hooks/use-daily-summary'
 import {
+  ApiClientError,
   apiClient,
   createIdempotencyKey,
   getUserErrorMessage,
@@ -177,13 +178,17 @@ export default function TrackPage() {
             }),
           onFailure: (err) => {
             if (isAuthLossError(err)) return
+            // A missing food or meal stays missing, so offer no retry for it
+            const permanent = err instanceof ApiClientError && !err.retryable
             toast.error(getUserErrorMessage(err, 'Unable to restore entry. Please try again.'), {
-              action: {
-                label: 'Retry',
-                onClick: () => {
-                  void undoDelete()
-                },
-              },
+              action: permanent
+                ? undefined
+                : {
+                    label: 'Retry',
+                    onClick: () => {
+                      void undoDelete()
+                    },
+                  },
             })
           },
         })

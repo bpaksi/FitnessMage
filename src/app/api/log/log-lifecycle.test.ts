@@ -154,6 +154,14 @@ describe('restoring a deleted entry', () => {
     expect(await res.json()).toMatchObject({ id: ENTRY })
   })
 
+  it('rejects a half-filled snapshot', async () => {
+    const partial = {
+      ...restorePayload({ ...mealEntry, base_servings: null, base_calories: null, base_protein: null, base_carbs: null, base_fat: null }),
+      base_servings: 1,
+    }
+    expect((await restore(request('POST', partial))).status).toBe(400)
+  })
+
   it('explains that a deleted saved meal cannot be restored, and writes nothing', async () => {
     const fake = database({ data: null })
 

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from
 import { SUPABASE_STUB } from './supabase-stub'
 
 const migrationsDir = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url))
-const SNAPSHOT = '20261231000000_log_original_nutrition.sql'
+const SNAPSHOT = '20261231000200_log_original_nutrition.sql'
 
 const USER = '00000000-0000-4000-8000-00000000000a'
 const FOOD = '10000000-0000-4000-8000-00000000000a'

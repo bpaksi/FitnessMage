@@ -30,6 +30,12 @@ const restoreSchema = z
     base_fat: amount.optional(),
   })
   .refine((e) => (e.food_id === null) !== (e.meal_id === null), 'Exactly one of food_id or meal_id is required.')
+  // A partial snapshot would be completed from the scaled values and skew later edits
+  .refine((e) => {
+    const given = [e.base_servings, e.base_calories, e.base_protein, e.base_carbs, e.base_fat]
+      .filter((v) => v !== undefined).length
+    return given === 0 || given === 5
+  }, 'Original nutrition must be complete or omitted.')
 
 /**
  * Puts a deleted entry back as it was: same id, time, type and values. Nothing

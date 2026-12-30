@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { AmountInput } from '@/components/mobile/amount-input'
+import { scaleLogEntry } from '@/lib/utils/log-scale'
 import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import type { DailyLogEntry, MealType } from '@/lib/types/log'
 
@@ -46,9 +47,8 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
 
   if (!entry) return null
 
-  const baseCalories =
-    entry.servings > 0 ? Number(entry.calories) / entry.servings : 0
-  const previewCals = Math.round(baseCalories * servings)
+  // Same scaling as the save, so the preview matches what gets stored
+  const previewCals = Math.round(scaleLogEntry(entry, servings).calories)
 
   // Use the food's serving_size for amount mode; meals fall back to servings stepper
   const servingSizeForInput = entry.food?.serving_size ?? null
