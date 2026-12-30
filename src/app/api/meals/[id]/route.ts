@@ -1,5 +1,5 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { NotFoundError, mapPostgrestError } from '@/lib/api/errors'
+import { ConflictError, NotFoundError, mapPostgrestError } from '@/lib/api/errors'
 import { handleApiError, ok } from '@/lib/api/response'
 import { parseBody, withUser } from '@/lib/api/route-helpers'
 import { foodIdSchema } from '@/lib/foods/schema'
@@ -56,9 +56,16 @@ export async function DELETE(
     const { supabase } = await resolveUser(request)
     const { id } = await params
 
-    // Ingredients go with it (ON DELETE CASCADE), in the same transaction
+    // One statement: meal_foods cascade with the meal. A logged meal cannot be
+    // deleted (the log requires its reference), so it keeps its ingredients.
     const { error: dbError } = await supabase.from('meals').delete().eq('id', id)
     if (dbError) {
+      if (dbError.code === '23514') {
+        throw new ConflictError(
+          "This meal is in your food log, so it can't be deleted.",
+          { cause: dbError },
+        )
+      }
       throw mapPostgrestError(dbError, {
         notFoundMessage: 'Meal not found.',
         fallbackMessage: 'Unable to delete meal right now.',

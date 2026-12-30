@@ -20,6 +20,12 @@ export interface DailyLogEntry {
   carbs: number
   fat: number
   logged_at: string
+  /** Values the entry was created with; edits scale from these. */
+  base_servings?: number | null
+  base_calories?: number | null
+  base_protein?: number | null
+  base_carbs?: number | null
+  base_fat?: number | null
   food?: {
     id: string
     name: string

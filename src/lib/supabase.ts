@@ -36,6 +36,11 @@ export type Database = {
     Tables: {
       daily_log: {
         Row: {
+          base_calories: number | null
+          base_carbs: number | null
+          base_fat: number | null
+          base_protein: number | null
+          base_servings: number | null
           calories: number
           carbs: number
           date: string
@@ -50,6 +55,11 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          base_calories?: number | null
+          base_carbs?: number | null
+          base_fat?: number | null
+          base_protein?: number | null
+          base_servings?: number | null
           calories?: number
           carbs?: number
           date: string
@@ -64,6 +74,11 @@ export type Database = {
           user_id: string
         }
         Update: {
+          base_calories?: number | null
+          base_carbs?: number | null
+          base_fat?: number | null
+          base_protein?: number | null
+          base_servings?: number | null
           calories?: number
           carbs?: number
           date?: string

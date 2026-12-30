@@ -6,8 +6,7 @@ import {
   parseJsonObject,
 } from '@/lib/api/errors'
 import { handleApiError, ok } from '@/lib/api/response'
-import { calculateMacros } from '@/lib/utils/macro-calc'
-import type { Food } from '@/lib/types/food'
+import { scaleLogEntry, type ScalableEntry } from '@/lib/utils/log-scale'
 import type { MealType } from '@/lib/types/log'
 
 const VALID_MEAL_TYPES = new Set<MealType>(['breakfast', 'lunch', 'dinner', 'snack'])
@@ -42,7 +41,7 @@ export async function PATCH(
     // Get current entry
     const { data: entry, error: entryError } = await supabase
       .from('daily_log')
-      .select('*, food:foods(*)')
+      .select('*')
       .eq('id', id)
       .eq('user_id', userId)
       .maybeSingle()
@@ -58,22 +57,11 @@ export async function PATCH(
 
     const updates: Record<string, unknown> = {}
 
+    // Food and saved-meal entries scale the same way: from the entry's own
+    // original snapshot, so later library changes never rewrite it.
     if (typeof body.servings === 'number') {
       updates.servings = body.servings
-      if (entry.food) {
-        const food = entry.food as unknown as Food
-        const macros = calculateMacros(food, body.servings)
-        updates.calories = macros.calories
-        updates.protein = macros.protein
-        updates.carbs = macros.carbs
-        updates.fat = macros.fat
-      } else if (entry.servings > 0) {
-        const ratio = body.servings / entry.servings
-        updates.calories = Math.round(Number(entry.calories) * ratio * 100) / 100
-        updates.protein = Math.round(Number(entry.protein) * ratio * 100) / 100
-        updates.carbs = Math.round(Number(entry.carbs) * ratio * 100) / 100
-        updates.fat = Math.round(Number(entry.fat) * ratio * 100) / 100
-      }
+      Object.assign(updates, scaleLogEntry(entry as unknown as ScalableEntry, body.servings))
     }
 
     if (typeof body.meal_type === 'string') {

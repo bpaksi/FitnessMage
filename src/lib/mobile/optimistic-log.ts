@@ -1,4 +1,5 @@
 import type { DailyLogEntry, DailySummary, MealType } from '@/lib/types/log'
+import { scaleLogEntry } from '@/lib/utils/log-scale'
 
 export const dailyLogKey = (date: string) => `/api/log?date=${date}`
 export const dailySummaryKey = (date: string) => `/api/log/daily?date=${date}`
@@ -168,15 +169,11 @@ export function computeEditedEntry(
   servings: number,
   mealType: MealType,
 ): DailyLogEntry {
-  const ratio = entry.servings > 0 ? servings / entry.servings : 1
   return {
     ...entry,
     servings,
     meal_type: mealType,
-    calories: Math.round(Number(entry.calories) * ratio * 100) / 100,
-    protein: Math.round(Number(entry.protein) * ratio * 100) / 100,
-    carbs: Math.round(Number(entry.carbs) * ratio * 100) / 100,
-    fat: Math.round(Number(entry.fat) * ratio * 100) / 100,
+    ...scaleLogEntry(entry, servings),
   }
 }
 
