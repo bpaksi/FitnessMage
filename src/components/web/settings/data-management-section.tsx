@@ -20,29 +20,29 @@ export function DataManagementSection({
 
   return (
     <>
-      <Card className="border-[#1e293b] bg-[#0f172a]">
+      <Card className="border-border bg-card">
         <CardHeader>
-          <CardTitle className="text-base text-[#f8fafc]">Data Management</CardTitle>
+          <CardTitle className="text-base text-foreground">Data Management</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <Button
             variant="outline"
-            className="border-[#1e293b] text-[#94a3b8] hover:bg-[#1e293b]"
+            className="text-muted-foreground hover:bg-secondary"
           >
             Export Data
           </Button>
-          <Separator className="bg-[#1e293b]" />
+          <Separator className="bg-secondary" />
           <div className="space-y-3">
             <Button
               variant="outline"
-              className="border-red-500/30 text-red-400 hover:bg-red-500/10"
+              className="border-destructive/40 text-destructive hover:bg-destructive/10"
               onClick={() => setDeleteAllOpen(true)}
             >
               Delete All Data
             </Button>
             <Button
               variant="outline"
-              className="border-red-500/30 text-red-400 hover:bg-red-500/10"
+              className="border-destructive/40 text-destructive hover:bg-destructive/10"
               onClick={() => setDeleteAccountOpen(true)}
             >
               Delete Account

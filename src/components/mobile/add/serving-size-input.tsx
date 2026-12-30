@@ -67,16 +67,17 @@ export function ServingSizeInput({ value, onChange }: ServingSizeInputProps) {
           value={quantity}
           onChange={(e) => update(e.target.value, unit)}
           placeholder="1"
-          className="flex-1 border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+          aria-label="Quantity"
+          className="flex-1 bg-background text-foreground"
           inputMode="decimal"
         />
         <Select value={unit} onValueChange={(u) => update(quantity, u)}>
-          <SelectTrigger className="w-28 border-[#1e293b] bg-[#020817] text-[#f8fafc]">
+          <SelectTrigger aria-label="Serving unit" className="w-28 bg-background text-foreground">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent position="popper" side="bottom" className="border-[#1e293b] bg-[#0f172a]">
+          <SelectContent position="popper" side="bottom" className="border-border bg-card">
             {UNITS.map((u) => (
-              <SelectItem key={u} value={u} className="text-[#f8fafc]">
+              <SelectItem key={u} value={u} className="text-foreground">
                 {u}
               </SelectItem>
             ))}
@@ -90,10 +91,11 @@ export function ServingSizeInput({ value, onChange }: ServingSizeInputProps) {
             key={frac}
             type="button"
             onClick={() => update(frac, unit)}
-            className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
+            aria-pressed={quantity === frac}
+            className={`min-h-11 min-w-11 rounded-full border px-2.5 py-1 text-xs transition-colors ${
               quantity === frac
-                ? 'border-[#3b82f6] bg-[#3b82f6]/20 text-[#3b82f6]'
-                : 'border-[#1e293b] text-[#94a3b8] hover:border-[#3b82f6]/50'
+                ? 'border-primary bg-primary/20 text-primary'
+                : 'border-input text-muted-foreground hover:border-primary/50'
             }`}
           >
             {frac}

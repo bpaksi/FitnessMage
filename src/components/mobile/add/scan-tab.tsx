@@ -25,7 +25,7 @@ const QrScanner = dynamic(
         return null
       },
     })),
-  { ssr: false, loading: () => <div className="flex items-center justify-center bg-black text-sm text-[#64748b]" style={{ height: '60svh' }}>Starting camera...</div> },
+  { ssr: false, loading: () => <div className="flex items-center justify-center bg-black text-sm text-muted-foreground" style={{ height: '60svh' }}>Starting camera...</div> },
 )
 
 interface DSLDCandidate {
@@ -146,12 +146,12 @@ export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCanc
 
   if (dsldSelection) {
     return (
-      <div className="rounded-lg border border-[#1e293b] bg-[#0f172a] p-4">
+      <div className="rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-2">
-          <Pill size={16} className="shrink-0 text-[#a78bfa]" />
+          <Pill size={16} className="shrink-0 text-supplement" />
           <div className="min-w-0">
-            <p className="text-sm font-medium text-[#f8fafc]">Select supplement</p>
-            <p className="text-xs text-[#64748b]">{dsldSelection.off_name}</p>
+            <p className="text-sm font-medium text-foreground">Select supplement</p>
+            <p className="text-xs text-muted-foreground">{dsldSelection.off_name}</p>
           </div>
         </div>
 
@@ -170,14 +170,14 @@ export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCanc
               key={c.id}
               onClick={() => void selectCandidate(c.id)}
               disabled={selectingId !== null}
-              className="w-full rounded-md border border-[#1e293b] p-3 text-left transition-colors active:bg-[#1e293b] disabled:opacity-50"
+              className="w-full rounded-md border border-border p-3 text-left transition-colors active:bg-secondary disabled:opacity-50"
             >
-              <p className="text-sm text-[#f8fafc]">{c.fullName}</p>
-              <p className="text-xs text-[#64748b]">{c.brandName}</p>
+              <p className="text-sm text-foreground">{c.fullName}</p>
+              <p className="text-xs text-muted-foreground">{c.brandName}</p>
               {selectingId === c.id && (
                 <div className="mt-1.5 flex items-center gap-1.5">
-                  <div className="h-3 w-3 animate-spin rounded-full border border-[#3b82f6] border-t-transparent" />
-                  <span className="text-xs text-[#64748b]">Loading...</span>
+                  <div className="h-3 w-3 animate-spin rounded-full border border-primary border-t-transparent" />
+                  <span className="text-xs text-muted-foreground">Loading...</span>
                 </div>
               )}
             </button>
@@ -192,13 +192,13 @@ export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCanc
               setCandidateError(null)
               setLastScannedCode('')
             }}
-            className="flex-1 border-[#1e293b] text-[#94a3b8]"
+            className="flex-1 text-muted-foreground"
           >
             Scan again
           </Button>
           <Button
             onClick={() => onManualEntry(dsldSelection.barcode)}
-            className="flex-1 bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+            className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             Enter manually
           </Button>
@@ -221,18 +221,18 @@ export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCanc
       : 'Try holding the camera steady with the barcode inside the rectangle'
 
     return (
-      <div className="rounded-lg border border-[#1e293b] bg-[#0f172a] p-4">
+      <div className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-col items-center py-4">
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-[#64748b]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
           </svg>
-          <p className="mt-3 text-sm font-medium text-[#f8fafc]">{title}</p>
+          <p className="mt-3 text-sm font-medium text-foreground">{title}</p>
           {lastScannedCode && (
-            <p className="mt-1.5 rounded bg-[#020817] px-2.5 py-1 font-mono text-xs text-[#94a3b8] tabular-nums">
+            <p className="mt-1.5 rounded bg-background px-2.5 py-1 font-mono text-xs text-muted-foreground tabular-nums">
               {lastScannedCode}
             </p>
           )}
-          <p className="mt-1 text-center text-xs text-[#64748b]">{subtitle}</p>
+          <p className="mt-1 text-center text-xs text-muted-foreground">{subtitle}</p>
         </div>
 
         <div className="mt-2 flex gap-2">
@@ -241,7 +241,7 @@ export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCanc
               variant="outline"
               onClick={() => void lookupBarcode(lastScannedCode, { force: true })}
               disabled={loading}
-              className="flex-1 border-[#1e293b] text-[#f8fafc]"
+              className="flex-1 text-foreground"
             >
               {loading ? 'Retrying...' : 'Retry'}
             </Button>
@@ -253,14 +253,14 @@ export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCanc
                 setTimedOut(false)
                 setLastScannedCode('')
               }}
-              className="flex-1 border-[#1e293b] text-[#94a3b8]"
+              className="flex-1 text-muted-foreground"
             >
               Try again
             </Button>
           )}
           <Button
             onClick={() => onManualEntry(lastScannedCode || undefined)}
-            className="flex-1 bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+            className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
           >
             Enter manually
           </Button>
@@ -272,26 +272,26 @@ export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCanc
   return (
     <div className="space-y-4">
       {cameraError ? (
-        <div className="rounded-lg border border-[#1e293b] bg-[#0f172a] p-6 text-center">
-          <p className="mb-3 text-sm text-[#64748b]">{cameraError}</p>
+        <div className="rounded-lg border border-border bg-card p-6 text-center">
+          <p className="mb-3 text-sm text-muted-foreground">{cameraError}</p>
           <div className="flex gap-2">
             <Input
               placeholder="Enter barcode"
               value={manualBarcode}
               onChange={(e) => setManualBarcode(e.target.value)}
-              className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+              className="bg-background text-foreground"
             />
             <Button
               onClick={() => void lookupBarcode(manualBarcode)}
               disabled={!manualBarcode}
-              className="bg-[#3b82f6] text-white"
+              className="bg-primary text-primary-foreground"
             >
               Look Up
             </Button>
           </div>
           <button
             onClick={onCancel}
-            className="mt-3 text-sm text-[#64748b] hover:text-[#94a3b8]"
+            className="mt-3 min-h-11 px-4 text-sm text-muted-foreground hover:text-foreground"
           >
             Cancel
           </button>
@@ -305,7 +305,7 @@ export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCanc
           />
           <button
             onClick={onCancel}
-            className="block w-full text-center text-sm text-[#64748b] hover:text-[#94a3b8]"
+            className="block min-h-11 w-full text-center text-sm text-muted-foreground hover:text-foreground"
           >
             Cancel
           </button>
@@ -314,7 +314,7 @@ export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCanc
 
       {loading && (
         <div className="flex items-center justify-center py-4">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#3b82f6] border-t-transparent" />
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         </div>
       )}
     </div>

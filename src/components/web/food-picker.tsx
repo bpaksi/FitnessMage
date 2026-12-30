@@ -17,13 +17,13 @@ function FoodResultItem({ food, onSelect }: { food: Food; onSelect: (food: Food)
   return (
     <button
       onClick={() => onSelect(food)}
-      className="w-full rounded-md border border-[#1e293b] p-3 text-left transition-colors hover:bg-[#020817]"
+      className="w-full rounded-md border border-border p-3 text-left transition-colors hover:bg-background"
     >
-      <p className="text-sm font-medium text-[#f8fafc]">
+      <p className="text-sm font-medium text-foreground">
         {food.name} ({food.serving_size})
       </p>
-      {food.brand && <p className="text-xs text-[#64748b]">{food.brand}</p>}
-      <div className="mt-1 flex gap-3 text-xs text-[#94a3b8]">
+      {food.brand && <p className="text-xs text-muted-foreground">{food.brand}</p>}
+      <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
         <span>{food.calories} cal</span>
         <span>{food.protein}g P</span>
         <span>{food.carbs}g C</span>
@@ -67,22 +67,22 @@ function SearchPanel({ onSelect }: { onSelect: (food: Food) => void }) {
   return (
     <div className="space-y-3">
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748b]" />
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           placeholder="Search by name or brand..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="border-[#1e293b] bg-[#020817] pl-9 text-[#f8fafc]"
+          className="bg-background pl-9 text-foreground"
           autoFocus
         />
       </div>
       <div className="space-y-2">
-        {searching && <p className="py-4 text-center text-sm text-[#64748b]">Searching...</p>}
+        {searching && <p className="py-4 text-center text-sm text-muted-foreground">Searching...</p>}
         {!searching && searchError && (
-          <p role="alert" className="py-4 text-center text-sm text-[#f59e0b]">{searchError}</p>
+          <p role="alert" className="py-4 text-center text-sm text-warning">{searchError}</p>
         )}
         {!searching && !searchError && query.length >= 2 && results.length === 0 && (
-          <p className="py-4 text-center text-sm text-[#64748b]">No foods found</p>
+          <p className="py-4 text-center text-sm text-muted-foreground">No foods found</p>
         )}
         {results.map((food) => (
           <FoodResultItem key={food.id} food={food} onSelect={onSelect} />
@@ -103,13 +103,13 @@ function FavoritesPanel({ onSelect }: { onSelect: (food: Food) => void }) {
       .finally(() => setLoading(false))
   }, [])
 
-  if (loading) return <p className="py-4 text-center text-sm text-[#64748b]">Loading...</p>
+  if (loading) return <p className="py-4 text-center text-sm text-muted-foreground">Loading...</p>
 
   if (favorites.length === 0) {
     return (
       <div className="py-8 text-center">
-        <Star className="mx-auto mb-2 h-6 w-6 text-[#64748b]" />
-        <p className="text-sm text-[#64748b]">No favorite foods yet</p>
+        <Star className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">No favorite foods yet</p>
       </div>
     )
   }
@@ -134,13 +134,13 @@ function RecentPanel({ onSelect }: { onSelect: (food: Food) => void }) {
       .finally(() => setLoading(false))
   }, [])
 
-  if (loading) return <p className="py-4 text-center text-sm text-[#64748b]">Loading...</p>
+  if (loading) return <p className="py-4 text-center text-sm text-muted-foreground">Loading...</p>
 
   if (recent.length === 0) {
     return (
       <div className="py-8 text-center">
-        <Clock className="mx-auto mb-2 h-6 w-6 text-[#64748b]" />
-        <p className="text-sm text-[#64748b]">No recently logged foods</p>
+        <Clock className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">No recently logged foods</p>
       </div>
     )
   }
@@ -210,75 +210,75 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
     <form onSubmit={handleSubmit} className="space-y-3 pr-1">
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
-          <Label className="text-xs text-[#94a3b8]">Name</Label>
-          <Input
+          <Label htmlFor="picker-food-name" className="text-xs text-muted-foreground">Name</Label>
+          <Input id="picker-food-name"
             value={form.name}
             onChange={(e) => updateField('name', e.target.value)}
-            className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+            className="bg-background text-foreground"
             placeholder="e.g. Grilled Chicken"
           />
         </div>
         <div>
-          <Label className="text-xs text-[#94a3b8]">Brand</Label>
-          <Input
+          <Label htmlFor="picker-food-brand" className="text-xs text-muted-foreground">Brand</Label>
+          <Input id="picker-food-brand"
             value={form.brand}
             onChange={(e) => updateField('brand', e.target.value)}
-            className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+            className="bg-background text-foreground"
             placeholder="Optional"
           />
         </div>
         <div>
-          <Label className="text-xs text-[#94a3b8]">Serving Size</Label>
-          <Input
+          <Label htmlFor="picker-food-serving-size" className="text-xs text-muted-foreground">Serving Size</Label>
+          <Input id="picker-food-serving-size"
             value={form.serving_size}
             onChange={(e) => updateField('serving_size', e.target.value)}
-            className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+            className="bg-background text-foreground"
             placeholder="e.g. 100g"
           />
         </div>
       </div>
       <div className="grid grid-cols-4 gap-2">
         <div>
-          <Label className="text-xs text-[#94a3b8]">Calories</Label>
-          <Input
+          <Label htmlFor="picker-food-calories" className="text-xs text-muted-foreground">Calories</Label>
+          <Input id="picker-food-calories"
             type="number"
             value={form.calories}
             onChange={(e) => updateField('calories', e.target.value)}
-            className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+            className="bg-background text-foreground"
           />
         </div>
         <div>
-          <Label className="text-xs text-[#94a3b8]">Protein</Label>
-          <Input
+          <Label htmlFor="picker-food-protein" className="text-xs text-muted-foreground">Protein</Label>
+          <Input id="picker-food-protein"
             type="number"
             value={form.protein}
             onChange={(e) => updateField('protein', e.target.value)}
-            className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+            className="bg-background text-foreground"
           />
         </div>
         <div>
-          <Label className="text-xs text-[#94a3b8]">Carbs</Label>
-          <Input
+          <Label htmlFor="picker-food-carbs" className="text-xs text-muted-foreground">Carbs</Label>
+          <Input id="picker-food-carbs"
             type="number"
             value={form.carbs}
             onChange={(e) => updateField('carbs', e.target.value)}
-            className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+            className="bg-background text-foreground"
           />
         </div>
         <div>
-          <Label className="text-xs text-[#94a3b8]">Fat</Label>
-          <Input
+          <Label htmlFor="picker-food-fat" className="text-xs text-muted-foreground">Fat</Label>
+          <Input id="picker-food-fat"
             type="number"
             value={form.fat}
             onChange={(e) => updateField('fat', e.target.value)}
-            className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+            className="bg-background text-foreground"
           />
         </div>
       </div>
       <Button
         type="submit"
         disabled={saving}
-        className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+        className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
       >
         {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PenLine className="mr-2 h-4 w-4" />}
         Create & Add
@@ -292,17 +292,17 @@ export function FoodPicker({ onSelect }: FoodPickerProps) {
 
   return (
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList className="grid w-full grid-cols-4 bg-[#020817]">
-        <TabsTrigger value="search" className="text-xs data-[state=active]:bg-[#1e293b]">
+      <TabsList className="grid w-full grid-cols-4 bg-background">
+        <TabsTrigger value="search" className="text-xs data-[state=active]:bg-secondary">
           Search
         </TabsTrigger>
-        <TabsTrigger value="favorites" className="text-xs data-[state=active]:bg-[#1e293b]">
+        <TabsTrigger value="favorites" className="text-xs data-[state=active]:bg-secondary">
           Favorites
         </TabsTrigger>
-        <TabsTrigger value="recent" className="text-xs data-[state=active]:bg-[#1e293b]">
+        <TabsTrigger value="recent" className="text-xs data-[state=active]:bg-secondary">
           Recent
         </TabsTrigger>
-        <TabsTrigger value="manual" className="text-xs data-[state=active]:bg-[#1e293b]">
+        <TabsTrigger value="manual" className="text-xs data-[state=active]:bg-secondary">
           Manual
         </TabsTrigger>
       </TabsList>

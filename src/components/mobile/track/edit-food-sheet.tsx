@@ -63,13 +63,13 @@ export function EditFoodSheet({ entry, open, onClose, onSaved }: EditFoodSheetPr
     }
   }
 
-  const inputClass = 'border-[#1e293b] bg-[#020817] text-[#f8fafc]'
+  const inputClass = 'bg-background text-foreground'
 
   return (
     <Drawer open={open} onOpenChange={(o) => !o && !saving && onClose()}>
-      <DrawerContent className="border-[#1e293b] bg-[#0f172a]">
+      <DrawerContent className="border-border bg-card">
         <DrawerHeader>
-          <DrawerTitle className="text-[#f8fafc]">Edit Food</DrawerTitle>
+          <DrawerTitle className="text-foreground">Edit Food</DrawerTitle>
         </DrawerHeader>
         <div className="space-y-3 px-4 pb-8">
           {error && (
@@ -77,35 +77,35 @@ export function EditFoodSheet({ entry, open, onClose, onSaved }: EditFoodSheetPr
           )}
 
           <div className="space-y-1.5">
-            <Label className="text-[#94a3b8]">Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+            <Label htmlFor="edit-food-name" className="text-muted-foreground">Name</Label>
+            <Input id="edit-food-name" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[#94a3b8]">Serving Size</Label>
-            <Input value={servingSize} onChange={(e) => setServingSize(e.target.value)} className={inputClass} />
+            <Label htmlFor="edit-food-serving-size" className="text-muted-foreground">Serving Size</Label>
+            <Input id="edit-food-serving-size" value={servingSize} onChange={(e) => setServingSize(e.target.value)} className={inputClass} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-[#94a3b8]">Calories</Label>
-              <Input type="number" value={calories} onChange={(e) => setCalories(+e.target.value)} className={inputClass} />
+              <Label htmlFor="edit-food-calories" className="text-muted-foreground">Calories</Label>
+              <Input id="edit-food-calories" type="number" value={calories} onChange={(e) => setCalories(+e.target.value)} className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[#94a3b8]">Protein (g)</Label>
-              <Input type="number" step="0.1" value={protein} onChange={(e) => setProtein(+e.target.value)} className={inputClass} />
+              <Label htmlFor="edit-food-protein-g" className="text-muted-foreground">Protein (g)</Label>
+              <Input id="edit-food-protein-g" type="number" step="0.1" value={protein} onChange={(e) => setProtein(+e.target.value)} className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[#94a3b8]">Carbs (g)</Label>
-              <Input type="number" step="0.1" value={carbs} onChange={(e) => setCarbs(+e.target.value)} className={inputClass} />
+              <Label htmlFor="edit-food-carbs-g" className="text-muted-foreground">Carbs (g)</Label>
+              <Input id="edit-food-carbs-g" type="number" step="0.1" value={carbs} onChange={(e) => setCarbs(+e.target.value)} className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[#94a3b8]">Fat (g)</Label>
-              <Input type="number" step="0.1" value={fat} onChange={(e) => setFat(+e.target.value)} className={inputClass} />
+              <Label htmlFor="edit-food-fat-g" className="text-muted-foreground">Fat (g)</Label>
+              <Input id="edit-food-fat-g" type="number" step="0.1" value={fat} onChange={(e) => setFat(+e.target.value)} className={inputClass} />
             </div>
           </div>
           <Button
             onClick={handleSave}
             disabled={saving}
-            className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {saving ? 'Saving...' : 'Save Food'}
           </Button>

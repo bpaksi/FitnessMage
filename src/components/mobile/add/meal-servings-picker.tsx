@@ -100,11 +100,11 @@ export function MealServingsPicker({
         }
       }}
     >
-      <DrawerContent className="border-[#1e293b] bg-[#0f172a]">
+      <DrawerContent className="border-border bg-card">
         <DrawerHeader>
-          <DrawerTitle className="text-[#f8fafc]">{meal.name}</DrawerTitle>
+          <DrawerTitle className="text-foreground">{meal.name}</DrawerTitle>
           {ts > 1 && (
-            <p className="text-xs text-[#64748b]">Makes {ts} servings</p>
+            <p className="text-xs text-muted-foreground">Makes {ts} servings</p>
           )}
         </DrawerHeader>
         <div className="px-4 pb-8">
@@ -121,47 +121,49 @@ export function MealServingsPicker({
           <div className="flex items-center justify-center gap-6 py-4">
             <button
               onClick={() => adjust(-0.5)}
+              aria-label="Decrease servings"
               disabled={servings <= 0.5 || submitting}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#1e293b] text-lg text-[#94a3b8] disabled:opacity-30"
+              className="flex size-11 items-center justify-center rounded-full border border-input text-lg text-muted-foreground disabled:opacity-30"
             >
               -
             </button>
-            <span className="min-w-[60px] text-center text-2xl font-light tabular-nums text-[#f8fafc]">
+            <span className="min-w-[60px] text-center text-2xl font-light tabular-nums text-foreground">
               {servings}
             </span>
             <button
               onClick={() => adjust(0.5)}
+              aria-label="Increase servings"
               disabled={servings >= ts || submitting}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#1e293b] text-lg text-[#94a3b8] disabled:opacity-30"
+              className="flex size-11 items-center justify-center rounded-full border border-input text-lg text-muted-foreground disabled:opacity-30"
             >
               +
             </button>
           </div>
 
           {/* Live preview */}
-          <div className="mb-6 grid grid-cols-4 gap-2 rounded-lg bg-[#020817] p-3">
+          <div className="mb-6 grid grid-cols-4 gap-2 rounded-lg bg-background p-3">
             <div className="text-center">
-              <p className="text-xs text-[#64748b]">Cal</p>
-              <p className="text-sm font-medium text-[#22c55e]">{preview.calories}</p>
+              <p className="text-xs text-muted-foreground">Cal</p>
+              <p className="text-sm font-medium text-calories">{preview.calories}</p>
             </div>
             <div className="text-center">
-              <p className="text-xs text-[#64748b]">Protein</p>
-              <p className="text-sm font-medium text-[#ef4444]">{preview.protein}g</p>
+              <p className="text-xs text-muted-foreground">Protein</p>
+              <p className="text-sm font-medium text-protein">{preview.protein}g</p>
             </div>
             <div className="text-center">
-              <p className="text-xs text-[#64748b]">Carbs</p>
-              <p className="text-sm font-medium text-[#3b82f6]">{preview.carbs}g</p>
+              <p className="text-xs text-muted-foreground">Carbs</p>
+              <p className="text-sm font-medium text-carbs">{preview.carbs}g</p>
             </div>
             <div className="text-center">
-              <p className="text-xs text-[#64748b]">Fat</p>
-              <p className="text-sm font-medium text-[#eab308]">{preview.fat}g</p>
+              <p className="text-xs text-muted-foreground">Fat</p>
+              <p className="text-sm font-medium text-fat">{preview.fat}g</p>
             </div>
           </div>
 
           <Button
             onClick={handleConfirm}
             disabled={submitting}
-            className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {submitting ? 'Adding...' : `Add ${servings} serving${servings !== 1 ? 's' : ''}`}
           </Button>

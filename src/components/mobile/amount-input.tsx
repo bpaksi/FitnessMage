@@ -108,7 +108,7 @@ function AmountStepper({ baseQuantity, unit, servings, onServingsChange }: Amoun
     <div className="flex items-center justify-center gap-3 py-4">
       <button
         onClick={() => adjust(-step)}
-        className="flex h-10 w-10 items-center justify-center rounded-full border border-[#1e293b] text-lg text-[#94a3b8]"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input text-lg text-muted-foreground"
         aria-label={`Decrease by ${step} ${unit}`}
       >
         &minus;
@@ -127,14 +127,14 @@ function AmountStepper({ baseQuantity, unit, servings, onServingsChange }: Amoun
               e.currentTarget.blur()
             }
           }}
-          className="w-16 bg-transparent text-center text-2xl font-light tabular-nums text-[#f8fafc] outline-none focus:border-b focus:border-[#3b82f6]"
+          className="min-h-11 w-16 bg-transparent text-center text-2xl font-light tabular-nums text-foreground outline-none focus:border-b focus:border-primary"
           aria-label={`Amount in ${unit}`}
         />
-        <span className="text-sm text-[#64748b]">{unit}</span>
+        <span className="text-sm text-muted-foreground">{unit}</span>
       </div>
       <button
         onClick={() => adjust(step)}
-        className="flex h-10 w-10 items-center justify-center rounded-full border border-[#1e293b] text-lg text-[#94a3b8]"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input text-lg text-muted-foreground"
         aria-label={`Increase by ${step} ${unit}`}
       >
         +
@@ -159,17 +159,17 @@ function ServingsStepper({ servings, onServingsChange }: ServingsStepperProps) {
     <div className="flex items-center justify-center gap-6 py-4">
       <button
         onClick={() => adjust(-0.25)}
-        className="flex h-10 w-10 items-center justify-center rounded-full border border-[#1e293b] text-lg text-[#94a3b8]"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input text-lg text-muted-foreground"
         aria-label="Decrease servings"
       >
         &minus;
       </button>
-      <span className="min-w-[60px] text-center text-2xl font-light tabular-nums text-[#f8fafc]">
+      <span className="min-w-[60px] text-center text-2xl font-light tabular-nums text-foreground">
         {servings}
       </span>
       <button
         onClick={() => adjust(0.25)}
-        className="flex h-10 w-10 items-center justify-center rounded-full border border-[#1e293b] text-lg text-[#94a3b8]"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input text-lg text-muted-foreground"
         aria-label="Increase servings"
       >
         +

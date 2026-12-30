@@ -13,7 +13,7 @@ interface StatusCellProps {
 export function StatusCell({ value, goal, isToday, isFuture, color }: StatusCellProps) {
   if (isFuture || value === null) {
     return (
-      <span className="flex items-center justify-center text-[#334155]">
+      <span className="flex items-center justify-center text-muted-foreground" role="img" aria-label="Not logged">
         <Circle size={10} />
       </span>
     )
@@ -21,8 +21,17 @@ export function StatusCell({ value, goal, isToday, isFuture, color }: StatusCell
 
   if (isToday && value > 0) {
     return (
-      <span className="flex items-center justify-center" style={{ color }}>
+      <span className="flex items-center justify-center" style={{ color }} role="img" aria-label="In progress">
         <Circle size={10} className="fill-current" />
+      </span>
+    )
+  }
+
+  // Above target is information, not success or failure.
+  if (goal > 0 && value > goal) {
+    return (
+      <span className="flex items-center justify-center text-above-target" role="img" aria-label="Above target">
+        <span aria-hidden="true">▲</span>
       </span>
     )
   }
@@ -31,7 +40,10 @@ export function StatusCell({ value, goal, isToday, isFuture, color }: StatusCell
   const met = percentage >= 0.9
 
   return (
-    <span className={`flex items-center justify-center ${met ? 'text-[#22c55e]' : 'text-[#ef4444]'}`}>
+    <span className={`flex items-center justify-center ${met ? 'text-success' : 'text-destructive'}`}
+      role="img"
+      aria-label={met ? 'Target met' : 'Target not met'}
+    >
       {met ? <Check size={14} strokeWidth={2.5} /> : <X size={14} strokeWidth={2.5} />}
     </span>
   )

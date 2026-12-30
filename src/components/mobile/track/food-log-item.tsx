@@ -156,43 +156,43 @@ export function FoodLogItem({ entry, isFavorite, onEditEntry, onToggleFavorite, 
   return (
     <div
       ref={containerRef}
-      className="relative overflow-hidden border-b border-[#1e293b] last:border-b-0"
+      className="relative overflow-hidden border-b border-border last:border-b-0"
     >
       {/* Action zones behind */}
       <div className="absolute inset-y-0 right-0 flex w-[224px]">
         <button
           onClick={handleQtyClick}
-          className="flex h-full w-[56px] items-center justify-center bg-[#6366f1]"
+          className="flex h-full w-[56px] items-center justify-center bg-secondary"
           aria-label="Edit quantity"
         >
-          <SlidersHorizontal size={18} className="text-white" />
+          <SlidersHorizontal size={18} className="text-secondary-foreground" />
         </button>
         <button
           onClick={handleFavoriteClick}
-          className="flex h-full w-[56px] items-center justify-center bg-[#eab308]"
+          className="flex h-full w-[56px] items-center justify-center bg-primary"
           aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
         >
-          <Star size={18} className={isFavorite ? 'fill-white text-white' : 'text-white'} />
+          <Star size={18} className={isFavorite ? 'fill-primary-foreground text-primary-foreground' : 'text-primary-foreground'} />
         </button>
         <button
           onClick={handleMoveClick}
-          className="flex h-full w-[56px] items-center justify-center bg-[#3b82f6]"
+          className="flex h-full w-[56px] items-center justify-center bg-carbs"
           aria-label="Move to another meal"
         >
-          <ArrowRightLeft size={18} className="text-white" />
+          <ArrowRightLeft size={18} className="text-background" />
         </button>
         <button
           onClick={handleDeleteClick}
-          className="flex h-full w-[56px] items-center justify-center bg-red-600"
+          className="flex h-full w-[56px] items-center justify-center bg-destructive"
           aria-label="Delete entry"
         >
-          <Trash2 size={18} className="text-white" />
+          <Trash2 size={18} className="text-destructive-foreground" />
         </button>
       </div>
 
       {/* Swipeable foreground */}
       <div
-        className={`relative bg-[#020817] ${transitionClass}`}
+        className={`relative bg-background ${transitionClass}`}
         style={{ transform: `translateX(${offsetX}px)` }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -207,19 +207,19 @@ export function FoodLogItem({ entry, isFavorite, onEditEntry, onToggleFavorite, 
             }
             if (Math.abs(offsetX) < 5) setExpanded(!expanded)
           }}
-          className="flex w-full items-center justify-between px-3 py-2.5 text-left transition-colors active:bg-[#0f172a]"
+          className="flex w-full items-center justify-between min-h-11 px-3 py-2.5 text-left transition-colors active:bg-card"
         >
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm text-[#f8fafc]">
+            <p className="truncate text-sm text-foreground">
               {foodName}
               {displayAmount
-                ? <span className="text-[#64748b]"> ({displayAmount})</span>
+                ? <span className="text-muted-foreground"> ({displayAmount})</span>
                 : entry.servings !== 1 && (
-                    <span className="text-[#64748b]"> x{entry.servings}</span>
+                    <span className="text-muted-foreground"> x{entry.servings}</span>
                   )}
             </p>
           </div>
-          <span className="ml-3 shrink-0 text-xs tabular-nums text-[#64748b]">
+          <span className="ml-3 shrink-0 text-xs tabular-nums text-muted-foreground">
             {Math.round(Number(entry.calories))} cal
           </span>
         </button>
@@ -227,22 +227,22 @@ export function FoodLogItem({ entry, isFavorite, onEditEntry, onToggleFavorite, 
         {expanded && (
           <div className="animate-fade-in px-3 pb-3">
             {/* Macro breakdown */}
-            <div className="grid grid-cols-4 gap-2 rounded-lg bg-[#0f172a] p-2.5">
+            <div className="grid grid-cols-4 gap-2 rounded-lg bg-card p-2.5">
               <div className="text-center">
-                <p className="text-[10px] text-[#64748b]">Cal</p>
-                <p className="text-xs font-medium text-[#22c55e]">{Math.round(Number(entry.calories))}</p>
+                <p className="text-[10px] text-muted-foreground">Cal</p>
+                <p className="text-xs font-medium text-calories">{Math.round(Number(entry.calories))}</p>
               </div>
               <div className="text-center">
-                <p className="text-[10px] text-[#64748b]">Protein</p>
-                <p className="text-xs font-medium text-[#ef4444]">{Number(entry.protein).toFixed(1)}g</p>
+                <p className="text-[10px] text-muted-foreground">Protein</p>
+                <p className="text-xs font-medium text-protein">{Number(entry.protein).toFixed(1)}g</p>
               </div>
               <div className="text-center">
-                <p className="text-[10px] text-[#64748b]">Carbs</p>
-                <p className="text-xs font-medium text-[#3b82f6]">{Number(entry.carbs).toFixed(1)}g</p>
+                <p className="text-[10px] text-muted-foreground">Carbs</p>
+                <p className="text-xs font-medium text-carbs">{Number(entry.carbs).toFixed(1)}g</p>
               </div>
               <div className="text-center">
-                <p className="text-[10px] text-[#64748b]">Fat</p>
-                <p className="text-xs font-medium text-[#eab308]">{Number(entry.fat).toFixed(1)}g</p>
+                <p className="text-[10px] text-muted-foreground">Fat</p>
+                <p className="text-xs font-medium text-fat">{Number(entry.fat).toFixed(1)}g</p>
               </div>
             </div>
           </div>

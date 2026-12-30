@@ -31,7 +31,7 @@ export function SavedTab({ onSelectFood, onQuickAddFood, onSelectMeal }: SavedTa
     return (
       <div className="space-y-2 px-1 py-2">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-12 animate-pulse rounded-lg bg-[#0f172a]" />
+          <div key={i} className="h-12 animate-pulse rounded-lg bg-card" />
         ))}
       </div>
     )
@@ -41,7 +41,7 @@ export function SavedTab({ onSelectFood, onQuickAddFood, onSelectMeal }: SavedTa
     <div className="space-y-4">
       {/* Meals Section */}
       <section>
-        <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-[#64748b]">Meals</h3>
+        <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Meals</h3>
         {showMealsError && (
           <RequestErrorBanner
             message={getUserErrorMessage(mealsError, 'Unable to load saved meals.')}
@@ -54,16 +54,16 @@ export function SavedTab({ onSelectFood, onQuickAddFood, onSelectMeal }: SavedTa
         {mealsLoading && meals.length === 0 ? (
           <div className="space-y-2">
             {[1, 2].map((i) => (
-              <div key={i} className="h-12 animate-pulse rounded-lg bg-[#0f172a]" />
+              <div key={i} className="h-12 animate-pulse rounded-lg bg-card" />
             ))}
           </div>
         ) : meals.length === 0 && !showMealsError ? (
           <div className="py-4 text-center">
-            <UtensilsCrossed size={20} className="mx-auto mb-1.5 text-[#64748b]" />
-            <p className="text-xs text-[#64748b]">No saved meals</p>
+            <UtensilsCrossed size={20} className="mx-auto mb-1.5 text-muted-foreground" />
+            <p className="text-xs text-muted-foreground">No saved meals</p>
           </div>
         ) : (
-          <div className="divide-y divide-[#1e293b]">
+          <div className="divide-y divide-border">
             {meals.map((meal) => {
               const mealTotals = meal.foods.reduce(
                 (acc, mf) => ({
@@ -86,17 +86,17 @@ export function SavedTab({ onSelectFood, onQuickAddFood, onSelectMeal }: SavedTa
                 <button
                   key={meal.id}
                   onClick={() => onSelectMeal(meal)}
-                  className="flex w-full items-center justify-between px-2 py-2.5 text-left transition-colors active:bg-[#0f172a]"
+                  className="flex w-full items-center justify-between px-2 py-2.5 text-left transition-colors active:bg-card"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-[#f8fafc]">{meal.name}</p>
-                    <div className="flex items-center gap-2 text-[10px] text-[#64748b]">
+                    <p className="truncate text-sm text-foreground">{meal.name}</p>
+                    <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                       {ts > 1 && <span>Makes {ts} servings</span>}
                       <span>{perServing.calories} cal</span>
                       <span>{perServing.protein}g P</span>
                       <span>{perServing.carbs}g C</span>
                       <span>{perServing.fat}g F</span>
-                      {ts > 1 && <span className="text-[#94a3b8]">/ serving</span>}
+                      {ts > 1 && <span className="text-muted-foreground">/ serving</span>}
                     </div>
                   </div>
                 </button>
@@ -108,7 +108,7 @@ export function SavedTab({ onSelectFood, onQuickAddFood, onSelectMeal }: SavedTa
 
       {/* Favorites Section */}
       <section>
-        <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-[#64748b]">Favorites</h3>
+        <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Favorites</h3>
         {showFavoritesError && (
           <RequestErrorBanner
             message={getUserErrorMessage(favoritesError, 'Unable to load favorites.')}
@@ -121,16 +121,16 @@ export function SavedTab({ onSelectFood, onQuickAddFood, onSelectMeal }: SavedTa
         {favoritesLoading && favorites.length === 0 ? (
           <div className="space-y-2">
             {[1, 2].map((i) => (
-              <div key={i} className="h-12 animate-pulse rounded-lg bg-[#0f172a]" />
+              <div key={i} className="h-12 animate-pulse rounded-lg bg-card" />
             ))}
           </div>
         ) : favorites.length === 0 && !showFavoritesError ? (
           <div className="py-4 text-center">
-            <Star size={20} className="mx-auto mb-1.5 fill-amber-400 text-amber-400" />
-            <p className="text-xs text-[#64748b]">Star foods you eat often</p>
+            <Star size={20} className="mx-auto mb-1.5 fill-primary text-primary" />
+            <p className="text-xs text-muted-foreground">Star foods you eat often</p>
           </div>
         ) : (
-          <div className="divide-y divide-[#1e293b]">
+          <div className="divide-y divide-border">
             {favorites.map((food) => (
               <FoodListItem
                 key={food.id}

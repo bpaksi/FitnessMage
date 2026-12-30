@@ -2,7 +2,7 @@ import { BrandWordmark } from '@/components/brand-wordmark'
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-svh flex-col items-center justify-center bg-[#0b1424] px-4 py-12">
+    <div className="relative flex min-h-svh flex-col items-center justify-center bg-background px-4 py-12">
       {/* Logo */}
       <div className="mb-8">
         <BrandWordmark width={240} />

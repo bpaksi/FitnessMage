@@ -44,25 +44,25 @@ export function PreferencesSection({
   onSaveMealTimes,
 }: PreferencesSectionProps) {
   return (
-    <Card className="border-[#1e293b] bg-[#0f172a]">
+    <Card className="border-border bg-card">
       <CardHeader>
-        <CardTitle className="text-base text-[#f8fafc]">Preferences</CardTitle>
+        <CardTitle className="text-base text-foreground">Preferences</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         {/* Week Start & Units */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label className="text-[#94a3b8]">Week Starts On</Label>
+            <Label className="text-muted-foreground">Week Starts On</Label>
             <Select
               value={weekStart}
               onValueChange={(val) => onWeekStartChange(val as WeekStartDay)}
             >
-              <SelectTrigger className="border-[#1e293b] bg-[#020817] text-[#f8fafc]">
+              <SelectTrigger aria-label="Week starts on" className="bg-background text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-[#1e293b] bg-[#0f172a]">
+              <SelectContent className="border-border bg-card">
                 {DAYS.map((day) => (
-                  <SelectItem key={day} value={day} className="capitalize text-[#f8fafc]">
+                  <SelectItem key={day} value={day} className="capitalize text-foreground">
                     {day.charAt(0).toUpperCase() + day.slice(1)}
                   </SelectItem>
                 ))}
@@ -70,16 +70,16 @@ export function PreferencesSection({
             </Select>
           </div>
           <div className="space-y-2">
-            <Label className="text-[#94a3b8]">Units</Label>
+            <Label className="text-muted-foreground">Units</Label>
             <Select value={units} onValueChange={(val) => onUnitsChange(val as Units)}>
-              <SelectTrigger className="border-[#1e293b] bg-[#020817] text-[#f8fafc]">
+              <SelectTrigger aria-label="Units" className="bg-background text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-[#1e293b] bg-[#0f172a]">
-                <SelectItem value="metric" className="text-[#f8fafc]">
+              <SelectContent className="border-border bg-card">
+                <SelectItem value="metric" className="text-foreground">
                   Metric
                 </SelectItem>
-                <SelectItem value="imperial" className="text-[#f8fafc]">
+                <SelectItem value="imperial" className="text-foreground">
                   Imperial
                 </SelectItem>
               </SelectContent>
@@ -87,44 +87,46 @@ export function PreferencesSection({
           </div>
         </div>
 
-        <Separator className="bg-[#1e293b]" />
+        <Separator className="bg-secondary" />
 
         {/* Meal Time Boundaries */}
         <div className="space-y-4">
-          <p className="text-sm font-medium text-[#f8fafc]">Meal Time Boundaries</p>
+          <p className="text-sm font-medium text-foreground">Meal Time Boundaries</p>
           {(['breakfast', 'lunch', 'dinner'] as const).map((meal) => (
             <div key={meal} className="space-y-2">
-              <Label className="capitalize text-[#94a3b8]">{meal}</Label>
+              <Label className="capitalize text-muted-foreground">{meal}</Label>
               <div className="flex items-center gap-3">
                 <Input
                   type="time"
                   value={mealTimes[meal].start}
+                  aria-label={`${meal} start`}
                   onChange={(e) =>
                     onMealTimesChange({
                       ...mealTimes,
                       [meal]: { ...mealTimes[meal], start: e.target.value },
                     })
                   }
-                  className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+                  className="bg-background text-foreground"
                 />
-                <span className="text-[#64748b]">to</span>
+                <span className="text-muted-foreground">to</span>
                 <Input
                   type="time"
                   value={mealTimes[meal].end}
+                  aria-label={`${meal} end`}
                   onChange={(e) =>
                     onMealTimesChange({
                       ...mealTimes,
                       [meal]: { ...mealTimes[meal], end: e.target.value },
                     })
                   }
-                  className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+                  className="bg-background text-foreground"
                 />
               </div>
             </div>
           ))}
           <Button
             onClick={onSaveMealTimes}
-            className="bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
           >
             Save Meal Times
           </Button>

@@ -40,7 +40,7 @@ function ReportsContent() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-light tracking-tight text-[#f8fafc]">Reports</h1>
+        <h1 className="text-2xl font-light tracking-tight text-foreground">Reports</h1>
         <RangeSelector range={range} onRangeChange={setRange} />
       </div>
 
@@ -55,7 +55,7 @@ export default function ReportsPage() {
     <Suspense
       fallback={
         <div className="flex h-full items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#3b82f6] border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         </div>
       }
     >

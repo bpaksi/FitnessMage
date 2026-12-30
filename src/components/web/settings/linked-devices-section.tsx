@@ -34,13 +34,13 @@ export function LinkedDevicesSection({
 }: LinkedDevicesSectionProps) {
   return (
     <>
-      <Card className="border-[#1e293b] bg-[#0f172a]">
+      <Card className="border-border bg-card">
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base text-[#f8fafc]">Linked Devices</CardTitle>
+          <CardTitle className="text-base text-foreground">Linked Devices</CardTitle>
           {devices.length > 0 && (
             <Button
               onClick={() => onQrOpenChange(true)}
-              className="bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
               Link New Device
             </Button>
@@ -49,11 +49,11 @@ export function LinkedDevicesSection({
         <CardContent>
           {devices.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-6">
-              <Smartphone className="h-10 w-10 text-[#64748b]" />
-              <p className="text-sm text-[#64748b]">No linked devices</p>
+              <Smartphone className="h-10 w-10 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">No linked devices</p>
               <Button
                 onClick={() => onQrOpenChange(true)}
-                className="bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 Link a Device
               </Button>
@@ -65,20 +65,20 @@ export function LinkedDevicesSection({
                 return (
                   <div
                     key={device.id}
-                    className="flex items-center justify-between rounded-md border border-[#1e293b] p-3"
+                    className="flex items-center justify-between rounded-md border border-border p-3"
                   >
                     <div className="flex items-center gap-3">
-                      <DeviceIcon className="h-4 w-4 shrink-0 text-[#64748b]" />
+                      <DeviceIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <div>
-                        <p className="text-sm text-[#f8fafc]">{device.device_name}</p>
-                        <p className="text-xs text-[#64748b]">
+                        <p className="text-sm text-foreground">{device.device_name}</p>
+                        <p className="text-xs text-muted-foreground">
                           Last active: {new Date(device.last_active_at).toLocaleDateString()}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       {device.revoked ? (
-                        <Badge variant="secondary" className="bg-[#1e293b] text-[#64748b]">
+                        <Badge variant="secondary" className="bg-secondary text-muted-foreground">
                           Revoked
                         </Badge>
                       ) : (
@@ -86,7 +86,7 @@ export function LinkedDevicesSection({
                           variant="outline"
                           size="sm"
                           onClick={() => onRevoke(device.id)}
-                          className="border-[#1e293b] text-[#94a3b8] hover:bg-[#1e293b]"
+                          className="text-muted-foreground hover:bg-secondary"
                         >
                           Revoke
                         </Button>
@@ -95,7 +95,7 @@ export function LinkedDevicesSection({
                         variant="ghost"
                         size="sm"
                         onClick={() => onDelete(device.id)}
-                        className="text-red-400 hover:bg-red-500/10 hover:text-red-400"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                       >
                         Remove
                       </Button>

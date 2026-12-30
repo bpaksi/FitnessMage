@@ -32,7 +32,7 @@ export function SideNav() {
   const activeSection = searchParams.get('section') ?? (onSettings ? 'daily-goals' : 'overview')
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-[#1e293b] bg-[#020817]">
+    <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-background">
       {/* Logo */}
       <div className="px-5 py-5">
         <Link href="/foods" className="block">
@@ -46,7 +46,7 @@ export function SideNav() {
           <>
             <Link
               href="/foods"
-              className="mb-2 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-[#94a3b8] hover:bg-[#0f172a]/50"
+              className="mb-2 flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-card/50"
             >
               <ArrowLeft className="h-4 w-4" />
               Back
@@ -55,10 +55,11 @@ export function SideNav() {
               <Link
                 key={section}
                 href={`/settings?section=${section}`}
-                className={`rounded-md px-3 py-2 text-sm font-medium ${
+                aria-current={activeSection === section ? 'page' : undefined}
+                className={`flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium ${
                   activeSection === section
-                    ? 'bg-[#3b82f6]/10 text-[#3b82f6]'
-                    : 'text-[#94a3b8] hover:bg-[#0f172a]/50'
+                    ? 'bg-primary/10 text-primary underline underline-offset-4'
+                    : 'text-muted-foreground hover:bg-card/50'
                 }`}
               >
                 {label}
@@ -69,7 +70,7 @@ export function SideNav() {
           <>
             <Link
               href="/foods"
-              className="mb-2 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-[#94a3b8] hover:bg-[#0f172a]/50"
+              className="mb-2 flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-card/50"
             >
               <ArrowLeft className="h-4 w-4" />
               Back
@@ -78,10 +79,11 @@ export function SideNav() {
               <Link
                 key={section}
                 href={`/reports?section=${section}`}
-                className={`rounded-md px-3 py-2 text-sm font-medium ${
+                aria-current={activeSection === section ? 'page' : undefined}
+                className={`flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium ${
                   activeSection === section
-                    ? 'bg-[#3b82f6]/10 text-[#3b82f6]'
-                    : 'text-[#94a3b8] hover:bg-[#0f172a]/50'
+                    ? 'bg-primary/10 text-primary underline underline-offset-4'
+                    : 'text-muted-foreground hover:bg-card/50'
                 }`}
               >
                 {label}
@@ -95,10 +97,11 @@ export function SideNav() {
               <Link
                 key={href}
                 href={href}
-                className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
                   isActive
-                    ? 'bg-[#0f172a] text-[#f8fafc]'
-                    : 'text-[#94a3b8] hover:bg-[#0f172a]/50'
+                    ? 'bg-card text-foreground underline underline-offset-4'
+                    : 'text-muted-foreground hover:bg-card/50'
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -110,11 +113,11 @@ export function SideNav() {
       </nav>
 
       {/* Sign Out */}
-      <div className="border-t border-[#1e293b] px-3 py-4">
+      <div className="border-t border-border px-3 py-4">
         <form action="/api/auth/signout" method="post">
           <button
             type="submit"
-            className="w-full rounded-md px-3 py-2 text-left text-sm text-[#64748b] hover:bg-[#0f172a]/50 hover:text-[#94a3b8]"
+            className="min-h-11 w-full rounded-md px-3 py-2 text-left text-sm text-muted-foreground hover:bg-card/50 hover:text-foreground"
           >
             Sign Out
           </button>

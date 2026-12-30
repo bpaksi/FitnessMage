@@ -47,22 +47,22 @@ export default function SignupPage() {
   }
 
   return (
-    <Card className="border-[#1e293b] bg-[#0f172a]">
+    <Card className="border-border bg-card">
       <CardHeader className="text-center">
-        <Link href="/landing" className="mb-2 text-sm text-[#64748b] hover:text-[#94a3b8]">
+        <Link href="/landing" className="mb-2 inline-flex min-h-11 items-center justify-center text-sm text-muted-foreground hover:text-foreground">
           &larr; Back
         </Link>
-        <CardTitle className="text-xl text-[#f8fafc]">Create Account</CardTitle>
+        <CardTitle className="text-xl text-foreground">Create Account</CardTitle>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4">
           {error && (
-            <p className="rounded-md bg-red-500/10 px-3 py-2 text-center text-sm text-red-400">
+            <p className="rounded-md bg-destructive/10 px-3 py-2 text-center text-sm text-destructive">
               {error}
             </p>
           )}
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-[#94a3b8]">
+            <Label htmlFor="email" className="text-muted-foreground">
               Email
             </Label>
             <Input
@@ -73,11 +73,11 @@ export default function SignupPage() {
               placeholder="you@example.com"
               required
               autoComplete="email"
-              className="border-[#1e293b] bg-[#020817] text-[#f8fafc] placeholder:text-[#475569]"
+              className="bg-background text-foreground placeholder:text-muted-foreground"
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="password" className="text-[#94a3b8]">
+            <Label htmlFor="password" className="text-muted-foreground">
               Password
             </Label>
             <div className="relative">
@@ -90,12 +90,12 @@ export default function SignupPage() {
                 required
                 minLength={6}
                 autoComplete="new-password"
-                className="border-[#1e293b] bg-[#020817] pr-10 text-[#f8fafc] placeholder:text-[#475569]"
+                className="bg-background pr-12 text-foreground placeholder:text-muted-foreground"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-[#94a3b8]"
+                className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -103,7 +103,7 @@ export default function SignupPage() {
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="confirm-password" className="text-[#94a3b8]">
+            <Label htmlFor="confirm-password" className="text-muted-foreground">
               Confirm Password
             </Label>
             <div className="relative">
@@ -116,12 +116,12 @@ export default function SignupPage() {
                 required
                 minLength={6}
                 autoComplete="new-password"
-                className="border-[#1e293b] bg-[#020817] pr-10 text-[#f8fafc] placeholder:text-[#475569]"
+                className="bg-background pr-12 text-foreground placeholder:text-muted-foreground"
               />
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-[#94a3b8]"
+                className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                 aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
               >
                 {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -134,13 +134,13 @@ export default function SignupPage() {
           <Button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {loading ? 'Creating account...' : 'Get Started'}
           </Button>
-          <p className="text-center text-sm text-[#64748b]">
+          <p className="text-center text-sm text-muted-foreground">
             Already have an account?{' '}
-            <Link href="/login" className="text-[#3b82f6] hover:text-[#60a5fa]">
+            <Link href="/login" className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary underline underline-offset-4 hover:text-primary/80">
               Sign in
             </Link>
           </p>

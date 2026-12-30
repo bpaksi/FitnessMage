@@ -21,7 +21,7 @@ export function RecentTab({ onSelectFood, onQuickAddFood }: RecentTabProps) {
     return (
       <div className="space-y-2 py-2">
         {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="h-12 animate-pulse rounded-lg bg-[#0f172a]" />
+          <div key={i} className="h-12 animate-pulse rounded-lg bg-card" />
         ))}
       </div>
     )
@@ -43,7 +43,7 @@ export function RecentTab({ onSelectFood, onQuickAddFood }: RecentTabProps) {
           <EmptyState icon={<Clock size={40} />} message="Your recently logged foods will appear here" />
         ) : null
       ) : (
-        <div className="divide-y divide-[#1e293b]">
+        <div className="divide-y divide-border">
           {foods.map((food) => (
             <FoodListItem
               key={food.id}

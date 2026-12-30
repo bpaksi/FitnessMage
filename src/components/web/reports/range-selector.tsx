@@ -24,12 +24,12 @@ interface RangeSelectorProps {
 export function RangeSelector({ range, onRangeChange }: RangeSelectorProps) {
   return (
     <Select value={range} onValueChange={(v) => onRangeChange(v as ReportRange)}>
-      <SelectTrigger className="w-44 border-[#1e293b] bg-[#0f172a] text-[#f8fafc]">
+      <SelectTrigger aria-label="Report range" className="w-44 bg-card text-foreground">
         <SelectValue />
       </SelectTrigger>
-      <SelectContent className="border-[#1e293b] bg-[#0f172a]">
+      <SelectContent className="border-border bg-card">
         {RANGE_OPTIONS.map((opt) => (
-          <SelectItem key={opt.value} value={opt.value} className="text-[#f8fafc]">
+          <SelectItem key={opt.value} value={opt.value} className="text-foreground">
             {opt.label}
           </SelectItem>
         ))}

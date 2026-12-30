@@ -17,7 +17,7 @@ export function FavoritesSection({ onSelectFood, onQuickAddFood }: FavoritesSect
     return (
       <div className="space-y-2 px-1 py-2">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-12 animate-pulse rounded-lg bg-[#0f172a]" />
+          <div key={i} className="h-12 animate-pulse rounded-lg bg-card" />
         ))}
       </div>
     )
@@ -26,14 +26,14 @@ export function FavoritesSection({ onSelectFood, onQuickAddFood }: FavoritesSect
   if (favorites.length === 0) {
     return (
       <div className="py-8 text-center">
-        <Star size={24} className="mx-auto mb-2 fill-amber-400 text-amber-400" />
-        <p className="text-sm text-[#64748b]">Star foods you eat often</p>
+        <Star size={24} className="mx-auto mb-2 fill-primary text-primary" />
+        <p className="text-sm text-muted-foreground">Star foods you eat often</p>
       </div>
     )
   }
 
   return (
-    <div className="divide-y divide-[#1e293b]">
+    <div className="divide-y divide-border">
       {favorites.map((food) => (
         <FoodListItem
           key={food.id}
