@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import Image from 'next/image'
 import { getDeviceToken, setDeviceToken, clearDeviceToken } from '@/lib/mobile/token-store'
 import { usePwaInstall } from '@/hooks/use-pwa-install'
+import { BrandHero } from '@/components/brand-hero'
+import { BrandWordmark } from '@/components/brand-wordmark'
 import { Button } from '@/components/ui/button'
 
 type FlowState = 'checking' | 'landing' | 'code' | 'success'
@@ -140,8 +141,8 @@ export default function LinkPage() {
   if (state === 'checking') {
     return (
       <main className="flex min-h-svh items-center justify-center bg-background">
-        <h1 className="text-xl font-light text-foreground">
-          Fitness<span className="font-medium text-primary"> Mage</span>
+        <h1>
+          <BrandWordmark width={220} />
         </h1>
       </main>
     )
@@ -151,7 +152,6 @@ export default function LinkPage() {
   if (state === 'success') {
     return (
       <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background px-6">
-        <GlowOrb />
         <div className="relative z-10 flex flex-col items-center gap-6">
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-success/20">
             <svg className="h-8 w-8 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -170,10 +170,9 @@ export default function LinkPage() {
     const isExpired = remaining === 'Expired'
     return (
       <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background px-6">
-        <GlowOrb />
         <div className="relative z-10 flex flex-col items-center gap-6">
-          <h1 className="text-xl font-light text-foreground">
-            Fitness<span className="font-medium text-primary"> Mage</span>
+          <h1>
+            <BrandWordmark width={220} />
           </h1>
 
           {isExpired ? (
@@ -196,7 +195,7 @@ export default function LinkPage() {
                 {formatCode(code)}
               </p>
               <p className="text-xs text-muted-foreground">Expires in {remaining}</p>
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              <div className="h-6 w-6 animate-spin motion-reduce:animate-none rounded-full border-2 border-primary border-t-transparent" />
               <p className="text-xs text-muted-foreground">Waiting for link...</p>
             </>
           )}
@@ -214,19 +213,14 @@ export default function LinkPage() {
   // State 1 — Landing (default)
   return (
     <main className="relative flex min-h-svh flex-col overflow-hidden bg-background px-6 pb-[env(safe-area-inset-bottom,0px)]">
-      {/* Logo — in normal flow so it doesn't overlap content when browser controls shrink viewport */}
-      <div className="z-10 flex shrink-0 justify-center pt-12">
-        <Image src="/logo-white.png" alt="Fitness Mage" width={180} height={60} priority />
-      </div>
-
-      <GlowOrb />
-      <MacroDots />
-
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
-        <h1 className="text-[clamp(2.5rem,8vw,4.5rem)] leading-[1.05] font-[275] tracking-[-0.04em] text-foreground">
-          Fitness
-          <span className="font-[450] text-primary"> Mage</span>
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-center py-8 text-center">
+        <h1>
+          <BrandWordmark width={280} className="h-auto max-w-full" />
         </h1>
+
+        <div className="mt-6 flex w-full justify-center">
+          <BrandHero />
+        </div>
 
         {/* PWA install guidance — only when not installed */}
         {!effectiveStandalone && (
@@ -243,7 +237,7 @@ export default function LinkPage() {
             ) : canInstall ? (
               <Button
                 onClick={triggerInstall}
-                className="w-full rounded-full bg-card border border-border px-8 text-[13px] font-medium text-foreground hover:bg-secondary"
+                className="w-full rounded-full bg-card border border-border px-8 text-[13px] font-medium text-foreground hover:bg-accent"
               >
                 Install App
               </Button>
@@ -260,7 +254,7 @@ export default function LinkPage() {
           <Button
             onClick={requestCode}
             disabled={loading}
-            className="mt-8 min-w-[200px] rounded-full bg-primary px-8 text-[13px] font-medium text-primary-foreground hover:bg-primary/90 hover:shadow-[0_0_24px_rgba(240,196,108,0.25)]"
+            className="mt-8 min-w-[200px] rounded-full bg-primary px-8 text-[13px] font-medium text-primary-foreground hover:bg-primary/90"
           >
             {loading ? 'Linking...' : 'Link Device'}
           </Button>
@@ -273,29 +267,5 @@ export default function LinkPage() {
         )}
       </div>
     </main>
-  )
-}
-
-function GlowOrb() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
-    >
-      <div className="h-[480px] w-[480px] rounded-full bg-[radial-gradient(circle,rgba(240,196,108,0.12)_0%,rgba(240,196,108,0.04)_40%,transparent_70%)] blur-[1px]" />
-    </div>
-  )
-}
-
-function MacroDots() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[calc(50%+100px)]">
-      <div className="flex items-center gap-2">
-        <span className="block h-1 w-1 rounded-full bg-calories opacity-60" />
-        <span className="block h-1 w-1 rounded-full bg-protein opacity-60" />
-        <span className="block h-1 w-1 rounded-full bg-carbs opacity-60" />
-        <span className="block h-1 w-1 rounded-full bg-fat opacity-60" />
-      </div>
-    </div>
   )
 }

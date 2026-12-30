@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   headers: async () => [
     {
       // HTML pages: always revalidate so the browser fetches latest JS bundles
-      source: "/((?!_next/static|_next/image|icons|icon-|favicon).*)",
+      source: "/((?!_next/static|_next/image|icons|icon-|icon\\.svg|brand/|favicon).*)",
       headers: [
         { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
       ],

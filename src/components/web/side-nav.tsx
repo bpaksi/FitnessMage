@@ -1,6 +1,6 @@
 'use client'
 
-import Image from 'next/image'
+import { BrandWordmark } from '@/components/brand-wordmark'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { BarChart3, BookOpen, UtensilsCrossed, Smartphone, Settings, ArrowLeft } from 'lucide-react'
@@ -35,8 +35,8 @@ export function SideNav() {
     <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-background">
       {/* Logo */}
       <div className="px-5 py-5">
-        <Link href="/foods" className="text-lg font-light tracking-tight text-foreground">
-          Fitness<span className="font-medium text-primary"> Mage</span>
+        <Link href="/foods" className="block">
+          <BrandWordmark width={160} />
         </Link>
       </div>
 
@@ -46,7 +46,7 @@ export function SideNav() {
           <>
             <Link
               href="/foods"
-              className="mb-2 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-card/50"
+              className="mb-2 flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-card/50"
             >
               <ArrowLeft className="h-4 w-4" />
               Back
@@ -55,7 +55,7 @@ export function SideNav() {
               <Link
                 key={section}
                 href={`/settings?section=${section}`}
-                className={`rounded-md px-3 py-2 text-sm font-medium ${
+                className={`flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium ${
                   activeSection === section
                     ? 'bg-primary/10 text-primary'
                     : 'text-muted-foreground hover:bg-card/50'
@@ -69,7 +69,7 @@ export function SideNav() {
           <>
             <Link
               href="/foods"
-              className="mb-2 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-card/50"
+              className="mb-2 flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-card/50"
             >
               <ArrowLeft className="h-4 w-4" />
               Back
@@ -78,7 +78,7 @@ export function SideNav() {
               <Link
                 key={section}
                 href={`/reports?section=${section}`}
-                className={`rounded-md px-3 py-2 text-sm font-medium ${
+                className={`flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium ${
                   activeSection === section
                     ? 'bg-primary/10 text-primary'
                     : 'text-muted-foreground hover:bg-card/50'
@@ -95,7 +95,7 @@ export function SideNav() {
               <Link
                 key={href}
                 href={href}
-                className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
+                className={`flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
                   isActive
                     ? 'bg-card text-foreground'
                     : 'text-muted-foreground hover:bg-card/50'
@@ -107,11 +107,6 @@ export function SideNav() {
             )
           })
         )}
-
-        {/* Logo */}
-        <div className="mt-6 flex justify-center">
-          <Image src="/logo-white.png" alt="FitnessMage" width={120} height={120} className="opacity-40" />
-        </div>
       </nav>
 
       {/* Sign Out */}
@@ -119,7 +114,7 @@ export function SideNav() {
         <form action="/api/auth/signout" method="post">
           <button
             type="submit"
-            className="w-full rounded-md px-3 py-2 text-left text-sm text-muted-foreground hover:bg-card/50 hover:text-muted-foreground"
+            className="min-h-11 w-full rounded-md px-3 py-2 text-left text-sm text-muted-foreground hover:bg-card/50 hover:text-muted-foreground"
           >
             Sign Out
           </button>
