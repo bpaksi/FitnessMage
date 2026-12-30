@@ -1,3 +1,4 @@
+import { ApiClientError } from '@/lib/mobile/api-client'
 import type { DailyLogEntry } from '@/lib/types/log'
 
 /** The body of `POST /api/log/restore` for a deleted entry. */
@@ -29,4 +30,9 @@ export function restorePayload(entry: DailyLogEntry) {
         .map(([key, value]) => [key, Number(value)]),
     ),
   }
+}
+
+/** Only a food or meal that is gone makes undoing a delete hopeless. */
+export function canRetryRestore(err: unknown): boolean {
+  return !(err instanceof ApiClientError && err.status === 404)
 }

@@ -499,7 +499,8 @@ describe('barcode follow-ups', () => {
 
     await scan()
 
-    expect(user.queries.at(-1)!.calls).toContainEqual(['eq', 'updated_at', emptyOwn.updated_at])
+    const write = user.queries.find((q) => q.calls.some(([method]) => method === 'update'))!
+    expect(write.calls).toContainEqual(['eq', 'updated_at', emptyOwn.updated_at])
   })
 
   it('does not save a name-search match, even with every provider up', async () => {

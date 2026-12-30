@@ -57,6 +57,6 @@ export function useWebFoodSearch(query: string) {
     searchError: current.searchError,
     partial: current.partial,
     searched: current !== NONE,
-    searching: searching || (query.length >= 2 && current === NONE),
+    searching: query.length >= 2 && (searching || current === NONE),
   }
 }

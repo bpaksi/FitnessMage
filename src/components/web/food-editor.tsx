@@ -211,7 +211,7 @@ function BarcodeSection({ onFoodSelected, onKeepSaved }: {
       {candidates && candidateMeta && (
         <div className="space-y-2">
           {candidateMeta.saved_food && (
-            <Button variant="outline" className="w-full" onClick={onKeepSaved}>
+            <Button variant="outline" className="w-full" onClick={onKeepSaved} disabled={selectingId !== null}>
               Keep my saved food
             </Button>
           )}

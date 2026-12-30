@@ -351,7 +351,10 @@ export async function GET(request: Request) {
           fallbackMessage: 'Unable to look up barcode right now. Please try again.',
         })
       }
-      return ok(filled ?? stale)
+      if (filled) return ok(filled)
+      // Edited meanwhile: answer with what is stored now
+      const { data: current } = await supabase.from('foods').select('*').eq('id', stale.id).maybeSingle()
+      return ok(current ?? stale)
     }
 
     // Return preview without saving — food is persisted only when user logs it
