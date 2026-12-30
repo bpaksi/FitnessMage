@@ -28,6 +28,8 @@ export function MacroCalculatorSection({ units, onApply, onUnitsChange }: MacroC
   const [sex, setSex] = useState<BiologicalSex>('male')
   const [weight, setWeight] = useState<number>(units === 'imperial' ? 170 : 77)
   const [activePreset, setActivePreset] = useState<string>('balanced')
+  // Locks the weight and unit while a save is in flight, so it converts once
+  const [savingUnits, setSavingUnits] = useState(false)
 
   const preset = DIET_PRESETS.find((p) => p.id === activePreset)!
   const activePhilosophy = preset.philosophy
@@ -38,8 +40,12 @@ export function MacroCalculatorSection({ units, onApply, onUnitsChange }: MacroC
   )
 
   async function changeUnits(next: Units) {
-    if (next === units || !(await onUnitsChange(next))) return
-    setWeight((w) => Math.max(1, Math.round(next === 'imperial' ? w * 2.20462 : w / 2.20462)))
+    if (next === units || savingUnits) return
+    setSavingUnits(true)
+    if (await onUnitsChange(next)) {
+      setWeight((w) => Math.max(1, Math.round(next === 'imperial' ? w * 2.20462 : w / 2.20462)))
+    }
+    setSavingUnits(false)
   }
 
   return (
@@ -74,6 +80,7 @@ export function MacroCalculatorSection({ units, onApply, onUnitsChange }: MacroC
                 type="number"
                 min={1}
                 value={weight}
+                disabled={savingUnits}
                 aria-label={`Weight (${units === 'imperial' ? 'lbs' : 'kg'})`}
                 onChange={(e) => setWeight(Math.max(1, +e.target.value))}
                 className="bg-background text-foreground"
@@ -85,6 +92,7 @@ export function MacroCalculatorSection({ units, onApply, onUnitsChange }: MacroC
                     type="button"
                     variant="outline"
                     aria-pressed={units === value}
+                    disabled={savingUnits}
                     onClick={() => changeUnits(value)}
                     className="min-h-11 text-xs text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary aria-pressed:underline"
                   >
