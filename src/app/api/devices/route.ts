@@ -6,14 +6,6 @@ export async function GET(request: Request) {
   try {
     const { userId, supabase } = await resolveUser(request)
 
-    // Clean up expired pending tokens (never accepted, past expiry)
-    await supabase
-      .from('device_tokens')
-      .delete()
-      .eq('user_id', userId)
-      .is('last_active_at', null)
-      .lt('expires_at', new Date().toISOString())
-
     // Return only accepted devices (last_active_at is set on first verify)
     const { data, error: dbError } = await supabase
       .from('device_tokens')

@@ -82,13 +82,14 @@ All env vars are server-only (no `NEXT_PUBLIC_` prefix). No client-side DB calls
 SUPABASE_URL=http://127.0.0.1:54361
 SUPABASE_PUBLISHABLE_KEY=<anon key>
 SUPABASE_SERVICE_ROLE_KEY=<service role key>
+SUPABASE_JWT_SECRET=<jwt secret>
 ```
 
 ## Auth Architecture
 
 - **Web**: Supabase session auth via cookies
 - **Mobile**: Device tokens in localStorage, linked via QR code, no login on mobile
-- `resolveUser()` tries session first, falls back to `Authorization: Bearer <token>` header
+- `resolveUser()` uses `Authorization: Bearer <token>` when sent, otherwise the session cookie
 
 ## Design System
 

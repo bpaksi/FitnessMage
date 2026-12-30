@@ -63,7 +63,10 @@ Create a `.env.local` file in the project root:
 SUPABASE_URL=http://127.0.0.1:54361
 SUPABASE_PUBLISHABLE_KEY=<anon key from supabase start output>
 SUPABASE_SERVICE_ROLE_KEY=<service role key from supabase start output>
+SUPABASE_JWT_SECRET=<JWT secret from supabase status -o env>
 ```
+
+A missing setting fails on first use with `Missing required environment variable: <NAME>` in the server log.
 
 All env vars are server-only — no `NEXT_PUBLIC_` prefix. Client-side code communicates through Next.js API routes.
 
@@ -145,9 +148,17 @@ supabase/
 
 ## Auth Architecture
 
-- **Web:** Supabase session auth via cookies
-- **Mobile:** Device tokens stored in localStorage, linked via QR code scan
-- `resolveUser()` tries session auth first, then falls back to device token from the `Authorization` header
+- **Web:** Supabase session in cookies. `proxy.ts` refreshes it for pages; API routes refresh it themselves. Web requests query the database with that session.
+- **Mobile:** a device token in localStorage (with a cookie copy for the iOS install transition), sent as `Authorization: Bearer <token>`. No login on the phone.
+- `resolveUser()` uses the device token when one is sent and the session otherwise. A token is never overridden by a web session in the same browser.
+
+### The device bridge
+
+A phone has no Supabase session, and each phone must be revocable on its own, so it keeps a device token. For a valid token the server signs a 5-minute JWT for the owner with `SUPABASE_JWT_SECRET`, so row-level security applies as it does on the web. The Supabase project must therefore keep its HS256 (legacy) JWT secret enabled; rotating it needs the new value in the environment but does not unlink phones.
+
+- **Pairing:** the phone requests a 6-character code, valid 5 minutes; the signed-in web app claims it.
+- **Expiry:** device tokens do not expire. Revoke or remove a device under Devices; signing out of the web does not unlink phones.
+- **Rate limits** are per server instance (`src/lib/api/rate-limit.ts`); no shared store is used.
 
 ## Food Ownership
 
