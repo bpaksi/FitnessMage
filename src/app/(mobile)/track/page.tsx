@@ -8,6 +8,7 @@ import { useDailyLog } from '@/hooks/use-daily-log'
 import { useFavorites } from '@/hooks/use-favorites'
 import { useDailySummary } from '@/hooks/use-daily-summary'
 import { apiClient } from '@/lib/mobile/api-client'
+import { getMealTypeForTime } from '@/lib/utils/meal-time'
 import { BottomNav } from '@/components/mobile/bottom-nav'
 import { DatePicker } from '@/components/mobile/date-picker'
 import { MealGroup } from '@/components/mobile/track/meal-group'
@@ -34,7 +35,7 @@ function vibrate() {
 }
 
 export default function TrackPage() {
-  const { selectedDate } = useMobileContext()
+  const { selectedDate, userSettings } = useMobileContext()
   const { entries, isLoading, mutate: mutateLog } = useDailyLog(selectedDate)
   const { mutate: mutateSummary } = useDailySummary(selectedDate)
   const { favorites, toggleFavorite } = useFavorites()
@@ -124,7 +125,7 @@ export default function TrackPage() {
                 method: 'POST',
                 body: {
                   food_id: entry.food_id,
-                  date: selectedDate,
+                  date: entry.date || selectedDate,
                   meal_type: entry.meal_type,
                   servings: entry.servings,
                 },
@@ -164,6 +165,10 @@ export default function TrackPage() {
 
   const handleAddWater = useCallback(async () => {
     vibrate()
+    const resolvedMealType = userSettings
+      ? getMealTypeForTime(undefined, userSettings.meal_time_boundaries)
+      : undefined
+    const optimisticMealType = resolvedMealType ?? getMealTypeForTime()
 
     // Optimistic: add a placeholder water entry
     const optimisticEntry: DailyLogEntry = {
@@ -172,7 +177,7 @@ export default function TrackPage() {
       date: selectedDate,
       food_id: 'water',
       meal_id: null,
-      meal_type: 'snack',
+      meal_type: optimisticMealType,
       servings: 1,
       calories: 0,
       protein: 0,
@@ -185,12 +190,14 @@ export default function TrackPage() {
 
     await apiClient('/api/log/water', {
       method: 'POST',
-      body: { date: selectedDate },
+      body: resolvedMealType
+        ? { date: selectedDate, meal_type: resolvedMealType }
+        : { date: selectedDate },
     })
     mutateLog()
     mutateSummary()
     toast.success('Water logged')
-  }, [selectedDate, entries, mutateLog, mutateSummary])
+  }, [selectedDate, userSettings, entries, mutateLog, mutateSummary])
 
   return (
     <div className="flex min-h-svh flex-col pb-20">
@@ -268,6 +275,7 @@ export default function TrackPage() {
       />
 
       <CopyMealSheet
+        key={selectedDate}
         targetDate={selectedDate}
         open={copyOpen}
         onClose={() => setCopyOpen(false)}

@@ -1,6 +1,7 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
 import { ok, error, unauthorized } from '@/lib/api/response'
 import { EXTENDED_DAILY_VALUES, EXTENDED_NUTRIENT_KEYS } from '@/lib/constants/daily-values'
+import { isValidCalendarDate } from '@/lib/utils/calendar-date'
 
 export async function GET(request: Request) {
   try {
@@ -9,6 +10,7 @@ export async function GET(request: Request) {
     const date = searchParams.get('date')
 
     if (!date) return error('Date is required')
+    if (!isValidCalendarDate(date)) return error('Invalid date format, expected YYYY-MM-DD')
 
     // Get entries with extended nutrient data from foods
     const { data: entries, error: logError } = await supabase

@@ -1,4 +1,5 @@
 import { getDeviceToken, clearDeviceToken } from './token-store'
+import { getBrowserTimeZone, TIMEZONE_HEADER } from '@/lib/utils/calendar-date'
 
 interface ApiClientOptions {
   method?: string
@@ -8,12 +9,14 @@ interface ApiClientOptions {
 
 export async function apiClient<T>(url: string, options: ApiClientOptions = {}): Promise<T> {
   const token = getDeviceToken()
+  const timeZone = getBrowserTimeZone()
   const { method = 'GET', body, headers = {} } = options
 
   const res = await fetch(url, {
     method,
     headers: {
       'Content-Type': 'application/json',
+      ...(timeZone ? { [TIMEZONE_HEADER]: timeZone } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },

@@ -1,5 +1,6 @@
 import type { MealType } from '@/lib/types/log'
 import type { MealTimeBoundaries } from '@/lib/types/settings'
+import { getLocalTimeHHMM } from './calendar-date'
 
 const DEFAULT_BOUNDARIES: MealTimeBoundaries = {
   breakfast: { start: '06:00', end: '10:00' },
@@ -13,10 +14,12 @@ function timeToMinutes(time: string): number {
 }
 
 export function getMealTypeForTime(
-  time: string = new Date().toTimeString().slice(0, 5),
+  time?: string,
   boundaries: MealTimeBoundaries = DEFAULT_BOUNDARIES,
+  options?: { now?: Date; timeZone?: string },
 ): MealType {
-  const minutes = timeToMinutes(time)
+  const resolvedTime = time ?? getLocalTimeHHMM(options?.now, options?.timeZone)
+  const minutes = timeToMinutes(resolvedTime)
 
   if (
     minutes >= timeToMinutes(boundaries.breakfast.start) &&

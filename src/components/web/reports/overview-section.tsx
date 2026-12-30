@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { Flame } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -13,6 +13,11 @@ import {
   ResponsiveContainer,
   ReferenceLine,
 } from 'recharts'
+import {
+  getBrowserTimeZone,
+  TIMEZONE_HEADER,
+  type CalendarDate,
+} from '@/lib/utils/calendar-date'
 import type { ReportData, ReportRange } from '@/lib/types/report'
 
 const MACRO_LINES = [
@@ -24,29 +29,44 @@ const MACRO_LINES = [
 
 interface OverviewSectionProps {
   range: ReportRange
+  today: CalendarDate
 }
 
-export function OverviewSection({ range }: OverviewSectionProps) {
+export function OverviewSection({ range, today }: OverviewSectionProps) {
   const [data, setData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [visibleLines, setVisibleLines] = useState<Set<string>>(new Set(['calories']))
 
-  const fetchReport = useCallback(async (r: ReportRange) => {
-    setLoading(true)
-    try {
-      const res = await fetch(`/api/log/report?range=${r}`)
-      if (res.ok) {
-        const report: ReportData = await res.json()
-        setData(report)
-      }
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
   useEffect(() => {
-    fetchReport(range)
-  }, [range, fetchReport])
+    const controller = new AbortController()
+    let active = true
+
+    async function fetchReport() {
+      setLoading(true)
+      try {
+        const timeZone = getBrowserTimeZone()
+        const params = new URLSearchParams({ range, today })
+        const res = await fetch(`/api/log/report?${params.toString()}`, {
+          headers: timeZone ? { [TIMEZONE_HEADER]: timeZone } : undefined,
+          signal: controller.signal,
+        })
+        if (active && res.ok) {
+          const report: ReportData = await res.json()
+          if (active) setData(report)
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    fetchReport()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [range, today])
 
   const chartData = useMemo(
     () =>

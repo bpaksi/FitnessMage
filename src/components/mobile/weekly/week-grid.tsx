@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useMobileContext } from '@/contexts/mobile-context'
+import { formatCalendarDateLabel, getDayOfMonth } from '@/lib/utils/calendar-date'
 import { StatusCell } from './status-cell'
 
 interface DayData {
@@ -23,14 +24,12 @@ const MACRO_ROWS = [
 ]
 
 function getDayLabel(dateStr: string): string {
-  const date = new Date(dateStr + 'T12:00:00')
-  return date.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2)
+  return formatCalendarDateLabel(dateStr, { weekday: 'short' }).slice(0, 2)
 }
 
 export function WeekGrid({ days, goals }: WeekGridProps) {
   const router = useRouter()
-  const { setSelectedDate } = useMobileContext()
-  const today = new Date().toISOString().split('T')[0]
+  const { today, setSelectedDate } = useMobileContext()
 
   function handleDayTap(date: string) {
     if (date > today) return
@@ -60,7 +59,7 @@ export function WeekGrid({ days, goals }: WeekGridProps) {
                     } ${day.date > today ? 'pointer-events-none opacity-40' : ''}`}
                   >
                     <span className="text-[10px] font-medium">{getDayLabel(day.date)}</span>
-                    <span className="text-[10px]">{new Date(day.date + 'T12:00:00').getDate()}</span>
+                    <span className="text-[10px]">{getDayOfMonth(day.date)}</span>
                   </button>
                 </th>
               )
