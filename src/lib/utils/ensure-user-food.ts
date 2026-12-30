@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { mapPostgrestError } from '@/lib/api/errors'
 import type { Food } from '@/lib/types/food'
 
 /**
@@ -27,7 +28,13 @@ export async function ensureUserFood(
     query.is('brand', null)
   }
 
-  const { data: existing } = await query.maybeSingle()
+  const { data: existing, error: existingError } = await query.maybeSingle()
+
+  if (existingError) {
+    throw mapPostgrestError(existingError, {
+      fallbackMessage: 'Unable to save food copy right now. Please try again.',
+    })
+  }
 
   if (existing) return existing.id
 
@@ -84,7 +91,11 @@ export async function ensureUserFood(
     .select('id')
     .single()
 
-  if (error) throw new Error(`Failed to copy food: ${error.message}`)
+  if (error || !copy) {
+    throw mapPostgrestError(error, {
+      fallbackMessage: 'Unable to save food copy right now. Please try again.',
+    })
+  }
 
   return copy.id
 }

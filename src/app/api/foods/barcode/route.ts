@@ -1,6 +1,13 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import {
+  NotFoundError,
+  RateLimitError,
+  ValidationError,
+  mapPostgrestError,
+  parseJsonObject,
+} from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 import { barcodeLimiter } from '@/lib/api/rate-limit'
 import { searchUSDA, transformUSDAFood } from '@/lib/external/usda'
 import { searchDSLD, fetchDSLDLabel, transformDSLDFood, pickBestDSLDMatch } from '@/lib/external/dsld'
@@ -127,17 +134,25 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const code = searchParams.get('code')
 
-    if (!code) return error('Barcode is required')
+    if (!code) throw new ValidationError('Barcode is required.')
 
     const rateResult = await barcodeLimiter(userId)
-    if (!rateResult.success) return error('Too many requests', 429)
+    if (!rateResult.success) {
+      throw new RateLimitError('Too many barcode lookups. Please wait a moment and try again.')
+    }
 
     // Check local DB first (user client sees own + shared foods via RLS)
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       .from('foods')
       .select('*')
       .eq('barcode', code)
-      .single()
+      .maybeSingle()
+
+    if (existingError) {
+      throw mapPostgrestError(existingError, {
+        fallbackMessage: 'Unable to look up barcode right now. Please try again.',
+      })
+    }
 
     // Return cached food only if it has real nutritional data
     if (existing && !isFoodDataEmpty(existing)) return ok(existing)
@@ -259,21 +274,21 @@ export async function GET(request: Request) {
     } else if (offFood) {
       foodData = offFood
     } else {
-      return error('Product not found', 404)
+      throw new NotFoundError('Product not found.')
     }
 
     // Don't return regular foods with no nutrition data — let user enter manually.
     // Supplements are still useful for their identity (name/brand/barcode) even
     // when micronutrient mapping yields no data.
     if (!supplement && isFoodDataEmpty(foodData as Record<string, unknown>)) {
-      return error('Product not found', 404)
+      throw new NotFoundError('Product not found.')
     }
 
     // Return preview without saving — food is persisted only when user logs it
     const now = new Date().toISOString()
     return ok({ ...foodData, id: '', created_at: now, updated_at: now })
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err, 'Unable to look up barcode right now. Please try again.')
   }
 }
 
@@ -281,10 +296,10 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     await resolveUser(request)
-    const body = await request.json()
+    const body = await parseJsonObject(request)
 
-    if (!body.name) {
-      return error('Name is required', 400)
+    if (typeof body.name !== 'string' || !body.name.trim()) {
+      throw new ValidationError('Name is required.')
     }
 
     const admin = createAdminClient()
@@ -294,12 +309,18 @@ export async function POST(request: Request) {
     const { id: _id, created_at: _ca, updated_at: _ua, ...foodFields } = body
 
     // Dedup by barcode if present
-    if (body.barcode) {
-      const { data: existing } = await admin
+    if (typeof body.barcode === 'string' && body.barcode) {
+      const { data: existing, error: existingError } = await admin
         .from('foods')
         .select('*')
         .eq('barcode', body.barcode)
-        .single()
+        .maybeSingle()
+
+      if (existingError) {
+        throw mapPostgrestError(existingError, {
+          fallbackMessage: 'Unable to save food right now. Please try again.',
+        })
+      }
 
       if (existing && !isFoodDataEmpty(existing)) {
         return ok(existing)
@@ -309,17 +330,21 @@ export async function POST(request: Request) {
         // Update the previously cached empty row
         const { data: updated, error: updateError } = await admin
           .from('foods')
-          .update(foodFields)
+          .update(foodFields as FoodInsert)
           .eq('id', existing.id)
           .select()
           .single()
-        if (updateError) return error(updateError.message)
+        if (updateError) {
+          throw mapPostgrestError(updateError, {
+            fallbackMessage: 'Unable to save food right now. Please try again.',
+          })
+        }
         return ok(updated)
       }
     }
 
     // Dedup by name+brand+source for non-barcode foods
-    if (!body.barcode && body.source && body.source !== 'manual') {
+    if (!body.barcode && typeof body.source === 'string' && body.source !== 'manual') {
       const query = admin
         .from('foods')
         .select('*')
@@ -327,22 +352,32 @@ export async function POST(request: Request) {
         .eq('source', body.source)
         .is('user_id', null)
 
-      if (body.brand) query.eq('brand', body.brand)
+      if (typeof body.brand === 'string' && body.brand) query.eq('brand', body.brand)
       else query.is('brand', null)
 
-      const { data: existing } = await query.single()
+      const { data: existing, error: existingError } = await query.maybeSingle()
+      if (existingError) {
+        throw mapPostgrestError(existingError, {
+          fallbackMessage: 'Unable to save food right now. Please try again.',
+        })
+      }
       if (existing) return ok(existing)
     }
 
     const { data: newFood, error: insertError } = await admin
       .from('foods')
-      .insert(foodFields)
+      .insert(foodFields as FoodInsert)
       .select()
       .single()
 
-    if (insertError) return error(insertError.message)
+    if (insertError) {
+      throw mapPostgrestError(insertError, {
+        conflictMessage: 'This food already exists.',
+        fallbackMessage: 'Unable to save food right now. Please try again.',
+      })
+    }
     return ok(newFood, 201)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err, 'Unable to save food right now. Please try again.')
   }
 }

@@ -3,21 +3,29 @@
 import { useState } from 'react'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Button } from '@/components/ui/button'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
+import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import type { Meal } from '@/lib/types/meal'
 
 interface MealServingsPickerProps {
   meal: Meal | null
   open: boolean
   onClose: () => void
-  onConfirm: (meal: Meal, servings: number) => void
+  onConfirm: (meal: Meal, servings: number) => Promise<SheetActionResult>
 }
 
 export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServingsPickerProps) {
   const [servings, setServings] = useState(1)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [prevOpen, setPrevOpen] = useState(open)
+
   if (prevOpen !== open) {
     setPrevOpen(open)
-    if (open) setServings(1)
+    if (open) {
+      setServings(1)
+      setError(null)
+    }
   }
 
   if (!meal) return null
@@ -50,8 +58,22 @@ export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServi
     })
   }
 
+  async function handleConfirm() {
+    if (!meal || submitting) return
+    setSubmitting(true)
+    setError(null)
+    const result = await onConfirm(meal, servings)
+    setSubmitting(false)
+    if (result.ok) {
+      setServings(1)
+      onClose()
+    } else if (!result.isAuthLoss) {
+      setError(result.errorMessage ?? 'Unable to log meal. Please try again.')
+    }
+  }
+
   return (
-    <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
+    <Drawer open={open} onOpenChange={(o) => !o && !submitting && onClose()}>
       <DrawerContent className="border-[#1e293b] bg-[#0f172a]">
         <DrawerHeader>
           <DrawerTitle className="text-[#f8fafc]">{meal.name}</DrawerTitle>
@@ -60,11 +82,20 @@ export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServi
           )}
         </DrawerHeader>
         <div className="px-4 pb-8">
+          {error && (
+            <RequestErrorBanner
+              message={error}
+              onRetry={handleConfirm}
+              retrying={submitting}
+              className="mb-4"
+            />
+          )}
+
           {/* Servings control */}
           <div className="flex items-center justify-center gap-6 py-4">
             <button
               onClick={() => adjust(-0.5)}
-              disabled={servings <= 0.5}
+              disabled={servings <= 0.5 || submitting}
               className="flex h-10 w-10 items-center justify-center rounded-full border border-[#1e293b] text-lg text-[#94a3b8] disabled:opacity-30"
             >
               -
@@ -74,7 +105,7 @@ export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServi
             </span>
             <button
               onClick={() => adjust(0.5)}
-              disabled={servings >= ts}
+              disabled={servings >= ts || submitting}
               className="flex h-10 w-10 items-center justify-center rounded-full border border-[#1e293b] text-lg text-[#94a3b8] disabled:opacity-30"
             >
               +
@@ -102,13 +133,11 @@ export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServi
           </div>
 
           <Button
-            onClick={() => {
-              onConfirm(meal, servings)
-              setServings(1)
-            }}
+            onClick={handleConfirm}
+            disabled={submitting}
             className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb]"
           >
-            Add {servings} serving{servings !== 1 ? 's' : ''}
+            {submitting ? 'Adding...' : `Add ${servings} serving${servings !== 1 ? 's' : ''}`}
           </Button>
         </div>
       </DrawerContent>

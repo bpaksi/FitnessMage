@@ -1,0 +1,294 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthError, ServiceError } from '@/lib/api/errors'
+
+const mockCreateClient = vi.fn()
+const mockCreateAdminClient = vi.fn()
+const mockCreateUserClient = vi.fn()
+
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: (...args: unknown[]) => mockCreateClient(...args),
+}))
+
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminClient: (...args: unknown[]) => mockCreateAdminClient(...args),
+}))
+
+vi.mock('@/lib/supabase/user-client', () => ({
+  createUserClient: (...args: unknown[]) => mockCreateUserClient(...args),
+}))
+
+import { resolveUser } from './resolve-user'
+
+function makeAdminMock(options: {
+  selectResult?: { data: unknown; error: unknown }
+  selectThrows?: Error
+  updateThrows?: Error
+}) {
+  const updateEq = vi.fn(async () => {
+    if (options.updateThrows) throw options.updateThrows
+    return { data: null, error: null }
+  })
+  const maybeSingle = vi.fn(async () => {
+    if (options.selectThrows) throw options.selectThrows
+    return options.selectResult ?? { data: null, error: null }
+  })
+
+  return {
+    from: vi.fn(() => ({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          maybeSingle,
+        })),
+      })),
+      update: vi.fn(() => ({
+        eq: updateEq,
+      })),
+    })),
+    _spies: { maybeSingle, updateEq },
+  }
+}
+
+describe('resolveUser', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockCreateUserClient.mockResolvedValue({ __client: 'user' })
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: null },
+          error: { name: 'AuthSessionMissingError', message: 'Auth session missing!' },
+        }),
+      },
+    })
+  })
+
+  it('authenticates via valid session cookie', async () => {
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: 'user-1' } },
+          error: null,
+        }),
+      },
+    })
+
+    const result = await resolveUser(new Request('http://localhost/api/settings'))
+    expect(result).toEqual({
+      userId: 'user-1',
+      authMethod: 'session',
+      supabase: { __client: 'user' },
+    })
+    expect(mockCreateUserClient).toHaveBeenCalledWith('user-1')
+  })
+
+  it('authenticates via valid non-revoked device token and updates last_active_at', async () => {
+    const admin = makeAdminMock({
+      selectResult: {
+        data: { user_id: 'user-2', revoked: false, expires_at: null },
+        error: null,
+      },
+    })
+    mockCreateAdminClient.mockReturnValue(admin)
+
+    const result = await resolveUser(
+      new Request('http://localhost/api/settings', {
+        headers: { Authorization: 'Bearer valid-device-token' },
+      }),
+    )
+
+    expect(result).toEqual({
+      userId: 'user-2',
+      authMethod: 'device-token',
+      supabase: { __client: 'user' },
+    })
+    expect(admin._spies.updateEq).toHaveBeenCalledWith('token', 'valid-device-token')
+  })
+
+  it('throws 401 AUTH_REQUIRED when neither session nor Bearer token is present', async () => {
+    await expect(resolveUser(new Request('http://localhost/api/settings'))).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof AuthError && err.status === 401 && err.code === 'AUTH_REQUIRED',
+    )
+  })
+
+  it('throws 401 SESSION_EXPIRED when cookie session is expired and no Bearer token exists', async () => {
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: null },
+          error: { code: 'session_expired', status: 401, message: 'JWT expired' },
+        }),
+      },
+    })
+
+    await expect(resolveUser(new Request('http://localhost/api/settings'))).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof AuthError &&
+        err.status === 401 &&
+        err.code === 'SESSION_EXPIRED' &&
+        !err.userMessage.includes('JWT'),
+    )
+  })
+
+  it('throws 401 DEVICE_REVOKED when device token is revoked or deleted', async () => {
+    mockCreateAdminClient.mockReturnValue(
+      makeAdminMock({
+        selectResult: {
+          data: { user_id: 'user-2', revoked: true, expires_at: null },
+          error: null,
+        },
+      }),
+    )
+
+    await expect(
+      resolveUser(
+        new Request('http://localhost/api/log', {
+          headers: { Authorization: 'Bearer revoked-token' },
+        }),
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof AuthError && err.status === 401 && err.code === 'DEVICE_REVOKED',
+    )
+
+    // Deleted token row (null without DB error)
+    mockCreateAdminClient.mockReturnValue(
+      makeAdminMock({
+        selectResult: { data: null, error: null },
+      }),
+    )
+
+    await expect(
+      resolveUser(
+        new Request('http://localhost/api/log', {
+          headers: { Authorization: 'Bearer deleted-token' },
+        }),
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof AuthError && err.status === 401 && err.code === 'DEVICE_REVOKED',
+    )
+  })
+
+  it('throws 401 SESSION_EXPIRED when device token expires_at is in the past', async () => {
+    mockCreateAdminClient.mockReturnValue(
+      makeAdminMock({
+        selectResult: {
+          data: {
+            user_id: 'user-2',
+            revoked: false,
+            expires_at: new Date(Date.now() - 60_000).toISOString(),
+          },
+          error: null,
+        },
+      }),
+    )
+
+    await expect(
+      resolveUser(
+        new Request('http://localhost/api/log', {
+          headers: { Authorization: 'Bearer expired-token' },
+        }),
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof AuthError && err.status === 401 && err.code === 'SESSION_EXPIRED',
+    )
+  })
+
+  it('throws 503 SERVICE_UNAVAILABLE (never 401) on device_tokens database failure', async () => {
+    mockCreateAdminClient.mockReturnValue(
+      makeAdminMock({
+        selectResult: {
+          data: null,
+          error: {
+            code: '08006',
+            message: 'connection to server at 127.0.0.1:54361 failed',
+          },
+        },
+      }),
+    )
+
+    await expect(
+      resolveUser(
+        new Request('http://localhost/api/log', {
+          headers: { Authorization: 'Bearer valid-token' },
+        }),
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ServiceError &&
+        err.status === 503 &&
+        err.code === 'SERVICE_UNAVAILABLE' &&
+        !err.userMessage.includes('54361') &&
+        !err.userMessage.includes('device_tokens'),
+    )
+  })
+
+  it('throws 503 SERVICE_UNAVAILABLE (never 401) when Supabase auth service is unreachable', async () => {
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: null },
+          error: { name: 'AuthRetryableFetchError', status: 503, message: 'fetch failed' },
+        }),
+      },
+    })
+
+    await expect(resolveUser(new Request('http://localhost/api/settings'))).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ServiceError && err.status === 503 && err.code === 'SERVICE_UNAVAILABLE',
+    )
+  })
+
+  it('still authenticates when non-fatal last_active_at update fails', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      mockCreateAdminClient.mockReturnValue(
+        makeAdminMock({
+          selectResult: {
+            data: { user_id: 'user-3', revoked: false, expires_at: null },
+            error: null,
+          },
+          updateThrows: new Error('timeout updating last_active_at'),
+        }),
+      )
+
+      const result = await resolveUser(
+        new Request('http://localhost/api/log', {
+          headers: { Authorization: 'Bearer valid-token' },
+        }),
+      )
+      expect(result.userId).toBe('user-3')
+      expect(result.authMethod).toBe('device-token')
+    } finally {
+      consoleSpy.mockRestore()
+    }
+  })
+
+  it('throws 503 SERVICE_UNAVAILABLE (never 401) if createUserClient signing fails', async () => {
+    mockCreateAdminClient.mockReturnValue(
+      makeAdminMock({
+        selectResult: {
+          data: { user_id: 'user-4', revoked: false, expires_at: null },
+          error: null,
+        },
+      }),
+    )
+    mockCreateUserClient.mockRejectedValue(new Error('SUPABASE_JWT_SECRET missing'))
+
+    await expect(
+      resolveUser(
+        new Request('http://localhost/api/log', {
+          headers: { Authorization: 'Bearer valid-token' },
+        }),
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ServiceError &&
+        err.status === 503 &&
+        err.code === 'SERVICE_UNAVAILABLE' &&
+        !err.userMessage.includes('SUPABASE_JWT_SECRET'),
+    )
+  })
+})

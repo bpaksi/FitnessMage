@@ -4,11 +4,13 @@ import { useState } from 'react'
 import { Pill } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AmountInput } from '@/components/mobile/amount-input'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
+import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import type { Food } from '@/lib/types/food'
 
 interface FoodDetailCardProps {
   food: Food
-  onAdd: (food: Food, servings: number) => void
+  onAdd: (food: Food, servings: number) => Promise<SheetActionResult>
   onCancel: () => void
 }
 
@@ -25,14 +27,36 @@ const SUPPLEMENT_NUTRIENTS = [
 
 export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
   const [servings, setServings] = useState(1)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const isSupplement = food.category === 'supplement'
 
   const visibleNutrients = isSupplement
     ? SUPPLEMENT_NUTRIENTS.filter((n) => food[n.key] != null && food[n.key]! > 0)
     : []
 
+  async function handleAdd() {
+    if (submitting) return
+    setSubmitting(true)
+    setError(null)
+    const result = await onAdd(food, servings)
+    setSubmitting(false)
+    if (!result.ok && !result.isAuthLoss) {
+      setError(result.errorMessage ?? 'Unable to log food. Please try again.')
+    }
+  }
+
   return (
     <div className="rounded-lg border border-[#1e293b] bg-[#0f172a] p-4">
+      {error && (
+        <RequestErrorBanner
+          message={error}
+          onRetry={handleAdd}
+          retrying={submitting}
+          className="mb-3"
+        />
+      )}
+
       {/* Name + supplement badge */}
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -108,15 +132,17 @@ export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
         <Button
           variant="outline"
           onClick={onCancel}
+          disabled={submitting}
           className="flex-1 border-[#1e293b] text-[#94a3b8]"
         >
           Wrong item
         </Button>
         <Button
-          onClick={() => onAdd(food, servings)}
+          onClick={handleAdd}
+          disabled={submitting}
           className="flex-1 bg-[#3b82f6] text-white hover:bg-[#2563eb]"
         >
-          Add to Log
+          {submitting ? 'Adding...' : 'Add to Log'}
         </Button>
       </div>
     </div>

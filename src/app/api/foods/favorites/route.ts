@@ -1,5 +1,11 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import {
+  NotFoundError,
+  ValidationError,
+  mapPostgrestError,
+  parseJsonObject,
+} from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 import { ensureUserFood } from '@/lib/utils/ensure-user-food'
 import type { Food } from '@/lib/types/food'
 
@@ -13,7 +19,11 @@ export async function GET(request: Request) {
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        fallbackMessage: 'Unable to load favorites right now.',
+      })
+    }
 
     // Deduplicate by name+serving_size+brand, preferring user-owned foods
     const seen = new Map<string, { food: Record<string, unknown>; hasOwner: boolean }>()
@@ -30,24 +40,37 @@ export async function GET(request: Request) {
 
     const foods = [...seen.values()].map((v) => ({ ...v.food, is_favorite: true }))
     return ok(foods)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }
 
 export async function POST(request: Request) {
   try {
     const { userId, supabase } = await resolveUser(request)
-    const { food_id } = await request.json()
+    const body = await parseJsonObject(request)
+    const foodId = typeof body.food_id === 'string' ? body.food_id.trim() : ''
+
+    if (!foodId) {
+      throw new ValidationError('food_id is required.')
+    }
 
     // Look up the food and ensure we favorite the user-owned copy
     const { data: food, error: foodError } = await supabase
       .from('foods')
       .select('*')
-      .eq('id', food_id)
-      .single()
+      .eq('id', foodId)
+      .maybeSingle()
 
-    if (foodError || !food) return error('Food not found', 404)
+    if (foodError) {
+      throw mapPostgrestError(foodError, {
+        notFoundMessage: 'Food not found.',
+        fallbackMessage: 'Unable to update favorites right now.',
+      })
+    }
+    if (!food) {
+      throw new NotFoundError('Food not found.')
+    }
 
     const ownedFoodId = await ensureUserFood(supabase, food as unknown as Food, userId)
 
@@ -57,25 +80,38 @@ export async function POST(request: Request) {
 
     if (dbError) {
       if (dbError.code === '23505') return ok({ already_exists: true })
-      return error(dbError.message)
+      throw mapPostgrestError(dbError, {
+        fallbackMessage: 'Unable to add favorite right now.',
+      })
     }
     return ok({ added: true }, 201)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }
 
 export async function DELETE(request: Request) {
   try {
     const { userId, supabase } = await resolveUser(request)
-    const { food_id } = await request.json()
+    const body = await parseJsonObject(request)
+    const foodId = typeof body.food_id === 'string' ? body.food_id.trim() : ''
+
+    if (!foodId) {
+      throw new ValidationError('food_id is required.')
+    }
 
     // Look up the food to find duplicates (system + user-owned copies)
-    const { data: food } = await supabase
+    const { data: food, error: foodError } = await supabase
       .from('foods')
       .select('name, serving_size, brand')
-      .eq('id', food_id)
-      .single<{ name: string; serving_size: string | null; brand: string | null }>()
+      .eq('id', foodId)
+      .maybeSingle<{ name: string; serving_size: string | null; brand: string | null }>()
+
+    if (foodError) {
+      throw mapPostgrestError(foodError, {
+        fallbackMessage: 'Unable to update favorites right now.',
+      })
+    }
 
     if (food) {
       // Find all food IDs with the same name+serving_size+brand
@@ -96,8 +132,13 @@ export async function DELETE(request: Request) {
         query.is('brand', null)
       }
 
-      const { data: matchingFoods } = await query
-      const foodIds = matchingFoods?.map((f) => f.id) || [food_id]
+      const { data: matchingFoods, error: matchError } = await query
+      if (matchError) {
+        throw mapPostgrestError(matchError, {
+          fallbackMessage: 'Unable to update favorites right now.',
+        })
+      }
+      const foodIds = matchingFoods?.map((f) => f.id) || [foodId]
 
       const { error: dbError } = await supabase
         .from('food_favorites')
@@ -105,20 +146,28 @@ export async function DELETE(request: Request) {
         .eq('user_id', userId)
         .in('food_id', foodIds)
 
-      if (dbError) return error(dbError.message)
+      if (dbError) {
+        throw mapPostgrestError(dbError, {
+          fallbackMessage: 'Unable to remove favorite right now.',
+        })
+      }
     } else {
       // Fallback: delete by exact food_id
       const { error: dbError } = await supabase
         .from('food_favorites')
         .delete()
         .eq('user_id', userId)
-        .eq('food_id', food_id)
+        .eq('food_id', foodId)
 
-      if (dbError) return error(dbError.message)
+      if (dbError) {
+        throw mapPostgrestError(dbError, {
+          fallbackMessage: 'Unable to remove favorite right now.',
+        })
+      }
     }
 
     return ok({ removed: true })
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }

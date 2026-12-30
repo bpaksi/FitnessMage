@@ -1,5 +1,6 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { NotFoundError, mapPostgrestError } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 
 export async function PATCH(
   request: Request,
@@ -15,12 +16,20 @@ export async function PATCH(
       .eq('id', id)
       .eq('user_id', userId)
       .select()
-      .single()
+      .maybeSingle()
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        notFoundMessage: 'Device not found.',
+        fallbackMessage: 'Unable to revoke device right now.',
+      })
+    }
+    if (!data) {
+      throw new NotFoundError('Device not found.')
+    }
     return ok(data)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }
 
@@ -38,9 +47,14 @@ export async function DELETE(
       .eq('id', id)
       .eq('user_id', userId)
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        notFoundMessage: 'Device not found.',
+        fallbackMessage: 'Unable to remove device right now.',
+      })
+    }
     return ok({ deleted: true })
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }

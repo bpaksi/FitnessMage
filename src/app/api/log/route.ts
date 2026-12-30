@@ -1,11 +1,36 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import {
+  NotFoundError,
+  ValidationError,
+  mapPostgrestError,
+  parseJsonObject,
+} from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 import { calculateMacros } from '@/lib/utils/macro-calc'
 import { getMealTypeForTime } from '@/lib/utils/meal-time'
 import { isValidCalendarDate, resolveCalendarDateForRequest } from '@/lib/utils/calendar-date'
 import type { Food } from '@/lib/types/food'
+import type { MealType } from '@/lib/types/log'
 import type { MealTimeBoundaries } from '@/lib/types/settings'
 import { ensureUserFood } from '@/lib/utils/ensure-user-food'
+
+const VALID_MEAL_TYPES = new Set<MealType>(['breakfast', 'lunch', 'dinner', 'snack'])
+
+function parseMealType(value: unknown): MealType | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  if (typeof value === 'string' && VALID_MEAL_TYPES.has(value as MealType)) {
+    return value as MealType
+  }
+  throw new ValidationError('Invalid meal type.')
+}
+
+function parseServings(value: unknown): number {
+  if (value === undefined || value === null) return 1
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw new ValidationError('Servings must be a positive number.')
+  }
+  return value
+}
 
 export async function GET(request: Request) {
   try {
@@ -13,8 +38,10 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const date = searchParams.get('date')
 
-    if (!date) return error('Date is required')
-    if (!isValidCalendarDate(date)) return error('Invalid date format, expected YYYY-MM-DD')
+    if (!date) throw new ValidationError('Date is required.')
+    if (!isValidCalendarDate(date)) {
+      throw new ValidationError('Invalid date format, expected YYYY-MM-DD.')
+    }
 
     const { data, error: dbError } = await supabase
       .from('daily_log')
@@ -23,49 +50,79 @@ export async function GET(request: Request) {
       .eq('date', date)
       .order('logged_at', { ascending: true })
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        fallbackMessage: 'Unable to load food log right now.',
+      })
+    }
     return ok(data)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }
 
 export async function POST(request: Request) {
   try {
     const { userId, supabase } = await resolveUser(request)
-    const body = await request.json()
-
-    // Get user settings for meal time boundaries
-    const { data: settings } = await supabase
-      .from('user_settings')
-      .select('meal_time_boundaries')
-      .eq('user_id', userId)
-      .single()
+    const body = await parseJsonObject(request)
 
     const resolvedDate = resolveCalendarDateForRequest({
-      date: body.date,
-      timeZone: body.timezone,
+      date: typeof body.date === 'string' ? body.date : undefined,
+      timeZone: typeof body.timezone === 'string' ? body.timezone : undefined,
       request,
     })
-    if (!resolvedDate.ok) return error(resolvedDate.error)
+    if (!resolvedDate.ok) throw new ValidationError(resolvedDate.error)
 
-    const mealType =
-      body.meal_type ||
-      getMealTypeForTime(undefined, settings?.meal_time_boundaries as MealTimeBoundaries | undefined, {
-        timeZone: resolvedDate.timeZone,
-      })
+    const explicitMealType = parseMealType(body.meal_type)
+    const servings = parseServings(body.servings)
+    const mealId = typeof body.meal_id === 'string' && body.meal_id.trim() ? body.meal_id.trim() : null
+    const foodId = typeof body.food_id === 'string' && body.food_id.trim() ? body.food_id.trim() : null
+
+    if (!mealId && !foodId) {
+      throw new ValidationError('Either food_id or meal_id is required.')
+    }
+
+    // Get user settings for meal time boundaries when meal_type isn't explicit
+    let mealType: MealType
+    if (explicitMealType) {
+      mealType = explicitMealType
+    } else {
+      const { data: settings, error: settingsError } = await supabase
+        .from('user_settings')
+        .select('meal_time_boundaries')
+        .eq('user_id', userId)
+        .maybeSingle()
+
+      if (settingsError) {
+        throw mapPostgrestError(settingsError, {
+          fallbackMessage: 'Unable to log entry right now. Please try again.',
+        })
+      }
+
+      mealType = getMealTypeForTime(
+        undefined,
+        settings?.meal_time_boundaries as MealTimeBoundaries | undefined,
+        { timeZone: resolvedDate.timeZone },
+      )
+    }
+
     const date = resolvedDate.date
-    const servings = body.servings || 1
 
-    if (body.meal_id) {
+    if (mealId) {
       // Log a meal: look up meal + meal_foods + foods, calculate total macros, divide by total_servings
       const { data: meal, error: mealError } = await supabase
         .from('meals')
         .select('*, foods:meal_foods(*, food:foods(*))')
-        .eq('id', body.meal_id)
-        .single()
+        .eq('id', mealId)
+        .maybeSingle()
 
-      if (mealError || !meal) return error('Meal not found', 404)
+      if (mealError) {
+        throw mapPostgrestError(mealError, {
+          notFoundMessage: 'Meal not found.',
+          fallbackMessage: 'Unable to log meal right now. Please try again.',
+        })
+      }
+      if (!meal) throw new NotFoundError('Meal not found.')
 
       // Calculate total macros across all meal foods
       const mealTotals = (meal.foods || []).reduce(
@@ -92,7 +149,7 @@ export async function POST(request: Request) {
         .insert({
           user_id: userId,
           date,
-          meal_id: body.meal_id,
+          meal_id: mealId,
           meal_type: mealType,
           servings,
           ...macros,
@@ -100,7 +157,11 @@ export async function POST(request: Request) {
         .select('*, food:foods(id, name, serving_size, brand), meal:meals(id, name, total_servings)')
         .single()
 
-      if (dbError) return error(dbError.message)
+      if (dbError) {
+        throw mapPostgrestError(dbError, {
+          fallbackMessage: 'Unable to log meal right now. Please try again.',
+        })
+      }
       return ok(data, 201)
     }
 
@@ -108,10 +169,16 @@ export async function POST(request: Request) {
     const { data: food, error: foodError } = await supabase
       .from('foods')
       .select('*')
-      .eq('id', body.food_id)
-      .single()
+      .eq('id', foodId!)
+      .maybeSingle()
 
-    if (foodError || !food) return error('Food not found', 404)
+    if (foodError) {
+      throw mapPostgrestError(foodError, {
+        notFoundMessage: 'Food not found.',
+        fallbackMessage: 'Unable to log food right now. Please try again.',
+      })
+    }
+    if (!food) throw new NotFoundError('Food not found.')
 
     // Ensure the user owns a copy of this food
     const ownedFoodId = await ensureUserFood(supabase, food as unknown as Food, userId)
@@ -131,9 +198,13 @@ export async function POST(request: Request) {
       .select('*, food:foods(id, name, serving_size, brand), meal:meals(id, name, total_servings)')
       .single()
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        fallbackMessage: 'Unable to log food right now. Please try again.',
+      })
+    }
     return ok(data, 201)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err, 'Unable to log entry right now. Please try again.')
   }
 }

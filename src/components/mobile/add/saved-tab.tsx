@@ -3,6 +3,8 @@
 import { Star, UtensilsCrossed } from 'lucide-react'
 import { useFavorites } from '@/hooks/use-favorites'
 import { useMeals } from '@/hooks/use-meals'
+import { getUserErrorMessage, isAuthLossError } from '@/lib/mobile/api-client'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import { FoodListItem } from './food-list-item'
 import type { Food } from '@/lib/types/food'
 import type { Meal } from '@/lib/types/meal'
@@ -14,10 +16,18 @@ interface SavedTabProps {
 }
 
 export function SavedTab({ onSelectFood, onQuickAddFood, onSelectMeal }: SavedTabProps) {
-  const { meals, isLoading: mealsLoading } = useMeals()
-  const { favorites, isLoading: favoritesLoading } = useFavorites()
+  const { meals, error: mealsError, isLoading: mealsLoading, mutate: mutateMeals } = useMeals()
+  const {
+    favorites,
+    error: favoritesError,
+    isLoading: favoritesLoading,
+    mutate: mutateFavorites,
+  } = useFavorites()
 
-  if (mealsLoading && favoritesLoading) {
+  const showMealsError = Boolean(mealsError && !isAuthLossError(mealsError))
+  const showFavoritesError = Boolean(favoritesError && !isAuthLossError(favoritesError))
+
+  if (mealsLoading && favoritesLoading && meals.length === 0 && favorites.length === 0) {
     return (
       <div className="space-y-2 px-1 py-2">
         {[1, 2, 3].map((i) => (
@@ -32,13 +42,22 @@ export function SavedTab({ onSelectFood, onQuickAddFood, onSelectMeal }: SavedTa
       {/* Meals Section */}
       <section>
         <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-[#64748b]">Meals</h3>
-        {mealsLoading ? (
+        {showMealsError && (
+          <RequestErrorBanner
+            message={getUserErrorMessage(mealsError, 'Unable to load saved meals.')}
+            onRetry={() => {
+              void mutateMeals()
+            }}
+            className="mb-2"
+          />
+        )}
+        {mealsLoading && meals.length === 0 ? (
           <div className="space-y-2">
             {[1, 2].map((i) => (
               <div key={i} className="h-12 animate-pulse rounded-lg bg-[#0f172a]" />
             ))}
           </div>
-        ) : meals.length === 0 ? (
+        ) : meals.length === 0 && !showMealsError ? (
           <div className="py-4 text-center">
             <UtensilsCrossed size={20} className="mx-auto mb-1.5 text-[#64748b]" />
             <p className="text-xs text-[#64748b]">No saved meals</p>
@@ -90,13 +109,22 @@ export function SavedTab({ onSelectFood, onQuickAddFood, onSelectMeal }: SavedTa
       {/* Favorites Section */}
       <section>
         <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-[#64748b]">Favorites</h3>
-        {favoritesLoading ? (
+        {showFavoritesError && (
+          <RequestErrorBanner
+            message={getUserErrorMessage(favoritesError, 'Unable to load favorites.')}
+            onRetry={() => {
+              void mutateFavorites()
+            }}
+            className="mb-2"
+          />
+        )}
+        {favoritesLoading && favorites.length === 0 ? (
           <div className="space-y-2">
             {[1, 2].map((i) => (
               <div key={i} className="h-12 animate-pulse rounded-lg bg-[#0f172a]" />
             ))}
           </div>
-        ) : favorites.length === 0 ? (
+        ) : favorites.length === 0 && !showFavoritesError ? (
           <div className="py-4 text-center">
             <Star size={20} className="mx-auto mb-1.5 fill-amber-400 text-amber-400" />
             <p className="text-xs text-[#64748b]">Star foods you eat often</p>

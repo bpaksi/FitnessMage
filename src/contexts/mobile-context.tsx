@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
-import { apiClient } from '@/lib/mobile/api-client'
+import { apiClient, isAuthLossError, type ApiClientError } from '@/lib/mobile/api-client'
 import {
   createCalendarSelectionState,
   reconcileCalendarDateOnResume,
@@ -15,6 +15,7 @@ interface MobileContextValue {
   selectedDate: CalendarDate
   setSelectedDate: (date: CalendarDate) => void
   userSettings: UserSettings | null
+  settingsError: ApiClientError | null
   refreshSettings: () => Promise<void>
 }
 
@@ -23,6 +24,7 @@ const MobileContext = createContext<MobileContextValue | null>(null)
 export function MobileProvider({ children }: { children: ReactNode }) {
   const [calendarState, setCalendarState] = useState(() => createCalendarSelectionState())
   const [userSettings, setUserSettings] = useState<UserSettings | null>(null)
+  const [settingsError, setSettingsError] = useState<ApiClientError | null>(null)
 
   const setSelectedDate = useCallback((date: CalendarDate) => {
     setCalendarState((prev) => selectCalendarDate(prev, date))
@@ -54,8 +56,13 @@ export function MobileProvider({ children }: { children: ReactNode }) {
     try {
       const data = await apiClient<UserSettings>('/api/settings')
       setUserSettings(data)
-    } catch {
-      // Will redirect to /link if unauthorized
+      setSettingsError(null)
+    } catch (err) {
+      // Preserve existing userSettings on transient/server/network errors;
+      // confirmed auth loss is handled once by apiClient.
+      if (!isAuthLossError(err)) {
+        setSettingsError(err as ApiClientError)
+      }
     }
   }, [])
 
@@ -64,8 +71,11 @@ export function MobileProvider({ children }: { children: ReactNode }) {
       try {
         const data = await apiClient<UserSettings>('/api/settings')
         setUserSettings(data)
-      } catch {
-        // Will redirect to /link if unauthorized
+        setSettingsError(null)
+      } catch (err) {
+        if (!isAuthLossError(err)) {
+          setSettingsError(err as ApiClientError)
+        }
       }
     }
     loadSettings()
@@ -78,6 +88,7 @@ export function MobileProvider({ children }: { children: ReactNode }) {
         selectedDate: calendarState.selectedDate,
         setSelectedDate,
         userSettings,
+        settingsError,
         refreshSettings,
       }}
     >

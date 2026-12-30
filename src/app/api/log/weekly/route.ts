@@ -1,5 +1,6 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ValidationError, mapPostgrestError } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 import { getWeekDates, isValidCalendarDate } from '@/lib/utils/calendar-date'
 
 export async function GET(request: Request) {
@@ -8,15 +9,23 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const weekOf = searchParams.get('weekOf')
 
-    if (!weekOf) return error('weekOf is required')
-    if (!isValidCalendarDate(weekOf)) return error('Invalid weekOf format, expected YYYY-MM-DD')
+    if (!weekOf) throw new ValidationError('weekOf is required.')
+    if (!isValidCalendarDate(weekOf)) {
+      throw new ValidationError('Invalid weekOf format, expected YYYY-MM-DD.')
+    }
 
     // Get user settings for week_start_day and goals
-    const { data: settings } = await supabase
+    const { data: settings, error: settingsError } = await supabase
       .from('user_settings')
       .select('week_start_day, goals')
       .eq('user_id', userId)
-      .single()
+      .maybeSingle()
+
+    if (settingsError) {
+      throw mapPostgrestError(settingsError, {
+        fallbackMessage: 'Unable to load weekly summary right now.',
+      })
+    }
 
     const weekStartDay = settings?.week_start_day || 'monday'
     const defaults = { calories: 2000, protein: 150, carbs: 200, fat: 65, water: 8 }
@@ -33,7 +42,11 @@ export async function GET(request: Request) {
       .gte('date', dates[0])
       .lte('date', dates[6])
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        fallbackMessage: 'Unable to load weekly summary right now.',
+      })
+    }
 
     // Aggregate by date
     const dayTotals = new Map<string, { calories: number; protein: number; carbs: number; fat: number; water: number }>()
@@ -56,7 +69,7 @@ export async function GET(request: Request) {
     }))
 
     return ok({ dates, days, goals })
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }

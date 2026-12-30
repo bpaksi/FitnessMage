@@ -4,17 +4,31 @@ import { useState } from 'react'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Button } from '@/components/ui/button'
 import { AmountInput, getAmountLabel } from '@/components/mobile/amount-input'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
+import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import type { Food } from '@/lib/types/food'
 
 interface QuantityPickerProps {
   food: Food | null
   open: boolean
   onClose: () => void
-  onConfirm: (food: Food, servings: number) => void
+  onConfirm: (food: Food, servings: number) => Promise<SheetActionResult>
 }
 
 export function QuantityPicker({ food, open, onClose, onConfirm }: QuantityPickerProps) {
   const [servings, setServings] = useState(1)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [prevFoodKey, setPrevFoodKey] = useState<string | null>(null)
+
+  const currentFoodKey = food ? `${food.id}|${food.name}|${food.serving_size}` : null
+  if (currentFoodKey !== prevFoodKey) {
+    setPrevFoodKey(currentFoodKey)
+    setError(null)
+    if (food) {
+      setServings(1)
+    }
+  }
 
   if (!food) return null
 
@@ -23,8 +37,22 @@ export function QuantityPicker({ food, open, onClose, onConfirm }: QuantityPicke
   const previewCarbs = Math.round(food.carbs * servings * 10) / 10
   const previewFat = Math.round(food.fat * servings * 10) / 10
 
+  async function handleConfirm() {
+    if (!food || submitting) return
+    setSubmitting(true)
+    setError(null)
+    const result = await onConfirm(food, servings)
+    setSubmitting(false)
+    if (result.ok) {
+      setServings(1)
+      onClose()
+    } else if (!result.isAuthLoss) {
+      setError(result.errorMessage ?? 'Unable to log food. Please try again.')
+    }
+  }
+
   return (
-    <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
+    <Drawer open={open} onOpenChange={(o) => !o && !submitting && onClose()}>
       <DrawerContent className="border-[#1e293b] bg-[#0f172a]">
         <DrawerHeader>
           <DrawerTitle className="text-[#f8fafc]">
@@ -32,6 +60,15 @@ export function QuantityPicker({ food, open, onClose, onConfirm }: QuantityPicke
           </DrawerTitle>
         </DrawerHeader>
         <div className="px-4 pb-8">
+          {error && (
+            <RequestErrorBanner
+              message={error}
+              onRetry={handleConfirm}
+              retrying={submitting}
+              className="mb-4"
+            />
+          )}
+
           {/* Quantity control */}
           <AmountInput
             servingSize={food.serving_size}
@@ -60,13 +97,11 @@ export function QuantityPicker({ food, open, onClose, onConfirm }: QuantityPicke
           </div>
 
           <Button
-            onClick={() => {
-              onConfirm(food, servings)
-              setServings(1)
-            }}
+            onClick={handleConfirm}
+            disabled={submitting}
             className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb]"
           >
-            Add {getAmountLabel(food.serving_size, servings)}
+            {submitting ? 'Adding...' : `Add ${getAmountLabel(food.serving_size, servings)}`}
           </Button>
         </div>
       </DrawerContent>
