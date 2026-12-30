@@ -24,7 +24,7 @@ interface RangeSelectorProps {
 export function RangeSelector({ range, onRangeChange }: RangeSelectorProps) {
   return (
     <Select value={range} onValueChange={(v) => onRangeChange(v as ReportRange)}>
-      <SelectTrigger aria-label="Report range" className="w-44 border-border bg-card text-foreground">
+      <SelectTrigger aria-label="Report range" className="w-44 bg-card text-foreground">
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="border-border bg-card">

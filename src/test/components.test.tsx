@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readdirSync, readFileSync } from 'node:fs'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MacroProgressBar } from '@/components/mobile/macro-progress-bar'
@@ -24,6 +25,7 @@ describe('non-colour status cues', () => {
 
   it.each([
     [{ value: 100, isToday: false }, 'Target met'],
+    [{ value: 200, isToday: false }, 'Above target'],
     [{ value: 10, isToday: false }, 'Target not met'],
     [{ value: 10, isToday: true }, 'In progress'],
     [{ value: null, isToday: false }, 'Not logged'],
@@ -42,4 +44,19 @@ describe('touch targets', () => {
       expect(screen.getByRole('button').className).toMatch(/(^| )(h|size)-(11|12)( |$)/)
     }
   )
+})
+
+describe('field borders', () => {
+  // --border is decorative (1.5:1); a field needs the shared --input border (3:1).
+  it('are not overridden with the decorative border', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) =>
+      f.endsWith('.tsx')
+    )
+    const offenders = files.filter((file) =>
+      /(<(Input|SelectTrigger)\b(\{[^{}]*(\{[^{}]*\}[^{}]*)*\}|[^{}>])*|(INPUT_CLASS|inputClass) = ')(?<![\w-])border-border\b/.test(
+        readFileSync(`src/${file}`, 'utf8')
+      )
+    )
+    expect(offenders).toEqual([])
+  })
 })

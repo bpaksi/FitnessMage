@@ -32,7 +32,7 @@ export default function LandingPage() {
             asChild
             variant="outline"
             size="lg"
-            className="min-w-[160px] rounded-full border-border bg-transparent px-8 text-[13px] font-medium tracking-wide text-muted-foreground transition-all hover:border-input hover:bg-card hover:text-foreground"
+            className="min-w-[160px] rounded-full bg-transparent px-8 text-[13px] font-medium tracking-wide text-muted-foreground transition-all hover:border-input hover:bg-card hover:text-foreground"
           >
             <Link href="/login">Sign In</Link>
           </Button>

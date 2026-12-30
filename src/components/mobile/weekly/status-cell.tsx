@@ -27,6 +27,15 @@ export function StatusCell({ value, goal, isToday, isFuture, color }: StatusCell
     )
   }
 
+  // Above target is information, not success or failure.
+  if (goal > 0 && value > goal) {
+    return (
+      <span className="flex items-center justify-center text-above-target" role="img" aria-label="Above target">
+        <span aria-hidden="true">▲</span>
+      </span>
+    )
+  }
+
   const percentage = goal > 0 ? value / goal : 0
   const met = percentage >= 0.9
 

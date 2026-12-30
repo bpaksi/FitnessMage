@@ -147,7 +147,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
               setDsldSelection(null)
               setLastScannedCode('')
             }}
-            className="flex-1 border-border text-muted-foreground"
+            className="flex-1 text-muted-foreground"
           >
             Scan again
           </Button>
@@ -191,7 +191,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
               setTimedOut(false)
               setLastScannedCode('')
             }}
-            className="flex-1 border-border text-muted-foreground"
+            className="flex-1 text-muted-foreground"
           >
             Try again
           </Button>
@@ -216,7 +216,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
               placeholder="Enter barcode"
               value={manualBarcode}
               onChange={(e) => setManualBarcode(e.target.value)}
-              className="border-border bg-background text-foreground"
+              className="bg-background text-foreground"
             />
             <Button
               onClick={() => lookupBarcode(manualBarcode)}
@@ -228,7 +228,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
           </div>
           <button
             onClick={onCancel}
-            className="mt-3 text-sm text-muted-foreground hover:text-muted-foreground"
+            className="mt-3 text-sm text-muted-foreground hover:text-foreground"
           >
             Cancel
           </button>
@@ -242,7 +242,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
           />
           <button
             onClick={onCancel}
-            className="block w-full text-center text-sm text-muted-foreground hover:text-muted-foreground"
+            className="block w-full text-center text-sm text-muted-foreground hover:text-foreground"
           >
             Cancel
           </button>

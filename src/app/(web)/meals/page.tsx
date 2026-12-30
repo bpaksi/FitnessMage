@@ -176,6 +176,7 @@ export default function MealsPage() {
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditMeal(meal)}
+                          aria-label={`Edit ${meal.name}`}
                           className="size-11 p-0 text-muted-foreground hover:text-foreground"
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -185,6 +186,7 @@ export default function MealsPage() {
                             <Button
                               variant="ghost"
                               size="sm"
+                              aria-label={`Delete ${meal.name}`}
                               className="size-11 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -198,7 +200,7 @@ export default function MealsPage() {
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                              <AlertDialogCancel className="border-border text-muted-foreground">Cancel</AlertDialogCancel>
+                              <AlertDialogCancel className="text-muted-foreground">Cancel</AlertDialogCancel>
                               <AlertDialogAction
                                 onClick={() => deleteMeal(meal.id)}
                                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"

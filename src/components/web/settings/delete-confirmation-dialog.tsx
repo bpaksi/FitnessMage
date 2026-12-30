@@ -56,7 +56,7 @@ export function DeleteConfirmationDialog({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="DELETE"
-            className="border-border bg-background text-foreground placeholder:text-muted-foreground"
+            className="bg-background text-foreground placeholder:text-muted-foreground"
             autoComplete="off"
           />
         </div>
@@ -65,7 +65,7 @@ export function DeleteConfirmationDialog({
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="border-border text-muted-foreground"
+            className="text-muted-foreground"
           >
             Cancel
           </Button>

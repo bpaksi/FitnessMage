@@ -256,7 +256,7 @@ export default function AddPage() {
         >
           <h1 className="text-lg font-medium text-foreground">Add Food</h1>
           <Select value={mealType} onValueChange={(v) => setManualMealType(v as MealType)}>
-            <SelectTrigger aria-label="Meal" className="w-full border-border bg-card text-foreground">
+            <SelectTrigger aria-label="Meal" className="w-full bg-card text-foreground">
               <SelectValue />
             </SelectTrigger>
             <SelectContent position="popper" side="bottom" className="border-border bg-card">

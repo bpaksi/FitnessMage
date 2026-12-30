@@ -108,7 +108,7 @@ export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
         <Button
           variant="outline"
           onClick={onCancel}
-          className="flex-1 border-border text-muted-foreground"
+          className="flex-1 text-muted-foreground"
         >
           Wrong item
         </Button>

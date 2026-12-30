@@ -49,7 +49,7 @@ export function MacroCalculatorSection({ units, onApply }: MacroCalculatorSectio
           <div className="space-y-2">
             <Label className="text-muted-foreground">Sex</Label>
             <Select value={sex} onValueChange={(v) => setSex(v as BiologicalSex)}>
-              <SelectTrigger aria-label="Sex" className="w-full border-border bg-background text-foreground">
+              <SelectTrigger aria-label="Sex" className="w-full bg-background text-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -67,7 +67,7 @@ export function MacroCalculatorSection({ units, onApply }: MacroCalculatorSectio
               min={1}
               value={weight}
               onChange={(e) => setWeight(Math.max(1, +e.target.value))}
-              className="border-border bg-background text-foreground"
+              className="bg-background text-foreground"
             />
           </div>
         </div>
@@ -83,8 +83,8 @@ export function MacroCalculatorSection({ units, onApply }: MacroCalculatorSectio
                 onClick={() => setActivePreset(p.id)}
                 className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                   activePreset === p.id
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : 'border-border text-muted-foreground hover:border-primary/50'
+                    ? 'border-primary bg-primary/10 text-primary underline underline-offset-4'
+                    : 'border-input text-muted-foreground hover:border-primary/50'
                 }`}
               >
                 {p.name}

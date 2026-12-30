@@ -55,9 +55,10 @@ export function SideNav() {
               <Link
                 key={section}
                 href={`/settings?section=${section}`}
+                aria-current={activeSection === section ? 'page' : undefined}
                 className={`flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium ${
                   activeSection === section
-                    ? 'bg-primary/10 text-primary'
+                    ? 'bg-primary/10 text-primary underline underline-offset-4'
                     : 'text-muted-foreground hover:bg-card/50'
                 }`}
               >
@@ -78,9 +79,10 @@ export function SideNav() {
               <Link
                 key={section}
                 href={`/reports?section=${section}`}
+                aria-current={activeSection === section ? 'page' : undefined}
                 className={`flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium ${
                   activeSection === section
-                    ? 'bg-primary/10 text-primary'
+                    ? 'bg-primary/10 text-primary underline underline-offset-4'
                     : 'text-muted-foreground hover:bg-card/50'
                 }`}
               >
@@ -95,9 +97,10 @@ export function SideNav() {
               <Link
                 key={href}
                 href={href}
+                aria-current={isActive ? 'page' : undefined}
                 className={`flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
                   isActive
-                    ? 'bg-card text-foreground'
+                    ? 'bg-card text-foreground underline underline-offset-4'
                     : 'text-muted-foreground hover:bg-card/50'
                 }`}
               >
@@ -114,7 +117,7 @@ export function SideNav() {
         <form action="/api/auth/signout" method="post">
           <button
             type="submit"
-            className="min-h-11 w-full rounded-md px-3 py-2 text-left text-sm text-muted-foreground hover:bg-card/50 hover:text-muted-foreground"
+            className="min-h-11 w-full rounded-md px-3 py-2 text-left text-sm text-muted-foreground hover:bg-card/50 hover:text-foreground"
           >
             Sign Out
           </button>

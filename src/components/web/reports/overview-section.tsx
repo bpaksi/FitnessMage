@@ -150,7 +150,8 @@ export function OverviewSection({ range, today }: OverviewSectionProps) {
                 <button
                   key={key}
                   onClick={() => toggleLine(key)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  aria-pressed={visibleLines.has(key)}
+                  className={`min-h-11 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                     visibleLines.has(key)
                       ? 'text-background'
                       : 'bg-background text-muted-foreground'

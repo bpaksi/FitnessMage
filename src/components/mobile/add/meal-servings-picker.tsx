@@ -64,8 +64,9 @@ export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServi
           <div className="flex items-center justify-center gap-6 py-4">
             <button
               onClick={() => adjust(-0.5)}
+              aria-label="Decrease servings"
               disabled={servings <= 0.5}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-lg text-muted-foreground disabled:opacity-30"
+              className="flex size-11 items-center justify-center rounded-full border border-input text-lg text-muted-foreground disabled:opacity-30"
             >
               -
             </button>
@@ -74,8 +75,9 @@ export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServi
             </span>
             <button
               onClick={() => adjust(0.5)}
+              aria-label="Increase servings"
               disabled={servings >= ts}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-lg text-muted-foreground disabled:opacity-30"
+              className="flex size-11 items-center justify-center rounded-full border border-input text-lg text-muted-foreground disabled:opacity-30"
             >
               +
             </button>

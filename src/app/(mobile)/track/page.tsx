@@ -292,7 +292,7 @@ export default function TrackPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="border-border text-muted-foreground">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="text-muted-foreground">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => deletingEntry && handleDelete(deletingEntry)}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"

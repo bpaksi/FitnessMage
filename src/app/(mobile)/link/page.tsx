@@ -237,7 +237,7 @@ export default function LinkPage() {
             ) : canInstall ? (
               <Button
                 onClick={triggerInstall}
-                className="w-full rounded-full bg-card border border-border px-8 text-[13px] font-medium text-foreground hover:bg-accent"
+                className="w-full rounded-full bg-card border border-input px-8 text-[13px] font-medium text-foreground hover:bg-accent"
               >
                 Install App
               </Button>

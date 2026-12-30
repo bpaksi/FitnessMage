@@ -52,7 +52,7 @@ export function EditFoodSheet({ entry, open, onClose, onSaved }: EditFoodSheetPr
     }
   }
 
-  const inputClass = 'border-border bg-background text-foreground'
+  const inputClass = 'bg-background text-foreground'
 
   return (
     <Drawer open={open} onOpenChange={(o) => !o && onClose()}>

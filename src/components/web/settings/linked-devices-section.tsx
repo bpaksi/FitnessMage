@@ -86,7 +86,7 @@ export function LinkedDevicesSection({
                           variant="outline"
                           size="sm"
                           onClick={() => onRevoke(device.id)}
-                          className="border-border text-muted-foreground hover:bg-secondary"
+                          className="text-muted-foreground hover:bg-secondary"
                         >
                           Revoke
                         </Button>

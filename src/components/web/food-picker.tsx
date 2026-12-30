@@ -65,7 +65,7 @@ function SearchPanel({ onSelect }: { onSelect: (food: Food) => void }) {
           placeholder="Search by name or brand..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="border-border bg-background pl-9 text-foreground"
+          className="bg-background pl-9 text-foreground"
           autoFocus
         />
       </div>
@@ -204,7 +204,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
           <Input
             value={form.name}
             onChange={(e) => updateField('name', e.target.value)}
-            className="border-border bg-background text-foreground"
+            className="bg-background text-foreground"
             placeholder="e.g. Grilled Chicken"
           />
         </div>
@@ -213,7 +213,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
           <Input
             value={form.brand}
             onChange={(e) => updateField('brand', e.target.value)}
-            className="border-border bg-background text-foreground"
+            className="bg-background text-foreground"
             placeholder="Optional"
           />
         </div>
@@ -222,7 +222,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
           <Input
             value={form.serving_size}
             onChange={(e) => updateField('serving_size', e.target.value)}
-            className="border-border bg-background text-foreground"
+            className="bg-background text-foreground"
             placeholder="e.g. 100g"
           />
         </div>
@@ -234,7 +234,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
             type="number"
             value={form.calories}
             onChange={(e) => updateField('calories', e.target.value)}
-            className="border-border bg-background text-foreground"
+            className="bg-background text-foreground"
           />
         </div>
         <div>
@@ -243,7 +243,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
             type="number"
             value={form.protein}
             onChange={(e) => updateField('protein', e.target.value)}
-            className="border-border bg-background text-foreground"
+            className="bg-background text-foreground"
           />
         </div>
         <div>
@@ -252,7 +252,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
             type="number"
             value={form.carbs}
             onChange={(e) => updateField('carbs', e.target.value)}
-            className="border-border bg-background text-foreground"
+            className="bg-background text-foreground"
           />
         </div>
         <div>
@@ -261,7 +261,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
             type="number"
             value={form.fat}
             onChange={(e) => updateField('fat', e.target.value)}
-            className="border-border bg-background text-foreground"
+            className="bg-background text-foreground"
           />
         </div>
       </div>

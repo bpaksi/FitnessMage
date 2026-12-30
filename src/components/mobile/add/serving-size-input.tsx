@@ -67,11 +67,11 @@ export function ServingSizeInput({ value, onChange }: ServingSizeInputProps) {
           value={quantity}
           onChange={(e) => update(e.target.value, unit)}
           placeholder="1"
-          className="flex-1 border-border bg-background text-foreground"
+          className="flex-1 bg-background text-foreground"
           inputMode="decimal"
         />
         <Select value={unit} onValueChange={(u) => update(quantity, u)}>
-          <SelectTrigger aria-label="Serving unit" className="w-28 border-border bg-background text-foreground">
+          <SelectTrigger aria-label="Serving unit" className="w-28 bg-background text-foreground">
             <SelectValue />
           </SelectTrigger>
           <SelectContent position="popper" side="bottom" className="border-border bg-card">
@@ -90,10 +90,11 @@ export function ServingSizeInput({ value, onChange }: ServingSizeInputProps) {
             key={frac}
             type="button"
             onClick={() => update(frac, unit)}
-            className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
+            aria-pressed={quantity === frac}
+            className={`min-h-11 min-w-11 rounded-full border px-2.5 py-1 text-xs transition-colors ${
               quantity === frac
                 ? 'border-primary bg-primary/20 text-primary'
-                : 'border-border text-muted-foreground hover:border-primary/50'
+                : 'border-input text-muted-foreground hover:border-primary/50'
             }`}
           >
             {frac}

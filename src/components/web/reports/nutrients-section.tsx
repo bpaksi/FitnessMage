@@ -17,7 +17,7 @@ interface NutrientsSectionProps {
 
 function getStatusColor(percentDV: number): string {
   if (percentDV < 50) return 'var(--destructive)'
-  if (percentDV < 80) return 'var(--above-target)'
+  if (percentDV < 80) return 'var(--warning)'
   if (percentDV <= 150) return 'var(--success)'
   return 'var(--carbs)'
 }

@@ -65,7 +65,7 @@ export default function LoginPage() {
               placeholder="you@example.com"
               required
               autoComplete="email"
-              className="border-border bg-background text-foreground placeholder:text-muted-foreground"
+              className="bg-background text-foreground placeholder:text-muted-foreground"
             />
           </div>
           <div className="space-y-2">
@@ -81,7 +81,7 @@ export default function LoginPage() {
                 placeholder="Your password"
                 required
                 autoComplete="current-password"
-                className="border-border bg-background pr-12 text-foreground placeholder:text-muted-foreground"
+                className="bg-background pr-12 text-foreground placeholder:text-muted-foreground"
               />
               <button
                 type="button"

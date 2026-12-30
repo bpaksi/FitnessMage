@@ -64,7 +64,7 @@ export function FoodSearchDialog({ open, onOpenChange, onSelect }: FoodSearchDia
             placeholder="Search by name or brand..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="border-border bg-background pl-9 text-foreground"
+            className="bg-background pl-9 text-foreground"
             autoFocus
           />
         </div>

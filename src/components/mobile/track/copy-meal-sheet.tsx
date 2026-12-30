@@ -38,16 +38,17 @@ export function CopyMealSheet({ targetDate, open, onClose, onCopy }: CopyMealShe
             <Label className="text-muted-foreground">From date</Label>
             <Input
               type="date"
+              aria-label="Copy from date"
               value={sourceDate}
               onChange={(e) => setSourceDate(e.target.value)}
               max={targetDate}
-              className="border-border bg-background text-foreground"
+              className="bg-background text-foreground"
             />
           </div>
           <div className="space-y-1.5">
             <Label className="text-muted-foreground">From meal</Label>
             <Select value={sourceMealType} onValueChange={(v) => setSourceMealType(v as MealType)}>
-              <SelectTrigger aria-label="From meal" className="border-border bg-background text-foreground">
+              <SelectTrigger aria-label="From meal" className="bg-background text-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="border-border bg-card">
@@ -61,7 +62,7 @@ export function CopyMealSheet({ targetDate, open, onClose, onCopy }: CopyMealShe
           <div className="space-y-1.5">
             <Label className="text-muted-foreground">To meal</Label>
             <Select value={targetMealType} onValueChange={(v) => setTargetMealType(v as MealType)}>
-              <SelectTrigger aria-label="To meal" className="border-border bg-background text-foreground">
+              <SelectTrigger aria-label="To meal" className="bg-background text-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="border-border bg-card">

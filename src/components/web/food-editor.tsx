@@ -51,7 +51,7 @@ function SearchSection({ onFoodSelected }: {
           placeholder="Search foods and brands..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="border-border bg-background pl-9 text-foreground"
+          className="bg-background pl-9 text-foreground"
           autoFocus
         />
       </div>
@@ -172,7 +172,7 @@ function BarcodeSection({ onFoodSelected }: {
             value={barcode}
             onChange={(e) => setBarcode(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && lookupBarcode()}
-            className="border-border bg-background pl-9 text-foreground placeholder:text-muted-foreground"
+            className="bg-background pl-9 text-foreground placeholder:text-muted-foreground"
             autoFocus
           />
         </div>
@@ -402,7 +402,7 @@ function ManualForm({ food, prefill, onSaved }: {
     }
   }
 
-  const inputClass = 'border-border bg-background text-foreground'
+  const inputClass = 'bg-background text-foreground'
   const isSupplement = category === 'supplement'
 
   return (
@@ -411,25 +411,27 @@ function ManualForm({ food, prefill, onSaved }: {
       <div className="flex gap-1 rounded-lg bg-card p-1">
         <button
           type="button"
+          aria-pressed={category === 'food'}
           onClick={() => setCategory('food')}
-          className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+          className={`min-h-11 flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
             category === 'food'
-              ? 'bg-secondary text-foreground'
-              : 'text-muted-foreground hover:text-muted-foreground'
+              ? 'bg-secondary text-foreground underline underline-offset-4'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
           Food
         </button>
         <button
           type="button"
+          aria-pressed={category === 'supplement'}
           onClick={() => {
             setCategory('supplement')
             if (!servingSize) setServingSize('1 capsule')
           }}
-          className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+          className={`min-h-11 flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
             category === 'supplement'
-              ? 'bg-secondary text-foreground'
-              : 'text-muted-foreground hover:text-muted-foreground'
+              ? 'bg-secondary text-foreground underline underline-offset-4'
+              : 'text-muted-foreground hover:text-foreground'
           }`}
         >
           <Pill size={14} className="mr-1 inline" />
@@ -438,8 +440,9 @@ function ManualForm({ food, prefill, onSaved }: {
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-muted-foreground">Name</Label>
+        <Label htmlFor="food-name" className="text-muted-foreground">Name</Label>
         <Input
+          id="food-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={isSupplement ? 'e.g. Daily Multivitamin' : 'e.g. Chicken Breast'}
@@ -448,8 +451,9 @@ function ManualForm({ food, prefill, onSaved }: {
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-muted-foreground">Brand (optional)</Label>
+        <Label htmlFor="food-brand-optional" className="text-muted-foreground">Brand (optional)</Label>
         <Input
+          id="food-brand-optional"
           value={brand}
           onChange={(e) => setBrand(e.target.value)}
           placeholder={isSupplement ? 'e.g. Nature Made' : 'e.g. Tyson'}
@@ -458,8 +462,9 @@ function ManualForm({ food, prefill, onSaved }: {
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-muted-foreground">Serving Size</Label>
+        <Label htmlFor="food-serving-size" className="text-muted-foreground">Serving Size</Label>
         <Input
+          id="food-serving-size"
           value={servingSize}
           onChange={(e) => setServingSize(e.target.value)}
           placeholder={isSupplement ? 'e.g. 1 capsule' : 'e.g. 100g'}
@@ -473,36 +478,36 @@ function ManualForm({ food, prefill, onSaved }: {
           {/* Supplement: primary vitamins & minerals */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground text-xs">Vitamin D (mcg)</Label>
-              <Input type="number" step="0.1" value={vitaminD} onChange={(e) => setVitaminD(e.target.value)} placeholder="0" className={inputClass} />
+              <Label htmlFor="food-vitamin-d-mcg" className="text-muted-foreground text-xs">Vitamin D (mcg)</Label>
+              <Input id="food-vitamin-d-mcg" type="number" step="0.1" value={vitaminD} onChange={(e) => setVitaminD(e.target.value)} placeholder="0" className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground text-xs">Vitamin C (mg)</Label>
-              <Input type="number" step="0.1" value={vitaminC} onChange={(e) => setVitaminC(e.target.value)} placeholder="0" className={inputClass} />
+              <Label htmlFor="food-vitamin-c-mg" className="text-muted-foreground text-xs">Vitamin C (mg)</Label>
+              <Input id="food-vitamin-c-mg" type="number" step="0.1" value={vitaminC} onChange={(e) => setVitaminC(e.target.value)} placeholder="0" className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground text-xs">Vitamin B12 (mcg)</Label>
-              <Input type="number" step="0.01" value={vitaminB12} onChange={(e) => setVitaminB12(e.target.value)} placeholder="0" className={inputClass} />
+              <Label htmlFor="food-vitamin-b12-mcg" className="text-muted-foreground text-xs">Vitamin B12 (mcg)</Label>
+              <Input id="food-vitamin-b12-mcg" type="number" step="0.01" value={vitaminB12} onChange={(e) => setVitaminB12(e.target.value)} placeholder="0" className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground text-xs">Calcium (mg)</Label>
-              <Input type="number" step="1" value={calcium} onChange={(e) => setCalcium(e.target.value)} placeholder="0" className={inputClass} />
+              <Label htmlFor="food-calcium-mg" className="text-muted-foreground text-xs">Calcium (mg)</Label>
+              <Input id="food-calcium-mg" type="number" step="1" value={calcium} onChange={(e) => setCalcium(e.target.value)} placeholder="0" className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground text-xs">Iron (mg)</Label>
-              <Input type="number" step="0.1" value={iron} onChange={(e) => setIron(e.target.value)} placeholder="0" className={inputClass} />
+              <Label htmlFor="food-iron-mg" className="text-muted-foreground text-xs">Iron (mg)</Label>
+              <Input id="food-iron-mg" type="number" step="0.1" value={iron} onChange={(e) => setIron(e.target.value)} placeholder="0" className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground text-xs">Magnesium (mg)</Label>
-              <Input type="number" step="1" value={magnesium} onChange={(e) => setMagnesium(e.target.value)} placeholder="0" className={inputClass} />
+              <Label htmlFor="food-magnesium-mg" className="text-muted-foreground text-xs">Magnesium (mg)</Label>
+              <Input id="food-magnesium-mg" type="number" step="1" value={magnesium} onChange={(e) => setMagnesium(e.target.value)} placeholder="0" className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground text-xs">Zinc (mg)</Label>
-              <Input type="number" step="0.1" value={zinc} onChange={(e) => setZinc(e.target.value)} placeholder="0" className={inputClass} />
+              <Label htmlFor="food-zinc-mg" className="text-muted-foreground text-xs">Zinc (mg)</Label>
+              <Input id="food-zinc-mg" type="number" step="0.1" value={zinc} onChange={(e) => setZinc(e.target.value)} placeholder="0" className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground text-xs">Folate (mcg)</Label>
-              <Input type="number" step="1" value={folate} onChange={(e) => setFolate(e.target.value)} placeholder="0" className={inputClass} />
+              <Label htmlFor="food-folate-mcg" className="text-muted-foreground text-xs">Folate (mcg)</Label>
+              <Input id="food-folate-mcg" type="number" step="1" value={folate} onChange={(e) => setFolate(e.target.value)} placeholder="0" className={inputClass} />
             </div>
           </div>
 
@@ -513,75 +518,75 @@ function ManualForm({ food, prefill, onSaved }: {
               setTimeout(() => moreRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 100)
             }
           }}>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
               <ChevronDown size={16} className={`transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
               More Vitamins & Minerals
             </CollapsibleTrigger>
             <CollapsibleContent ref={moreRef} className="space-y-4 pt-2">
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Vitamin A (mcg)</Label>
-                  <Input type="number" step="0.1" value={vitaminA} onChange={(e) => setVitaminA(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-vitamin-a-mcg" className="text-muted-foreground text-xs">Vitamin A (mcg)</Label>
+                  <Input id="food-vitamin-a-mcg" type="number" step="0.1" value={vitaminA} onChange={(e) => setVitaminA(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Vitamin E (mg)</Label>
-                  <Input type="number" step="0.1" value={vitaminE} onChange={(e) => setVitaminE(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-vitamin-e-mg" className="text-muted-foreground text-xs">Vitamin E (mg)</Label>
+                  <Input id="food-vitamin-e-mg" type="number" step="0.1" value={vitaminE} onChange={(e) => setVitaminE(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Vitamin K (mcg)</Label>
-                  <Input type="number" step="0.1" value={vitaminK} onChange={(e) => setVitaminK(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Thiamin (mg)</Label>
-                  <Input type="number" step="0.01" value={thiamin} onChange={(e) => setThiamin(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Riboflavin (mg)</Label>
-                  <Input type="number" step="0.01" value={riboflavin} onChange={(e) => setRiboflavin(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Niacin (mg)</Label>
-                  <Input type="number" step="0.1" value={niacin} onChange={(e) => setNiacin(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-vitamin-k-mcg" className="text-muted-foreground text-xs">Vitamin K (mcg)</Label>
+                  <Input id="food-vitamin-k-mcg" type="number" step="0.1" value={vitaminK} onChange={(e) => setVitaminK(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">B6 (mg)</Label>
-                  <Input type="number" step="0.01" value={vitaminB6} onChange={(e) => setVitaminB6(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-thiamin-mg" className="text-muted-foreground text-xs">Thiamin (mg)</Label>
+                  <Input id="food-thiamin-mg" type="number" step="0.01" value={thiamin} onChange={(e) => setThiamin(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Choline (mg)</Label>
-                  <Input type="number" step="1" value={choline} onChange={(e) => setCholine(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-riboflavin-mg" className="text-muted-foreground text-xs">Riboflavin (mg)</Label>
+                  <Input id="food-riboflavin-mg" type="number" step="0.01" value={riboflavin} onChange={(e) => setRiboflavin(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Potassium (mg)</Label>
-                  <Input type="number" step="1" value={potassium} onChange={(e) => setPotassium(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Selenium (mcg)</Label>
-                  <Input type="number" step="0.1" value={selenium} onChange={(e) => setSelenium(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Copper (mg)</Label>
-                  <Input type="number" step="0.01" value={copper} onChange={(e) => setCopper(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Phosphorus (mg)</Label>
-                  <Input type="number" step="1" value={phosphorus} onChange={(e) => setPhosphorus(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-niacin-mg" className="text-muted-foreground text-xs">Niacin (mg)</Label>
+                  <Input id="food-niacin-mg" type="number" step="0.1" value={niacin} onChange={(e) => setNiacin(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Manganese (mg)</Label>
-                  <Input type="number" step="0.01" value={manganese} onChange={(e) => setManganese(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-b6-mg" className="text-muted-foreground text-xs">B6 (mg)</Label>
+                  <Input id="food-b6-mg" type="number" step="0.01" value={vitaminB6} onChange={(e) => setVitaminB6(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Sodium (mg)</Label>
-                  <Input type="number" step="1" value={sodium} onChange={(e) => setSodium(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-choline-mg" className="text-muted-foreground text-xs">Choline (mg)</Label>
+                  <Input id="food-choline-mg" type="number" step="1" value={choline} onChange={(e) => setCholine(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-potassium-mg" className="text-muted-foreground text-xs">Potassium (mg)</Label>
+                  <Input id="food-potassium-mg" type="number" step="1" value={potassium} onChange={(e) => setPotassium(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-selenium-mcg" className="text-muted-foreground text-xs">Selenium (mcg)</Label>
+                  <Input id="food-selenium-mcg" type="number" step="0.1" value={selenium} onChange={(e) => setSelenium(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-copper-mg" className="text-muted-foreground text-xs">Copper (mg)</Label>
+                  <Input id="food-copper-mg" type="number" step="0.01" value={copper} onChange={(e) => setCopper(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-phosphorus-mg" className="text-muted-foreground text-xs">Phosphorus (mg)</Label>
+                  <Input id="food-phosphorus-mg" type="number" step="1" value={phosphorus} onChange={(e) => setPhosphorus(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-manganese-mg" className="text-muted-foreground text-xs">Manganese (mg)</Label>
+                  <Input id="food-manganese-mg" type="number" step="0.01" value={manganese} onChange={(e) => setManganese(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-sodium-mg" className="text-muted-foreground text-xs">Sodium (mg)</Label>
+                  <Input id="food-sodium-mg" type="number" step="1" value={sodium} onChange={(e) => setSodium(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div />
               </div>
@@ -595,65 +600,65 @@ function ManualForm({ food, prefill, onSaved }: {
               setTimeout(() => extendedRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 100)
             }
           }}>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
               <ChevronDown size={16} className={`transition-transform ${extendedOpen ? 'rotate-180' : ''}`} />
               Macros & Other
             </CollapsibleTrigger>
             <CollapsibleContent ref={extendedRef} className="space-y-3 pt-2">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Calories</Label>
-                  <Input type="number" value={calories} onChange={(e) => setCalories(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-calories" className="text-muted-foreground text-xs">Calories</Label>
+                  <Input id="food-calories" type="number" value={calories} onChange={(e) => setCalories(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Protein (g)</Label>
-                  <Input type="number" step="0.1" value={protein} onChange={(e) => setProtein(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-protein-g" className="text-muted-foreground text-xs">Protein (g)</Label>
+                  <Input id="food-protein-g" type="number" step="0.1" value={protein} onChange={(e) => setProtein(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Carbs (g)</Label>
-                  <Input type="number" step="0.1" value={carbs} onChange={(e) => setCarbs(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-carbs-g" className="text-muted-foreground text-xs">Carbs (g)</Label>
+                  <Input id="food-carbs-g" type="number" step="0.1" value={carbs} onChange={(e) => setCarbs(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Fat (g)</Label>
-                  <Input type="number" step="0.1" value={fat} onChange={(e) => setFat(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Fiber (g)</Label>
-                  <Input type="number" step="0.1" value={fiber} onChange={(e) => setFiber(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Sugar (g)</Label>
-                  <Input type="number" step="0.1" value={sugar} onChange={(e) => setSugar(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Cholesterol (mg)</Label>
-                  <Input type="number" step="1" value={cholesterol} onChange={(e) => setCholesterol(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-fat-g" className="text-muted-foreground text-xs">Fat (g)</Label>
+                  <Input id="food-fat-g" type="number" step="0.1" value={fat} onChange={(e) => setFat(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Sat. Fat (g)</Label>
-                  <Input type="number" step="0.1" value={saturatedFat} onChange={(e) => setSaturatedFat(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-fiber-g" className="text-muted-foreground text-xs">Fiber (g)</Label>
+                  <Input id="food-fiber-g" type="number" step="0.1" value={fiber} onChange={(e) => setFiber(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Trans Fat (g)</Label>
-                  <Input type="number" step="0.1" value={transFat} onChange={(e) => setTransFat(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-sugar-g" className="text-muted-foreground text-xs">Sugar (g)</Label>
+                  <Input id="food-sugar-g" type="number" step="0.1" value={sugar} onChange={(e) => setSugar(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Caffeine (mg)</Label>
-                  <Input type="number" step="1" value={caffeine} onChange={(e) => setCaffeine(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-cholesterol-mg" className="text-muted-foreground text-xs">Cholesterol (mg)</Label>
+                  <Input id="food-cholesterol-mg" type="number" step="1" value={cholesterol} onChange={(e) => setCholesterol(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Mono. Fat (g)</Label>
-                  <Input type="number" step="0.1" value={monoFat} onChange={(e) => setMonoFat(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-sat-fat-g" className="text-muted-foreground text-xs">Sat. Fat (g)</Label>
+                  <Input id="food-sat-fat-g" type="number" step="0.1" value={saturatedFat} onChange={(e) => setSaturatedFat(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Poly. Fat (g)</Label>
-                  <Input type="number" step="0.1" value={polyFat} onChange={(e) => setPolyFat(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-trans-fat-g" className="text-muted-foreground text-xs">Trans Fat (g)</Label>
+                  <Input id="food-trans-fat-g" type="number" step="0.1" value={transFat} onChange={(e) => setTransFat(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-caffeine-mg" className="text-muted-foreground text-xs">Caffeine (mg)</Label>
+                  <Input id="food-caffeine-mg" type="number" step="1" value={caffeine} onChange={(e) => setCaffeine(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-mono-fat-g" className="text-muted-foreground text-xs">Mono. Fat (g)</Label>
+                  <Input id="food-mono-fat-g" type="number" step="0.1" value={monoFat} onChange={(e) => setMonoFat(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-poly-fat-g" className="text-muted-foreground text-xs">Poly. Fat (g)</Label>
+                  <Input id="food-poly-fat-g" type="number" step="0.1" value={polyFat} onChange={(e) => setPolyFat(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div />
               </div>
@@ -665,8 +670,9 @@ function ManualForm({ food, prefill, onSaved }: {
           {/* Food: primary macros */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Calories</Label>
+              <Label htmlFor="food-calories-2" className="text-muted-foreground">Calories</Label>
               <Input
+                id="food-calories-2"
                 type="number"
                 value={calories}
                 onChange={(e) => setCalories(e.target.value)}
@@ -675,8 +681,9 @@ function ManualForm({ food, prefill, onSaved }: {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Protein (g)</Label>
+              <Label htmlFor="food-protein-g-2" className="text-muted-foreground">Protein (g)</Label>
               <Input
+                id="food-protein-g-2"
                 type="number"
                 step="0.1"
                 value={protein}
@@ -686,8 +693,9 @@ function ManualForm({ food, prefill, onSaved }: {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Carbs (g)</Label>
+              <Label htmlFor="food-carbs-g-2" className="text-muted-foreground">Carbs (g)</Label>
               <Input
+                id="food-carbs-g-2"
                 type="number"
                 step="0.1"
                 value={carbs}
@@ -697,8 +705,9 @@ function ManualForm({ food, prefill, onSaved }: {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Fat (g)</Label>
+              <Label htmlFor="food-fat-g-2" className="text-muted-foreground">Fat (g)</Label>
               <Input
+                id="food-fat-g-2"
                 type="number"
                 step="0.1"
                 value={fat}
@@ -716,57 +725,57 @@ function ManualForm({ food, prefill, onSaved }: {
               setTimeout(() => moreRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 100)
             }
           }}>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
               <ChevronDown size={16} className={`transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
               Basic Nutrition
             </CollapsibleTrigger>
             <CollapsibleContent ref={moreRef} className="space-y-3 pt-2">
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Fiber (g)</Label>
-                  <Input type="number" step="0.1" value={fiber} onChange={(e) => setFiber(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-fiber-g-2" className="text-muted-foreground text-xs">Fiber (g)</Label>
+                  <Input id="food-fiber-g-2" type="number" step="0.1" value={fiber} onChange={(e) => setFiber(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Sugar (g)</Label>
-                  <Input type="number" step="0.1" value={sugar} onChange={(e) => setSugar(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-sugar-g-2" className="text-muted-foreground text-xs">Sugar (g)</Label>
+                  <Input id="food-sugar-g-2" type="number" step="0.1" value={sugar} onChange={(e) => setSugar(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Sodium (mg)</Label>
-                  <Input type="number" step="1" value={sodium} onChange={(e) => setSodium(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Sat. Fat (g)</Label>
-                  <Input type="number" step="0.1" value={saturatedFat} onChange={(e) => setSaturatedFat(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Trans Fat (g)</Label>
-                  <Input type="number" step="0.1" value={transFat} onChange={(e) => setTransFat(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Cholesterol (mg)</Label>
-                  <Input type="number" step="1" value={cholesterol} onChange={(e) => setCholesterol(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-sodium-mg-2" className="text-muted-foreground text-xs">Sodium (mg)</Label>
+                  <Input id="food-sodium-mg-2" type="number" step="1" value={sodium} onChange={(e) => setSodium(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Potassium (mg)</Label>
-                  <Input type="number" step="1" value={potassium} onChange={(e) => setPotassium(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-sat-fat-g-2" className="text-muted-foreground text-xs">Sat. Fat (g)</Label>
+                  <Input id="food-sat-fat-g-2" type="number" step="0.1" value={saturatedFat} onChange={(e) => setSaturatedFat(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Vitamin D (mcg)</Label>
-                  <Input type="number" step="0.1" value={vitaminD} onChange={(e) => setVitaminD(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-trans-fat-g-2" className="text-muted-foreground text-xs">Trans Fat (g)</Label>
+                  <Input id="food-trans-fat-g-2" type="number" step="0.1" value={transFat} onChange={(e) => setTransFat(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Calcium (mg)</Label>
-                  <Input type="number" step="1" value={calcium} onChange={(e) => setCalcium(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-cholesterol-mg-2" className="text-muted-foreground text-xs">Cholesterol (mg)</Label>
+                  <Input id="food-cholesterol-mg-2" type="number" step="1" value={cholesterol} onChange={(e) => setCholesterol(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Iron (mg)</Label>
-                  <Input type="number" step="0.1" value={iron} onChange={(e) => setIron(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-potassium-mg-2" className="text-muted-foreground text-xs">Potassium (mg)</Label>
+                  <Input id="food-potassium-mg-2" type="number" step="1" value={potassium} onChange={(e) => setPotassium(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-vitamin-d-mcg-2" className="text-muted-foreground text-xs">Vitamin D (mcg)</Label>
+                  <Input id="food-vitamin-d-mcg-2" type="number" step="0.1" value={vitaminD} onChange={(e) => setVitaminD(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-calcium-mg-2" className="text-muted-foreground text-xs">Calcium (mg)</Label>
+                  <Input id="food-calcium-mg-2" type="number" step="1" value={calcium} onChange={(e) => setCalcium(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-iron-mg-2" className="text-muted-foreground text-xs">Iron (mg)</Label>
+                  <Input id="food-iron-mg-2" type="number" step="0.1" value={iron} onChange={(e) => setIron(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div />
                 <div />
@@ -781,7 +790,7 @@ function ManualForm({ food, prefill, onSaved }: {
               setTimeout(() => extendedRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 100)
             }
           }}>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
               <ChevronDown size={16} className={`transition-transform ${extendedOpen ? 'rotate-180' : ''}`} />
               Extended Nutrition
             </CollapsibleTrigger>
@@ -789,54 +798,54 @@ function ManualForm({ food, prefill, onSaved }: {
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Vitamins</p>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Vitamin A (mcg)</Label>
-                  <Input type="number" step="0.1" value={vitaminA} onChange={(e) => setVitaminA(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-vitamin-a-mcg-2" className="text-muted-foreground text-xs">Vitamin A (mcg)</Label>
+                  <Input id="food-vitamin-a-mcg-2" type="number" step="0.1" value={vitaminA} onChange={(e) => setVitaminA(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Vitamin C (mg)</Label>
-                  <Input type="number" step="0.1" value={vitaminC} onChange={(e) => setVitaminC(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-vitamin-c-mg-2" className="text-muted-foreground text-xs">Vitamin C (mg)</Label>
+                  <Input id="food-vitamin-c-mg-2" type="number" step="0.1" value={vitaminC} onChange={(e) => setVitaminC(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Vitamin E (mg)</Label>
-                  <Input type="number" step="0.1" value={vitaminE} onChange={(e) => setVitaminE(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Vitamin K (mcg)</Label>
-                  <Input type="number" step="0.1" value={vitaminK} onChange={(e) => setVitaminK(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Thiamin (mg)</Label>
-                  <Input type="number" step="0.01" value={thiamin} onChange={(e) => setThiamin(e.target.value)} placeholder="0" className={inputClass} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Riboflavin (mg)</Label>
-                  <Input type="number" step="0.01" value={riboflavin} onChange={(e) => setRiboflavin(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-vitamin-e-mg-2" className="text-muted-foreground text-xs">Vitamin E (mg)</Label>
+                  <Input id="food-vitamin-e-mg-2" type="number" step="0.1" value={vitaminE} onChange={(e) => setVitaminE(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Niacin (mg)</Label>
-                  <Input type="number" step="0.1" value={niacin} onChange={(e) => setNiacin(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-vitamin-k-mcg-2" className="text-muted-foreground text-xs">Vitamin K (mcg)</Label>
+                  <Input id="food-vitamin-k-mcg-2" type="number" step="0.1" value={vitaminK} onChange={(e) => setVitaminK(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">B6 (mg)</Label>
-                  <Input type="number" step="0.01" value={vitaminB6} onChange={(e) => setVitaminB6(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-thiamin-mg-2" className="text-muted-foreground text-xs">Thiamin (mg)</Label>
+                  <Input id="food-thiamin-mg-2" type="number" step="0.01" value={thiamin} onChange={(e) => setThiamin(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Folate (mcg)</Label>
-                  <Input type="number" step="1" value={folate} onChange={(e) => setFolate(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-riboflavin-mg-2" className="text-muted-foreground text-xs">Riboflavin (mg)</Label>
+                  <Input id="food-riboflavin-mg-2" type="number" step="0.01" value={riboflavin} onChange={(e) => setRiboflavin(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">B12 (mcg)</Label>
-                  <Input type="number" step="0.01" value={vitaminB12} onChange={(e) => setVitaminB12(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-niacin-mg-2" className="text-muted-foreground text-xs">Niacin (mg)</Label>
+                  <Input id="food-niacin-mg-2" type="number" step="0.1" value={niacin} onChange={(e) => setNiacin(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Choline (mg)</Label>
-                  <Input type="number" step="1" value={choline} onChange={(e) => setCholine(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-b6-mg-2" className="text-muted-foreground text-xs">B6 (mg)</Label>
+                  <Input id="food-b6-mg-2" type="number" step="0.01" value={vitaminB6} onChange={(e) => setVitaminB6(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-folate-mcg-2" className="text-muted-foreground text-xs">Folate (mcg)</Label>
+                  <Input id="food-folate-mcg-2" type="number" step="1" value={folate} onChange={(e) => setFolate(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-b12-mcg" className="text-muted-foreground text-xs">B12 (mcg)</Label>
+                  <Input id="food-b12-mcg" type="number" step="0.01" value={vitaminB12} onChange={(e) => setVitaminB12(e.target.value)} placeholder="0" className={inputClass} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="food-choline-mg-2" className="text-muted-foreground text-xs">Choline (mg)</Label>
+                  <Input id="food-choline-mg-2" type="number" step="1" value={choline} onChange={(e) => setCholine(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div />
               </div>
@@ -844,46 +853,46 @@ function ManualForm({ food, prefill, onSaved }: {
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Minerals</p>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Magnesium (mg)</Label>
-                  <Input type="number" step="1" value={magnesium} onChange={(e) => setMagnesium(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-magnesium-mg-2" className="text-muted-foreground text-xs">Magnesium (mg)</Label>
+                  <Input id="food-magnesium-mg-2" type="number" step="1" value={magnesium} onChange={(e) => setMagnesium(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Zinc (mg)</Label>
-                  <Input type="number" step="0.1" value={zinc} onChange={(e) => setZinc(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-zinc-mg-2" className="text-muted-foreground text-xs">Zinc (mg)</Label>
+                  <Input id="food-zinc-mg-2" type="number" step="0.1" value={zinc} onChange={(e) => setZinc(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Selenium (mcg)</Label>
-                  <Input type="number" step="0.1" value={selenium} onChange={(e) => setSelenium(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-selenium-mcg-2" className="text-muted-foreground text-xs">Selenium (mcg)</Label>
+                  <Input id="food-selenium-mcg-2" type="number" step="0.1" value={selenium} onChange={(e) => setSelenium(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Copper (mg)</Label>
-                  <Input type="number" step="0.01" value={copper} onChange={(e) => setCopper(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-copper-mg-2" className="text-muted-foreground text-xs">Copper (mg)</Label>
+                  <Input id="food-copper-mg-2" type="number" step="0.01" value={copper} onChange={(e) => setCopper(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Phosphorus (mg)</Label>
-                  <Input type="number" step="1" value={phosphorus} onChange={(e) => setPhosphorus(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-phosphorus-mg-2" className="text-muted-foreground text-xs">Phosphorus (mg)</Label>
+                  <Input id="food-phosphorus-mg-2" type="number" step="1" value={phosphorus} onChange={(e) => setPhosphorus(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Manganese (mg)</Label>
-                  <Input type="number" step="0.01" value={manganese} onChange={(e) => setManganese(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-manganese-mg-2" className="text-muted-foreground text-xs">Manganese (mg)</Label>
+                  <Input id="food-manganese-mg-2" type="number" step="0.01" value={manganese} onChange={(e) => setManganese(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
 
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Other</p>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Caffeine (mg)</Label>
-                  <Input type="number" step="1" value={caffeine} onChange={(e) => setCaffeine(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-caffeine-mg-2" className="text-muted-foreground text-xs">Caffeine (mg)</Label>
+                  <Input id="food-caffeine-mg-2" type="number" step="1" value={caffeine} onChange={(e) => setCaffeine(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Mono. Fat (g)</Label>
-                  <Input type="number" step="0.1" value={monoFat} onChange={(e) => setMonoFat(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-mono-fat-g-2" className="text-muted-foreground text-xs">Mono. Fat (g)</Label>
+                  <Input id="food-mono-fat-g-2" type="number" step="0.1" value={monoFat} onChange={(e) => setMonoFat(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-muted-foreground text-xs">Poly. Fat (g)</Label>
-                  <Input type="number" step="0.1" value={polyFat} onChange={(e) => setPolyFat(e.target.value)} placeholder="0" className={inputClass} />
+                  <Label htmlFor="food-poly-fat-g-2" className="text-muted-foreground text-xs">Poly. Fat (g)</Label>
+                  <Input id="food-poly-fat-g-2" type="number" step="0.1" value={polyFat} onChange={(e) => setPolyFat(e.target.value)} placeholder="0" className={inputClass} />
                 </div>
               </div>
             </CollapsibleContent>
@@ -893,8 +902,9 @@ function ManualForm({ food, prefill, onSaved }: {
 
       {barcode && (
         <div className="space-y-1.5">
-          <Label className="text-muted-foreground">Barcode</Label>
+          <Label htmlFor="food-barcode" className="text-muted-foreground">Barcode</Label>
           <Input
+            id="food-barcode"
             value={barcode}
             onChange={(e) => setBarcode(e.target.value)}
             className={inputClass}

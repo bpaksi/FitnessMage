@@ -27,7 +27,7 @@ export function DataManagementSection({
         <CardContent className="space-y-4">
           <Button
             variant="outline"
-            className="border-border text-muted-foreground hover:bg-secondary"
+            className="text-muted-foreground hover:bg-secondary"
           >
             Export Data
           </Button>

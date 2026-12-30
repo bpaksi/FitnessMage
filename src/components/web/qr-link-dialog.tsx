@@ -121,7 +121,7 @@ export function QrLinkDialog({
         className="border-border bg-card sm:max-w-md"
         showCloseButton={false}
         onInteractOutside={(e) => e.preventDefault()}
-        onEscapeKeyDown={(e) => e.preventDefault()}
+        onEscapeKeyDown={handleClose}
       >
         <DialogHeader>
           <DialogTitle className="text-foreground">Link Mobile Device</DialogTitle>
@@ -157,7 +157,7 @@ export function QrLinkDialog({
                   onChange={(e) => handleCodeChange(e.target.value.replace(/\s/g, ''))}
                   placeholder="ABC 123"
                   maxLength={7}
-                  className="border-border bg-background text-center font-mono text-lg tracking-[0.2em] text-foreground uppercase placeholder:text-muted-foreground placeholder:tracking-[0.2em]"
+                  className="bg-background text-center font-mono text-lg tracking-[0.2em] text-foreground uppercase placeholder:text-muted-foreground placeholder:tracking-[0.2em]"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && codeInput.length === 6) handleSubmit()
                   }}
@@ -183,7 +183,7 @@ export function QrLinkDialog({
           <DialogFooter>
             <Button
               variant="outline"
-              className="w-full border-border text-foreground hover:bg-secondary"
+              className="w-full text-foreground hover:bg-secondary"
               onClick={handleClose}
             >
               Close

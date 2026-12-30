@@ -31,7 +31,7 @@ export function SearchTab({ active, onSelectFood, onQuickAddFood }: SearchTabPro
         placeholder="Search foods..."
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className="border-border bg-card text-foreground placeholder:text-muted-foreground"
+        className="bg-card text-foreground placeholder:text-muted-foreground"
       />
 
       {isLoading && (

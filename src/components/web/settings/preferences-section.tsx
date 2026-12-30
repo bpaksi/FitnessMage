@@ -57,7 +57,7 @@ export function PreferencesSection({
               value={weekStart}
               onValueChange={(val) => onWeekStartChange(val as WeekStartDay)}
             >
-              <SelectTrigger aria-label="Week starts on" className="border-border bg-background text-foreground">
+              <SelectTrigger aria-label="Week starts on" className="bg-background text-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="border-border bg-card">
@@ -72,7 +72,7 @@ export function PreferencesSection({
           <div className="space-y-2">
             <Label className="text-muted-foreground">Units</Label>
             <Select value={units} onValueChange={(val) => onUnitsChange(val as Units)}>
-              <SelectTrigger aria-label="Units" className="border-border bg-background text-foreground">
+              <SelectTrigger aria-label="Units" className="bg-background text-foreground">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="border-border bg-card">
@@ -99,25 +99,27 @@ export function PreferencesSection({
                 <Input
                   type="time"
                   value={mealTimes[meal].start}
+                  aria-label={`${meal} start`}
                   onChange={(e) =>
                     onMealTimesChange({
                       ...mealTimes,
                       [meal]: { ...mealTimes[meal], start: e.target.value },
                     })
                   }
-                  className="border-border bg-background text-foreground"
+                  className="bg-background text-foreground"
                 />
                 <span className="text-muted-foreground">to</span>
                 <Input
                   type="time"
                   value={mealTimes[meal].end}
+                  aria-label={`${meal} end`}
                   onChange={(e) =>
                     onMealTimesChange({
                       ...mealTimes,
                       [meal]: { ...mealTimes[meal], end: e.target.value },
                     })
                   }
-                  className="border-border bg-background text-foreground"
+                  className="bg-background text-foreground"
                 />
               </div>
             </div>

@@ -218,14 +218,15 @@ export default function FoodsPage() {
 
       {view === 'list' && (
         <section>
-          <div className="mb-4 flex items-center gap-3">
-            <div className="relative flex-1">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <div className="relative min-w-48 flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search foods..."
+                aria-label="Search foods"
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="border-border bg-card pl-9 text-foreground placeholder:text-muted-foreground"
+                className="bg-card pl-9 text-foreground placeholder:text-muted-foreground"
               />
             </div>
             <div className="flex gap-1 rounded-lg bg-card p-1">
@@ -233,10 +234,11 @@ export default function FoodsPage() {
                 <button
                   key={cat}
                   onClick={() => { setCategoryFilter(cat); setPage(1) }}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  aria-pressed={categoryFilter === cat}
+                  className={`min-h-11 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                     categoryFilter === cat
-                      ? 'bg-secondary text-foreground'
-                      : 'text-muted-foreground hover:text-muted-foreground'
+                      ? 'bg-secondary text-foreground underline underline-offset-4'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {cat === 'all' ? 'All' : cat === 'food' ? 'Foods' : 'Supplements'}
@@ -345,6 +347,8 @@ export default function FoodsPage() {
                                   variant="ghost"
                                   size="sm"
                                   onClick={(e) => { e.stopPropagation(); toggleFavorite(food.id) }}
+                                  aria-label={`Favorite ${food.name}`}
+                                  aria-pressed={favoriteIds.has(food.id)}
                                   className={`size-11 p-0 ${favoriteIds.has(food.id) ? 'text-primary' : 'text-muted-foreground hover:text-primary'}`}
                                 >
                                   <Star className={`h-3.5 w-3.5 ${favoriteIds.has(food.id) ? 'fill-current' : ''}`} />
@@ -355,12 +359,13 @@ export default function FoodsPage() {
                                       variant="ghost"
                                       size="sm"
                                       onClick={(e) => e.stopPropagation()}
+                                      aria-label={`Delete ${food.name}`}
                                       className="size-11 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
                                   </AlertDialogTrigger>
-                                  <AlertDialogContent className="border-border bg-card">
+                                  <AlertDialogContent className="border-border bg-card" onClick={(e) => e.stopPropagation()}>
                                     <AlertDialogHeader>
                                       <AlertDialogTitle className="text-foreground">Delete Food?</AlertDialogTitle>
                                       <AlertDialogDescription className="text-muted-foreground">
@@ -368,7 +373,7 @@ export default function FoodsPage() {
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
-                                      <AlertDialogCancel className="border-border text-muted-foreground">Cancel</AlertDialogCancel>
+                                      <AlertDialogCancel className="text-muted-foreground">Cancel</AlertDialogCancel>
                                       <AlertDialogAction
                                         onClick={() => deleteFood(food.id)}
                                         className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -399,7 +404,7 @@ export default function FoodsPage() {
                     size="sm"
                     onClick={() => setPage((p) => p - 1)}
                     disabled={safePage <= 1}
-                    className="border-border text-muted-foreground hover:text-foreground disabled:opacity-40"
+                    className="text-muted-foreground hover:text-foreground disabled:opacity-40"
                   >
                     <ChevronLeft className="mr-1 h-4 w-4" />
                     Previous
@@ -409,7 +414,7 @@ export default function FoodsPage() {
                     size="sm"
                     onClick={() => setPage((p) => p + 1)}
                     disabled={safePage >= totalPages}
-                    className="border-border text-muted-foreground hover:text-foreground disabled:opacity-40"
+                    className="text-muted-foreground hover:text-foreground disabled:opacity-40"
                   >
                     Next
                     <ChevronRight className="ml-1 h-4 w-4" />

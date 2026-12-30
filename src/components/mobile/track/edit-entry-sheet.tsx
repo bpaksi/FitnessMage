@@ -59,7 +59,7 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
 
           {/* Meal type */}
           <Select value={mealType} onValueChange={(v) => setMealType(v as MealType)}>
-            <SelectTrigger aria-label="Meal" className="border-border bg-background text-foreground">
+            <SelectTrigger aria-label="Meal" className="bg-background text-foreground">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="border-border bg-card">

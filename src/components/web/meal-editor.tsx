@@ -141,24 +141,26 @@ export function MealEditor({
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Label className="text-muted-foreground">Meal Name</Label>
+        <Label htmlFor="meal-name" className="text-muted-foreground">Meal Name</Label>
         <Input
+          id="meal-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="border-border bg-background text-foreground"
+          className="bg-background text-foreground"
           placeholder="e.g. Chicken & Rice Bowl"
         />
       </div>
 
       <div className="space-y-2">
-        <Label className="text-muted-foreground">Makes __ servings</Label>
+        <Label htmlFor="meal-servings" className="text-muted-foreground">Makes __ servings</Label>
         <Input
+          id="meal-servings"
           type="number"
           min={1}
           step={1}
           value={totalServings}
           onChange={(e) => setTotalServings(Math.max(1, +e.target.value || 1))}
-          className="w-24 border-border bg-background text-foreground"
+          className="w-24 bg-background text-foreground"
         />
       </div>
 
@@ -169,7 +171,7 @@ export function MealEditor({
             variant="outline"
             size="sm"
             onClick={onAddFood}
-            className="border-border text-muted-foreground hover:bg-secondary"
+            className="text-muted-foreground hover:bg-secondary"
           >
             <Plus className="mr-1 h-3 w-3" />
             Add Food
@@ -200,13 +202,15 @@ export function MealEditor({
                   min={0.1}
                   step={0.5}
                   value={item.servings}
+                  aria-label={`Servings of ${item.food.name}`}
                   onChange={(e) => handleServingsChange(index, +e.target.value || 1)}
-                  className="w-20 border-border bg-background text-center text-foreground"
+                  className="w-20 bg-background text-center text-foreground"
                 />
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => handleRemoveFood(index)}
+                  aria-label={`Remove ${item.food.name}`}
                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -244,7 +248,7 @@ export function MealEditor({
         <Button
           variant="outline"
           onClick={onBack}
-          className="border-border text-muted-foreground"
+          className="text-muted-foreground"
         >
           Cancel
         </Button>
