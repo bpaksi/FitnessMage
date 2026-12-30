@@ -16,12 +16,27 @@ describe('API typed errors and PostgREST error mapping', () => {
   it('maps PostgREST/Postgres codes to structured AppErrors without leaking raw DB details', () => {
     const rawDetail = 'relation "daily_log" violates constraint "daily_log_pkey" (user_id=abc)'
 
-    const notFound = mapPostgrestError({ code: 'PGRST116', message: rawDetail })
+    const notFound = mapPostgrestError({
+      code: 'PGRST116',
+      details: 'The result contains 0 rows',
+      message: rawDetail,
+    })
     expect(notFound).toBeInstanceOf(NotFoundError)
     expect(notFound.status).toBe(404)
     expect(notFound.code).toBe('NOT_FOUND')
     expect(notFound.userMessage).not.toContain('daily_log')
     expect(notFound.userMessage).not.toContain('PGRST116')
+
+    // Multi-row PGRST116 is a 500 DATABASE_ERROR, never 404 NotFoundError
+    const multiRow = mapPostgrestError({
+      code: 'PGRST116',
+      details: 'The result contains 2 rows',
+      message: 'JSON object requested, multiple (or no) rows returned',
+    })
+    expect(multiRow).toBeInstanceOf(ServiceError)
+    expect(multiRow.status).toBe(500)
+    expect(multiRow.code).toBe('DATABASE_ERROR')
+    expect(multiRow.userMessage).not.toContain('rows')
 
     const forbidden = mapPostgrestError({
       code: '42501',

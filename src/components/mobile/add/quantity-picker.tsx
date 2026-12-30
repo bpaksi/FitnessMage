@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Button } from '@/components/ui/button'
 import { AmountInput, getAmountLabel } from '@/components/mobile/amount-input'
 import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
+import { createIdempotencyKey } from '@/lib/mobile/api-client'
 import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import type { Food } from '@/lib/types/food'
 
@@ -12,7 +13,7 @@ interface QuantityPickerProps {
   food: Food | null
   open: boolean
   onClose: () => void
-  onConfirm: (food: Food, servings: number) => Promise<SheetActionResult>
+  onConfirm: (food: Food, servings: number, idempotencyKey?: string) => Promise<SheetActionResult>
 }
 
 export function QuantityPicker({ food, open, onClose, onConfirm }: QuantityPickerProps) {
@@ -20,6 +21,7 @@ export function QuantityPicker({ food, open, onClose, onConfirm }: QuantityPicke
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [prevFoodKey, setPrevFoodKey] = useState<string | null>(null)
+  const operationRef = useRef<{ signature: string; key: string } | null>(null)
 
   const currentFoodKey = food ? `${food.id}|${food.name}|${food.serving_size}` : null
   if (currentFoodKey !== prevFoodKey) {
@@ -39,11 +41,16 @@ export function QuantityPicker({ food, open, onClose, onConfirm }: QuantityPicke
 
   async function handleConfirm() {
     if (!food || submitting) return
+    const signature = `${food.id}|${food.name}|${servings}`
+    if (!operationRef.current || operationRef.current.signature !== signature) {
+      operationRef.current = { signature, key: createIdempotencyKey() }
+    }
     setSubmitting(true)
     setError(null)
-    const result = await onConfirm(food, servings)
+    const result = await onConfirm(food, servings, operationRef.current.key)
     setSubmitting(false)
     if (result.ok) {
+      operationRef.current = null
       setServings(1)
       onClose()
     } else if (!result.isAuthLoss) {

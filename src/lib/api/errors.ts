@@ -150,6 +150,8 @@ const UNAVAILABLE_PG_CODES = new Set([
 const CONNECTION_MESSAGE_PATTERN =
   /fetch failed|econnrefused|econnreset|etimedout|enotfound|network|timeout|temporarily unavailable|connection terminated|socket hang up/i
 
+const MULTIPLE_ROWS_PATTERN = /multiple|contains\s+[2-9]\d*\s+rows|[2-9]\d*\s+rows/i
+
 export interface MapPostgrestErrorOptions {
   notFoundMessage?: string
   conflictMessage?: string
@@ -172,9 +174,20 @@ export function mapPostgrestError(
   const pgErr = (typeof err === 'object' && err !== null ? err : {}) as PostgrestErrorLike
   const code = typeof pgErr.code === 'string' ? pgErr.code : ''
   const rawMessage = typeof pgErr.message === 'string' ? pgErr.message : ''
+  const rawDetails = typeof pgErr.details === 'string' ? pgErr.details : ''
   const status = typeof pgErr.status === 'number' ? pgErr.status : null
 
   if (code === 'PGRST116') {
+    // PostgREST uses PGRST116 for both 0 rows (not found) and >1 rows (multi-row
+    // cardinality mismatch). Multi-row errors are a server/data error, never 404.
+    if (MULTIPLE_ROWS_PATTERN.test(`${rawDetails} ${rawMessage}`)) {
+      return new ServiceError(
+        options.fallbackMessage ?? 'Unable to complete the request right now. Please try again.',
+        500,
+        'DATABASE_ERROR',
+        { cause: err },
+      )
+    }
     return new NotFoundError(options.notFoundMessage ?? 'The requested item was not found.', {
       cause: err,
     })

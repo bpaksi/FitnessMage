@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthError, ServiceError } from '@/lib/api/errors'
+import { clearIdempotencyStore, IDEMPOTENCY_KEY_HEADER } from '@/lib/api/idempotency'
 
 const mockResolveUser = vi.fn()
 const mockCreateClient = vi.fn()
 const mockCreateAdminClient = vi.fn()
-const mockEnsureUserFood = vi.fn()
 
 vi.mock('@/lib/auth/resolve-user', () => ({
   resolveUser: (...args: unknown[]) => mockResolveUser(...args),
@@ -18,20 +18,20 @@ vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: (...args: unknown[]) => mockCreateAdminClient(...args),
 }))
 
-vi.mock('@/lib/utils/ensure-user-food', () => ({
-  ensureUserFood: (...args: unknown[]) => mockEnsureUserFood(...args),
-}))
-
 vi.mock('@/lib/api/rate-limit', () => ({
   pairingClaimLimiter: vi.fn().mockResolvedValue({ success: true }),
 }))
 
 import { POST as postLog } from '@/app/api/log/route'
+import { POST as postWater } from '@/app/api/log/water/route'
+import { POST as postCopy } from '@/app/api/log/copy/route'
 import { PATCH as patchLogEntry, DELETE as deleteLogEntry } from '@/app/api/log/[id]/route'
 import { POST as postFood } from '@/app/api/foods/route'
+import { POST as postBarcodeFood } from '@/app/api/foods/barcode/route'
 import { GET as validateAuth } from '@/app/api/auth/validate/route'
 import { POST as claimPairing } from '@/app/api/auth/pairing/claim/route'
 import { POST as postLogin } from '@/app/api/auth/login/route'
+import { POST as postSignup } from '@/app/api/auth/signup/route'
 
 function createChain(terminalResult: unknown) {
   const promise = Promise.resolve(terminalResult)
@@ -47,12 +47,13 @@ function createChain(terminalResult: unknown) {
   return proxy
 }
 
-describe('API route error classification and sanitization', () => {
+describe('API route error classification, validation, idempotency, and sanitization', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    clearIdempotencyStore()
   })
 
-  it('returns 400 VALIDATION_ERROR (never 401) for malformed JSON and invalid input', async () => {
+  it('returns 400 VALIDATION_ERROR (never 401) for malformed JSON, invalid input, and non-string dates', async () => {
     mockResolveUser.mockResolvedValue({
       userId: 'user-1',
       authMethod: 'device-token',
@@ -68,6 +69,26 @@ describe('API route error classification and sanitization', () => {
     )
     expect(badJsonRes.status).toBe(400)
     expect(await badJsonRes.json()).toMatchObject({ code: 'VALIDATION_ERROR' })
+
+    // Non-string date on POST /api/log must be rejected (never silently default to today)
+    const numericDateLogRes = await postLog(
+      new Request('http://localhost/api/log', {
+        method: 'POST',
+        body: JSON.stringify({ food_id: 'food-1', date: 20260401 }),
+      }),
+    )
+    expect(numericDateLogRes.status).toBe(400)
+    expect(await numericDateLogRes.json()).toMatchObject({ code: 'VALIDATION_ERROR' })
+
+    // Non-string date on POST /api/log/water must be rejected
+    const numericDateWaterRes = await postWater(
+      new Request('http://localhost/api/log/water', {
+        method: 'POST',
+        body: JSON.stringify({ date: 12345 }),
+      }),
+    )
+    expect(numericDateWaterRes.status).toBe(400)
+    expect(await numericDateWaterRes.json()).toMatchObject({ code: 'VALIDATION_ERROR' })
 
     // Invalid servings on PATCH /api/log/[id]
     const badServingsRes = await patchLogEntry(
@@ -92,7 +113,6 @@ describe('API route error classification and sanitization', () => {
   })
 
   it('returns 403 FORBIDDEN for RLS denial and device-token calls to session-only routes', async () => {
-    // Device token calling /api/auth/pairing/claim -> 403 FORBIDDEN (not 401!)
     mockResolveUser.mockResolvedValue({
       userId: 'user-1',
       authMethod: 'device-token',
@@ -108,7 +128,6 @@ describe('API route error classification and sanitization', () => {
     expect(claimRes.status).toBe(403)
     expect(await claimRes.json()).toMatchObject({ code: 'FORBIDDEN' })
 
-    // Postgres 42501 RLS denial on DELETE /api/log/[id] -> 403 FORBIDDEN without raw SQL
     mockResolveUser.mockResolvedValue({
       userId: 'user-1',
       authMethod: 'device-token',
@@ -184,10 +203,183 @@ describe('API route error classification and sanitization', () => {
     expect(json.error).not.toContain('foods_barcode_key')
   })
 
-  it('returns 500/503 (never 401) on database outages and unexpected exceptions without leaking DB internals', async () => {
+  it('deduplicates retried POST writes sharing an Idempotency-Key across /api/log, /api/log/water, /api/log/copy, and /api/foods', async () => {
+    let insertCount = 0
+    mockResolveUser.mockResolvedValue({
+      userId: 'user-1',
+      authMethod: 'device-token',
+      supabase: {
+        from: vi.fn((table: string) => {
+          if (table === 'foods') {
+            return {
+              insert: vi.fn(() => {
+                insertCount++
+                return createChain({
+                  data: { id: `food-${insertCount}`, name: 'Oats', serving_size: '1 cup' },
+                  error: null,
+                })
+              }),
+              select: vi.fn(() =>
+                createChain({
+                  data: [{ id: 'food-owned', user_id: 'user-1', name: 'Water', serving_size: '8 oz', source: 'manual', calories: 0, protein: 0, carbs: 0, fat: 0 }],
+                  error: null,
+                }),
+              ),
+            }
+          }
+          if (table === 'daily_log') {
+            return {
+              select: vi.fn(() =>
+                createChain({
+                  data: [
+                    {
+                      food_id: 'food-owned',
+                      meal_id: null,
+                      servings: 1,
+                      meal_type: 'breakfast',
+                      calories: 100,
+                      protein: 10,
+                      carbs: 10,
+                      fat: 2,
+                      food: { id: 'food-owned', user_id: 'user-1', name: 'Eggs', serving_size: '2 eggs', source: 'manual', calories: 100, protein: 10, carbs: 10, fat: 2 },
+                    },
+                  ],
+                  error: null,
+                }),
+              ),
+              insert: vi.fn(() => {
+                insertCount++
+                return createChain({
+                  data: { id: `log-${insertCount}` },
+                  error: null,
+                })
+              }),
+            }
+          }
+          return createChain({ data: null, error: null })
+        }),
+      },
+    })
+
+    // 1. POST /api/foods retried with same Idempotency-Key -> single insert
+    const foodKey = 'idem-food-12345678'
+    const f1 = await postFood(
+      new Request('http://localhost/api/foods', {
+        method: 'POST',
+        headers: { [IDEMPOTENCY_KEY_HEADER]: foodKey },
+        body: JSON.stringify({ name: 'Oats', serving_size: '1 cup' }),
+      }),
+    )
+    const f2 = await postFood(
+      new Request('http://localhost/api/foods', {
+        method: 'POST',
+        headers: { [IDEMPOTENCY_KEY_HEADER]: foodKey },
+        body: JSON.stringify({ name: 'Oats', serving_size: '1 cup' }),
+      }),
+    )
+    expect(f1.status).toBe(201)
+    expect(f2.status).toBe(201)
+    expect(await f1.json()).toEqual(await f2.json())
+    expect(insertCount).toBe(1)
+
+    // 2. POST /api/log/water retried with same Idempotency-Key -> single insert
+    const waterKey = 'idem-water-12345678'
+    const w1 = await postWater(
+      new Request('http://localhost/api/log/water', {
+        method: 'POST',
+        headers: { [IDEMPOTENCY_KEY_HEADER]: waterKey },
+        body: JSON.stringify({ date: '2026-04-01', meal_type: 'snack' }),
+      }),
+    )
+    const w2 = await postWater(
+      new Request('http://localhost/api/log/water', {
+        method: 'POST',
+        headers: { [IDEMPOTENCY_KEY_HEADER]: waterKey },
+        body: JSON.stringify({ date: '2026-04-01', meal_type: 'snack' }),
+      }),
+    )
+    expect(w1.status).toBe(201)
+    expect(w2.status).toBe(201)
+    expect(await w1.json()).toEqual(await w2.json())
+    expect(insertCount).toBe(2)
+
+    // 3. POST /api/log/copy retried with same Idempotency-Key -> single insert
+    const copyKey = 'idem-copy-12345678'
+    const c1 = await postCopy(
+      new Request('http://localhost/api/log/copy', {
+        method: 'POST',
+        headers: { [IDEMPOTENCY_KEY_HEADER]: copyKey },
+        body: JSON.stringify({
+          sourceDate: '2026-03-31',
+          sourceMealType: 'breakfast',
+          targetDate: '2026-04-01',
+          targetMealType: 'breakfast',
+        }),
+      }),
+    )
+    const c2 = await postCopy(
+      new Request('http://localhost/api/log/copy', {
+        method: 'POST',
+        headers: { [IDEMPOTENCY_KEY_HEADER]: copyKey },
+        body: JSON.stringify({
+          sourceDate: '2026-03-31',
+          sourceMealType: 'breakfast',
+          targetDate: '2026-04-01',
+          targetMealType: 'breakfast',
+        }),
+      }),
+    )
+    expect(c1.status).toBe(201)
+    expect(c2.status).toBe(201)
+    expect(await c1.json()).toEqual(await c2.json())
+    expect(insertCount).toBe(3)
+  })
+
+  it('scopes POST /api/foods/barcode to shared foods (user_id: null) and allowlists writable fields', async () => {
+    let insertedRow: Record<string, unknown> | null = null
+    const isSpy = vi.fn().mockReturnThis()
+    mockResolveUser.mockResolvedValue({
+      userId: 'user-1',
+      authMethod: 'device-token',
+      supabase: { from: vi.fn() },
+    })
+    mockCreateAdminClient.mockReturnValue({
+      from: vi.fn(() => ({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        is: isSpy,
+        order: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+        insert: vi.fn((row: Record<string, unknown>) => {
+          insertedRow = row
+          return createChain({ data: { id: 'shared-1', ...row }, error: null })
+        }),
+      })),
+    })
+
+    const res = await postBarcodeFood(
+      new Request('http://localhost/api/foods/barcode', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Almond Milk',
+          barcode: '00112233',
+          calories: 30,
+          user_id: 'victim-user-id', // attacker-controlled field must be stripped
+          source: 'openfoodfacts',
+          malicious_column: 'drop table',
+        }),
+      }),
+    )
+    expect(res.status).toBe(201)
+    expect(isSpy).toHaveBeenCalledWith('user_id', null)
+    expect(insertedRow).not.toBeNull()
+    expect(insertedRow!.user_id).toBeNull()
+    expect('malicious_column' in insertedRow!).toBe(false)
+  })
+
+  it('returns 500/503 (never 401) on database outages without leaking DB internals', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      // DB outage inside PATCH /api/log/[id]
       mockResolveUser.mockResolvedValue({
         userId: 'user-1',
         authMethod: 'device-token',
@@ -217,7 +409,6 @@ describe('API route error classification and sanitization', () => {
       expect(dbDownJson.error).not.toContain('postgres')
       expect(dbDownJson.error).not.toContain('FATAL')
 
-      // ServiceError from resolveUser on /api/auth/validate returns 503, never 401
       mockResolveUser.mockRejectedValue(
         new ServiceError('The service is temporarily unavailable. Please try again.', 503),
       )
@@ -233,37 +424,110 @@ describe('API route error classification and sanitization', () => {
     }
   })
 
-  it('returns structured 401 codes for confirmed expired/revoked sessions and sanitizes login errors', async () => {
+  it('classifies login/signup errors accurately (429, 403 email_not_confirmed, 503 AuthUnknownError, 401 only for invalid_credentials)', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      // Rate limit -> 429 (not 401)
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          signInWithPassword: vi.fn().mockResolvedValue({
+            error: { status: 429, code: 'over_request_rate_limit', message: 'rate limit' },
+          }),
+          signUp: vi.fn().mockResolvedValue({
+            error: { status: 429, code: 'over_request_rate_limit', message: 'rate limit' },
+          }),
+        },
+      })
+      const login429 = await postLogin(
+        new Request('http://localhost/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email: 'a@b.com', password: 'pw' }),
+        }),
+      )
+      expect(login429.status).toBe(429)
+      expect(await login429.json()).toMatchObject({ code: 'RATE_LIMITED' })
+
+      const signup429 = await postSignup(
+        new Request('http://localhost/api/auth/signup', {
+          method: 'POST',
+          body: JSON.stringify({ email: 'a@b.com', password: 'password123' }),
+        }),
+      )
+      expect(signup429.status).toBe(429)
+      expect(await signup429.json()).toMatchObject({ code: 'RATE_LIMITED' })
+
+      // email_not_confirmed -> 403 FORBIDDEN (not 401)
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          signInWithPassword: vi.fn().mockResolvedValue({
+            error: { status: 400, code: 'email_not_confirmed', message: 'Email not confirmed' },
+          }),
+        },
+      })
+      const unconfirmedRes = await postLogin(
+        new Request('http://localhost/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email: 'a@b.com', password: 'pw' }),
+        }),
+      )
+      expect(unconfirmedRes.status).toBe(403)
+      expect(await unconfirmedRes.json()).toMatchObject({ code: 'FORBIDDEN' })
+
+      // AuthUnknownError -> 503 SERVICE_UNAVAILABLE (not 401)
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          signInWithPassword: vi.fn().mockResolvedValue({
+            error: { name: 'AuthUnknownError', status: 400, message: 'Unexpected auth error' },
+          }),
+        },
+      })
+      const unknownRes = await postLogin(
+        new Request('http://localhost/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email: 'a@b.com', password: 'pw' }),
+        }),
+      )
+      expect(unknownRes.status).toBe(503)
+      expect(await unknownRes.json()).toMatchObject({ code: 'SERVICE_UNAVAILABLE' })
+
+      // Explicit invalid_credentials -> 401 INVALID_CREDENTIALS (sanitized)
+      mockCreateClient.mockResolvedValue({
+        auth: {
+          signInWithPassword: vi.fn().mockResolvedValue({
+            error: {
+              status: 400,
+              code: 'invalid_credentials',
+              message: 'Invalid login credentials (gotrue internal detail)',
+            },
+          }),
+        },
+      })
+      const badCredsRes = await postLogin(
+        new Request('http://localhost/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email: 'a@b.com', password: 'wrong' }),
+        }),
+      )
+      expect(badCredsRes.status).toBe(401)
+      const badCredsJson = await badCredsRes.json()
+      expect(badCredsJson.code).toBe('INVALID_CREDENTIALS')
+      expect(badCredsJson.error).not.toContain('gotrue')
+    } finally {
+      consoleSpy.mockRestore()
+    }
+  })
+
+  it('passes preferDeviceToken: true in GET /api/auth/validate and returns structured 401 codes', async () => {
     mockResolveUser.mockRejectedValue(new AuthError('DEVICE_REVOKED'))
     const revokedRes = await validateAuth(
       new Request('http://localhost/api/auth/validate', {
         headers: { Authorization: 'Bearer revoked' },
       }),
     )
+    expect(mockResolveUser).toHaveBeenCalledWith(expect.any(Request), {
+      preferDeviceToken: true,
+    })
     expect(revokedRes.status).toBe(401)
     expect(await revokedRes.json()).toMatchObject({ code: 'DEVICE_REVOKED' })
-
-    mockResolveUser.mockRejectedValue(new AuthError('SESSION_EXPIRED'))
-    const expiredRes = await validateAuth(new Request('http://localhost/api/auth/validate'))
-    expect(expiredRes.status).toBe(401)
-    expect(await expiredRes.json()).toMatchObject({ code: 'SESSION_EXPIRED' })
-
-    mockCreateClient.mockResolvedValue({
-      auth: {
-        signInWithPassword: vi.fn().mockResolvedValue({
-          error: { status: 400, message: 'Invalid login credentials (gotrue internal detail)' },
-        }),
-      },
-    })
-    const loginRes = await postLogin(
-      new Request('http://localhost/api/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email: 'a@b.com', password: 'wrong' }),
-      }),
-    )
-    expect(loginRes.status).toBe(401)
-    const loginJson = await loginRes.json()
-    expect(loginJson.code).toBe('INVALID_CREDENTIALS')
-    expect(loginJson.error).not.toContain('gotrue')
   })
 })

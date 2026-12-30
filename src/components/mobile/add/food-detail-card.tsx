@@ -1,16 +1,17 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Pill } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AmountInput } from '@/components/mobile/amount-input'
 import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
+import { createIdempotencyKey } from '@/lib/mobile/api-client'
 import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import type { Food } from '@/lib/types/food'
 
 interface FoodDetailCardProps {
   food: Food
-  onAdd: (food: Food, servings: number) => Promise<SheetActionResult>
+  onAdd: (food: Food, servings: number, idempotencyKey?: string) => Promise<SheetActionResult>
   onCancel: () => void
 }
 
@@ -29,6 +30,7 @@ export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
   const [servings, setServings] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const operationRef = useRef<{ signature: string; key: string } | null>(null)
   const isSupplement = food.category === 'supplement'
 
   const visibleNutrients = isSupplement
@@ -37,11 +39,17 @@ export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
 
   async function handleAdd() {
     if (submitting) return
+    const signature = `${food.id}|${food.barcode ?? ''}|${food.name}|${servings}`
+    if (!operationRef.current || operationRef.current.signature !== signature) {
+      operationRef.current = { signature, key: createIdempotencyKey() }
+    }
     setSubmitting(true)
     setError(null)
-    const result = await onAdd(food, servings)
+    const result = await onAdd(food, servings, operationRef.current.key)
     setSubmitting(false)
-    if (!result.ok && !result.isAuthLoss) {
+    if (result.ok) {
+      operationRef.current = null
+    } else if (!result.isAuthLoss) {
       setError(result.errorMessage ?? 'Unable to log food. Please try again.')
     }
   }

@@ -61,7 +61,6 @@ interface ManualTabProps {
   onSubmit: (values: ManualFoodValues) => void
   loading?: boolean
   errorMessage?: string | null
-  onRetry?: () => void
 }
 
 const INPUT_CLASS = 'border-[#1e293b] bg-[#020817] text-[#f8fafc]'
@@ -80,7 +79,6 @@ export function ManualTab({
   onSubmit,
   loading,
   errorMessage,
-  onRetry,
 }: ManualTabProps) {
   const [moreOpen, setMoreOpen] = useState(false)
   const [extendedOpen, setExtendedOpen] = useState(false)
@@ -113,7 +111,7 @@ export function ManualTab({
       {errorMessage && (
         <RequestErrorBanner
           message={errorMessage}
-          onRetry={onRetry ?? (() => void handleSubmit(onValid)())}
+          onRetry={() => void handleSubmit(onValid)()}
           retrying={loading}
         />
       )}

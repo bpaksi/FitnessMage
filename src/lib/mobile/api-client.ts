@@ -1,4 +1,5 @@
 import { isAuthLossErrorCode, type ApiErrorCode } from '@/lib/api/errors'
+import { IDEMPOTENCY_KEY_HEADER } from '@/lib/api/idempotency'
 import { getDeviceToken, clearDeviceToken } from './token-store'
 import { getBrowserTimeZone, TIMEZONE_HEADER } from '@/lib/utils/calendar-date'
 
@@ -45,6 +46,7 @@ interface ApiClientOptions {
   method?: string
   body?: unknown
   headers?: Record<string, string>
+  idempotencyKey?: string
 }
 
 interface ParsedErrorPayload {
@@ -52,7 +54,7 @@ interface ParsedErrorPayload {
   code?: unknown
 }
 
-const KNOWN_API_CODES = new Set<string>([
+const CLIENT_SAFE_ERROR_CODES = new Set<string>([
   'AUTH_REQUIRED',
   'SESSION_EXPIRED',
   'DEVICE_REVOKED',
@@ -62,16 +64,20 @@ const KNOWN_API_CODES = new Set<string>([
   'NOT_FOUND',
   'CONFLICT',
   'RATE_LIMITED',
-  'DATABASE_ERROR',
-  'SERVICE_UNAVAILABLE',
-  'INTERNAL_ERROR',
 ])
 
 const UNSAFE_INTERNAL_PATTERN =
-  /<!doctype|<html|postgres|pgrst\d*|sqlstate|relation\s+"|violates\s+(?:row-level|foreign|unique|check|not-null)|supabase|jwt|bearer\s+/i
+  /<!doctype|<html|postgres|pgrst\d*|sqlstate|relation\s+"|violates\s+(?:row-level|foreign|unique|check|not-null)|permission\s+denied\s+for\s+(?:table|relation|schema|sequence|function)|column\s+["']?[a-z0-9_]+["']?\s+does\s+not\s+exist|syntax\s+error\s+at\s+or\s+near|duplicate\s+key\s+value|null\s+value\s+in\s+column|supabase|gotrue|jwt|bearer\s+|econnrefused|enotfound|stack\s*trace/i
 
 let authRedirectInFlight = false
 let customNavigator: ((path: string) => void) | null = null
+
+export function createIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `op-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
+}
 
 export function resetAuthRedirectGuard(): void {
   authRedirectInFlight = false
@@ -119,12 +125,16 @@ export function getUserErrorMessage(
   return fallback
 }
 
-function defaultMessageForStatus(status: number): string {
+function defaultMessageForStatus(status: number, confirmedAuthLoss: boolean): string {
+  if (status === 401) {
+    return confirmedAuthLoss
+      ? 'Your session has expired. Please link your device again.'
+      : 'Unable to verify your request right now. Please try again.'
+  }
+
   switch (status) {
     case 400:
       return 'Please check your input and try again.'
-    case 401:
-      return 'Your session has expired. Please link your device again.'
     case 403:
       return 'You do not have permission to perform this action.'
     case 404:
@@ -162,25 +172,47 @@ function kindForStatus(status: number, confirmedAuthLoss: boolean): ApiClientErr
   }
 }
 
-function sanitizeServerMessage(status: number, payload: ParsedErrorPayload | null): string {
-  const rawMessage = typeof payload?.error === 'string' ? payload.error.trim() : ''
-  const hasKnownCode = typeof payload?.code === 'string' && KNOWN_API_CODES.has(payload.code)
-
-  if (!rawMessage || UNSAFE_INTERNAL_PATTERN.test(rawMessage)) {
-    return defaultMessageForStatus(status)
+function sanitizeServerMessage(
+  status: number,
+  payload: ParsedErrorPayload | null,
+  confirmedAuthLoss: boolean,
+): string {
+  // Never surface arbitrary server text for 5xx responses or unconfirmed 401s
+  if (status >= 500) {
+    return defaultMessageForStatus(status, false)
   }
 
-  if (status >= 500 && !hasKnownCode) {
-    return defaultMessageForStatus(status)
+  const code = typeof payload?.code === 'string' ? payload.code : ''
+  const rawMessage = typeof payload?.error === 'string' ? payload.error.trim() : ''
+
+  if (status === 401 && !confirmedAuthLoss && code !== 'INVALID_CREDENTIALS') {
+    return defaultMessageForStatus(401, false)
+  }
+
+  if (
+    !rawMessage ||
+    !CLIENT_SAFE_ERROR_CODES.has(code) ||
+    UNSAFE_INTERNAL_PATTERN.test(rawMessage)
+  ) {
+    return defaultMessageForStatus(status, confirmedAuthLoss)
   }
 
   return rawMessage
 }
 
-function initiateReLinkOnce(): void {
+function isStaleAuthResponse(requestToken: string | null): boolean {
+  const currentToken = getDeviceToken()
+  return currentToken !== null && currentToken !== requestToken
+}
+
+function initiateReLinkOnce(requestToken: string | null): void {
+  if (isStaleAuthResponse(requestToken)) return
   if (authRedirectInFlight) return
   authRedirectInFlight = true
-  clearDeviceToken()
+  // Only clear if the stored token still matches the token this request sent
+  if (requestToken === null || getDeviceToken() === requestToken) {
+    clearDeviceToken()
+  }
   if (typeof window !== 'undefined' && window.location.pathname !== '/link') {
     navigateTo('/link')
   }
@@ -201,7 +233,10 @@ export async function validateStoredDeviceToken(
 
     const payload = (await res.json().catch(() => null)) as ParsedErrorPayload | null
     if (isConfirmedAuthLoss(res.status, payload)) {
-      clearDeviceToken()
+      // Never erase a newer token that replaced `token` while validation was in flight
+      if (getDeviceToken() === token) {
+        clearDeviceToken()
+      }
       return 'revoked'
     }
 
@@ -214,9 +249,9 @@ export async function validateStoredDeviceToken(
 }
 
 export async function apiClient<T>(url: string, options: ApiClientOptions = {}): Promise<T> {
-  const token = getDeviceToken()
+  const requestToken = getDeviceToken()
   const timeZone = getBrowserTimeZone()
-  const { method = 'GET', body, headers = {} } = options
+  const { method = 'GET', body, headers = {}, idempotencyKey } = options
 
   let res: Response
   try {
@@ -225,7 +260,8 @@ export async function apiClient<T>(url: string, options: ApiClientOptions = {}):
       headers: {
         'Content-Type': 'application/json',
         ...(timeZone ? { [TIMEZONE_HEADER]: timeZone } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(requestToken ? { Authorization: `Bearer ${requestToken}` } : {}),
+        ...(idempotencyKey ? { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey } : {}),
         ...headers,
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -247,10 +283,23 @@ export async function apiClient<T>(url: string, options: ApiClientOptions = {}):
     const confirmedAuthLoss = isConfirmedAuthLoss(res.status, payload)
 
     if (confirmedAuthLoss) {
-      initiateReLinkOnce()
+      // Ignore delayed 401s from an older or pre-pairing request when a newer
+      // token is already active so we never erase a newly paired session.
+      if (isStaleAuthResponse(requestToken)) {
+        throw new ApiClientError({
+          message: 'Your session updated. Please try again.',
+          status: 401,
+          code: 'STALE_AUTH_RESPONSE',
+          kind: 'unknown',
+          retryable: true,
+          isAuthLoss: false,
+        })
+      }
+
+      initiateReLinkOnce(requestToken)
       const authCode = (payload?.code as ApiErrorCode) ?? 'AUTH_REQUIRED'
       throw new ApiClientError({
-        message: sanitizeServerMessage(res.status, payload),
+        message: sanitizeServerMessage(res.status, payload, true),
         status: 401,
         code: authCode,
         kind: 'auth',
@@ -268,7 +317,7 @@ export async function apiClient<T>(url: string, options: ApiClientOptions = {}):
           : 'REQUEST_FAILED'
 
     throw new ApiClientError({
-      message: sanitizeServerMessage(res.status, payload),
+      message: sanitizeServerMessage(res.status, payload, false),
       status: res.status,
       code,
       kind,

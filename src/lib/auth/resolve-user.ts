@@ -42,17 +42,20 @@ function classifySessionAuthError(
   if (
     RETRYABLE_AUTH_NAMES.has(name) ||
     (status !== null && (status === 0 || status >= 500)) ||
-    /fetch failed|econnrefused|etimedout|network|timeout|temporarily unavailable/i.test(message)
+    /api.?key|fetch failed|econnrefused|etimedout|network|timeout|temporarily unavailable/i.test(
+      message,
+    )
   ) {
     return 'service'
   }
 
-  if (
-    SESSION_EXPIRED_CODES.has(code) ||
-    status === 401 ||
-    status === 403 ||
-    /jwt|token.*expired|invalid.*token|session/i.test(message)
-  ) {
+  if (SESSION_EXPIRED_CODES.has(code)) {
+    return 'expired'
+  }
+
+  // Only treat an explicit 401 JWT/session error as expired; unrelated 403s
+  // (e.g. proxy/WAF/misconfiguration) are classified as service failures.
+  if (status === 401 && /jwt|token.*expired|invalid.*token|session/i.test(message)) {
     return 'expired'
   }
 
@@ -72,9 +75,152 @@ async function createUserClientOrThrow(userId: string) {
   }
 }
 
-export async function resolveUser(request: Request): Promise<AuthResult> {
+interface DeviceTokenRow {
+  user_id: string
+  revoked: boolean | null
+  expires_at: string | null
+}
+
+function isValidDeviceTokenRow(row: unknown): row is DeviceTokenRow {
+  if (typeof row !== 'object' || row === null) return false
+  const candidate = row as Record<string, unknown>
+  return (
+    typeof candidate.user_id === 'string' &&
+    candidate.user_id.length > 0 &&
+    (candidate.revoked === null ||
+      candidate.revoked === undefined ||
+      typeof candidate.revoked === 'boolean') &&
+    (candidate.expires_at === null ||
+      candidate.expires_at === undefined ||
+      typeof candidate.expires_at === 'string')
+  )
+}
+
+export async function resolveDeviceToken(token: string): Promise<AuthResult> {
+  const trimmed = token.trim()
+  if (!trimmed) {
+    throw new AuthError('AUTH_REQUIRED')
+  }
+
+  let rows: unknown
+  let admin: ReturnType<typeof createAdminClient>
+
+  try {
+    admin = createAdminClient()
+    // Use an array query (.limit(1)) instead of .maybeSingle() so empty
+    // upstream 404/204 responses (which postgrest-js converts to data: null,
+    // error: null, status: 204/404) are never mistaken for a confirmed revocation.
+    const result = await admin
+      .from('device_tokens')
+      .select('user_id, revoked, expires_at')
+      .eq('token', trimmed)
+      .limit(1)
+
+    if (result.error) {
+      throw new ServiceError(
+        'The service is temporarily unavailable. Please try again.',
+        503,
+        'SERVICE_UNAVAILABLE',
+        { cause: result.error },
+      )
+    }
+
+    if (typeof result.status === 'number' && result.status !== 200) {
+      throw new ServiceError(
+        'The service is temporarily unavailable. Please try again.',
+        503,
+        'SERVICE_UNAVAILABLE',
+        { cause: new Error(`Unexpected device token lookup status: ${result.status}`) },
+      )
+    }
+
+    if (!Array.isArray(result.data)) {
+      throw new ServiceError(
+        'The service is temporarily unavailable. Please try again.',
+        503,
+        'SERVICE_UNAVAILABLE',
+        { cause: new Error('Malformed device token lookup response') },
+      )
+    }
+
+    rows = result.data
+  } catch (err) {
+    if (err instanceof ServiceError || err instanceof AuthError) throw err
+    throw new ServiceError(
+      'The service is temporarily unavailable. Please try again.',
+      503,
+      'SERVICE_UNAVAILABLE',
+      { cause: err },
+    )
+  }
+
+  const rowList = rows as unknown[]
+  if (rowList.length === 0) {
+    throw new AuthError('DEVICE_REVOKED')
+  }
+
+  const deviceToken = rowList[0]
+  if (!isValidDeviceTokenRow(deviceToken)) {
+    throw new ServiceError(
+      'The service is temporarily unavailable. Please try again.',
+      503,
+      'SERVICE_UNAVAILABLE',
+      { cause: new Error('Invalid device token row shape') },
+    )
+  }
+
+  if (deviceToken.revoked) {
+    throw new AuthError('DEVICE_REVOKED')
+  }
+
+  if (deviceToken.expires_at) {
+    const expiresMs = new Date(deviceToken.expires_at).getTime()
+    if (!Number.isFinite(expiresMs)) {
+      throw new ServiceError(
+        'The service is temporarily unavailable. Please try again.',
+        503,
+        'SERVICE_UNAVAILABLE',
+        { cause: new Error('Invalid device token expires_at value') },
+      )
+    }
+    if (expiresMs <= Date.now()) {
+      throw new AuthError('SESSION_EXPIRED')
+    }
+  }
+
+  // Non-fatal telemetry update — never fail the request or trigger re-link
+  try {
+    await admin
+      .from('device_tokens')
+      .update({ last_active_at: new Date().toISOString() })
+      .eq('token', trimmed)
+  } catch (err) {
+    console.error('[resolveUser] Failed to update last_active_at', err)
+  }
+
+  const userClient = await createUserClientOrThrow(deviceToken.user_id)
+  return { userId: deviceToken.user_id, authMethod: 'device-token', supabase: userClient }
+}
+
+export interface ResolveUserOptions {
+  /**
+   * When true and an Authorization: Bearer header is supplied, validate the
+   * device token directly instead of letting a web session cookie mask a
+   * revoked/expired device token.
+   */
+  preferDeviceToken?: boolean
+}
+
+export async function resolveUser(
+  request: Request,
+  options: ResolveUserOptions = {},
+): Promise<AuthResult> {
   const authHeader = request.headers.get('authorization')
   const hasBearerHeader = Boolean(authHeader?.startsWith('Bearer '))
+
+  if (options.preferDeviceToken && hasBearerHeader) {
+    return resolveDeviceToken(authHeader!.slice(7))
+  }
 
   // 1. Try session auth via cookies
   let sessionFailure: 'none' | 'missing' | 'expired' | 'service' = 'none'
@@ -118,64 +264,5 @@ export async function resolveUser(request: Request): Promise<AuthResult> {
     throw new AuthError('AUTH_REQUIRED')
   }
 
-  const token = authHeader!.slice(7).trim()
-  if (!token) {
-    throw new AuthError('AUTH_REQUIRED')
-  }
-
-  let deviceToken: {
-    user_id: string
-    revoked: boolean | null
-    expires_at: string | null
-  } | null = null
-
-  let admin: ReturnType<typeof createAdminClient>
-  try {
-    admin = createAdminClient()
-    const { data, error: dbError } = await admin
-      .from('device_tokens')
-      .select('user_id, revoked, expires_at')
-      .eq('token', token)
-      .maybeSingle()
-
-    if (dbError) {
-      throw new ServiceError(
-        'The service is temporarily unavailable. Please try again.',
-        503,
-        'SERVICE_UNAVAILABLE',
-        { cause: dbError },
-      )
-    }
-
-    deviceToken = data
-  } catch (err) {
-    if (err instanceof ServiceError || err instanceof AuthError) throw err
-    throw new ServiceError(
-      'The service is temporarily unavailable. Please try again.',
-      503,
-      'SERVICE_UNAVAILABLE',
-      { cause: err },
-    )
-  }
-
-  if (!deviceToken || deviceToken.revoked) {
-    throw new AuthError('DEVICE_REVOKED')
-  }
-
-  if (deviceToken.expires_at && new Date(deviceToken.expires_at).getTime() <= Date.now()) {
-    throw new AuthError('SESSION_EXPIRED')
-  }
-
-  // Non-fatal telemetry update — never fail the request or trigger re-link
-  try {
-    await admin
-      .from('device_tokens')
-      .update({ last_active_at: new Date().toISOString() })
-      .eq('token', token)
-  } catch (err) {
-    console.error('[resolveUser] Failed to update last_active_at', err)
-  }
-
-  const userClient = await createUserClientOrThrow(deviceToken.user_id)
-  return { userId: deviceToken.user_id, authMethod: 'device-token', supabase: userClient }
+  return resolveDeviceToken(authHeader!.slice(7))
 }

@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Button } from '@/components/ui/button'
 import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
+import { createIdempotencyKey } from '@/lib/mobile/api-client'
 import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import type { Meal } from '@/lib/types/meal'
 
@@ -11,7 +12,7 @@ interface MealServingsPickerProps {
   meal: Meal | null
   open: boolean
   onClose: () => void
-  onConfirm: (meal: Meal, servings: number) => Promise<SheetActionResult>
+  onConfirm: (meal: Meal, servings: number, idempotencyKey?: string) => Promise<SheetActionResult>
 }
 
 export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServingsPickerProps) {
@@ -19,6 +20,7 @@ export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServi
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [prevOpen, setPrevOpen] = useState(open)
+  const operationRef = useRef<{ signature: string; key: string } | null>(null)
 
   if (prevOpen !== open) {
     setPrevOpen(open)
@@ -60,11 +62,16 @@ export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServi
 
   async function handleConfirm() {
     if (!meal || submitting) return
+    const signature = `${meal.id}|${servings}`
+    if (!operationRef.current || operationRef.current.signature !== signature) {
+      operationRef.current = { signature, key: createIdempotencyKey() }
+    }
     setSubmitting(true)
     setError(null)
-    const result = await onConfirm(meal, servings)
+    const result = await onConfirm(meal, servings, operationRef.current.key)
     setSubmitting(false)
     if (result.ok) {
+      operationRef.current = null
       setServings(1)
       onClose()
     } else if (!result.isAuthLoss) {

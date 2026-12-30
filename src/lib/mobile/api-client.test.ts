@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { IDEMPOTENCY_KEY_HEADER } from '@/lib/api/idempotency'
 import {
   ApiClientError,
   apiClient,
@@ -110,6 +111,60 @@ describe('mobile apiClient session vs request failure handling', () => {
     expect(navigatedPaths).toEqual(['/link'])
   })
 
+  it('ignores a delayed 401 from an older or pre-pairing request after a new token is paired', async () => {
+    let resolveDelayed!: (res: Response) => void
+    const delayedPromise = new Promise<Response>((resolve) => {
+      resolveDelayed = resolve
+    })
+    vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(delayedPromise))
+
+    // Request starts with old token `device-token-123`
+    const inFlight = apiClient('/api/settings')
+
+    // User pairs a brand-new token while the old request is still in flight
+    setDeviceToken('newly-paired-token-999')
+    resetAuthRedirectGuard()
+
+    // Old request finishes with confirmed 401 DEVICE_REVOKED
+    resolveDelayed(
+      jsonResponse({ error: 'Device revoked.', code: 'DEVICE_REVOKED' }, 401),
+    )
+
+    await expect(inFlight).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ApiClientError &&
+        err.code === 'STALE_AUTH_RESPONSE' &&
+        err.isAuthLoss === false,
+    )
+
+    // Newly paired token MUST remain intact and no redirect occurs
+    expect(getDeviceToken()).toBe('newly-paired-token-999')
+    expect(navigatedPaths).toEqual([])
+  })
+
+  it('validateStoredDeviceToken does not erase a newer token when a delayed 401 arrives', async () => {
+    let resolveDelayed!: (res: Response) => void
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockReturnValueOnce(
+        new Promise<Response>((resolve) => {
+          resolveDelayed = resolve
+        }),
+      ),
+    )
+
+    const validation = validateStoredDeviceToken('old-token-1')
+    // Newer token saved while validation is in flight
+    setDeviceToken('newer-token-2')
+
+    resolveDelayed(
+      jsonResponse({ error: 'Device revoked.', code: 'DEVICE_REVOKED' }, 401),
+    )
+
+    expect(await validation).toBe('revoked')
+    expect(getDeviceToken()).toBe('newer-token-2')
+  })
+
   it('clears token and redirects once on confirmed SESSION_EXPIRED, and re-arms after re-linking', async () => {
     vi.stubGlobal(
       'fetch',
@@ -126,7 +181,6 @@ describe('mobile apiClient session vs request failure handling', () => {
     expect(getDeviceToken()).toBeNull()
     expect(navigatedPaths).toEqual(['/link'])
 
-    // Simulate user pairing a new device in SPA without full reload
     setDeviceToken('new-token-456')
     resetAuthRedirectGuard()
 
@@ -160,16 +214,19 @@ describe('mobile apiClient session vs request failure handling', () => {
     expect(navigatedPaths).toEqual([])
   })
 
-  it('does NOT clear session or redirect on unconfirmed 401 (e.g. proxy HTML or INVALID_CREDENTIALS)', async () => {
+  it('does NOT clear session, redirect, or say session expired on unconfirmed 401', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(new Response('<html>401 Proxy Auth</html>', { status: 401 })),
     )
 
-    await expect(apiClient('/api/log')).rejects.toMatchObject({
-      status: 401,
-      isAuthLoss: false,
-    })
+    await expect(apiClient('/api/log')).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ApiClientError &&
+        err.status === 401 &&
+        err.isAuthLoss === false &&
+        !/session has expired/i.test(err.message),
+    )
     expect(getDeviceToken()).toBe('device-token-123')
     expect(navigatedPaths).toEqual([])
 
@@ -189,7 +246,7 @@ describe('mobile apiClient session vs request failure handling', () => {
     expect(navigatedPaths).toEqual([])
   })
 
-  it('leaves device token and navigation intact for 400, 403, 404, 409, 500, and 503 errors', async () => {
+  it('leaves device token and navigation intact for 400, 403, 404, 409, 500, and 503 errors and forwards Idempotency-Key', async () => {
     const scenarios = [
       { status: 400, code: 'VALIDATION_ERROR', kind: 'validation', retryable: false },
       { status: 403, code: 'FORBIDDEN', kind: 'permission', retryable: false },
@@ -200,12 +257,14 @@ describe('mobile apiClient session vs request failure handling', () => {
     ] as const
 
     for (const s of scenarios) {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockResolvedValue(jsonResponse({ error: `Message for ${s.status}`, code: s.code }, s.status)),
-      )
+      const fetchSpy = vi
+        .fn()
+        .mockResolvedValue(jsonResponse({ error: `Message for ${s.status}`, code: s.code }, s.status))
+      vi.stubGlobal('fetch', fetchSpy)
 
-      await expect(apiClient('/api/log', { method: 'POST', body: {} })).rejects.toSatisfy(
+      await expect(
+        apiClient('/api/log', { method: 'POST', body: {}, idempotencyKey: 'idem-test-1234' }),
+      ).rejects.toSatisfy(
         (err: unknown) =>
           err instanceof ApiClientError &&
           err.status === s.status &&
@@ -215,30 +274,33 @@ describe('mobile apiClient session vs request failure handling', () => {
           err.isAuthLoss === false,
       )
 
+      const sentHeaders = fetchSpy.mock.calls[0][1].headers as Record<string, string>
+      expect(sentHeaders[IDEMPOTENCY_KEY_HEADER]).toBe('idem-test-1234')
       expect(getDeviceToken()).toBe('device-token-123')
       expect(navigatedPaths).toEqual([])
     }
   })
 
-  it('sanitizes raw upstream DB/HTML error bodies on 5xx responses', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        jsonResponse(
-          { error: 'ERROR: relation "daily_log" violates row-level security policy', code: 'DATABASE_ERROR' },
-          500,
-        ),
-      ),
-    )
+  it('never leaks raw database messages (table/column/permission/5xx text) to mobile users', async () => {
+    const leakyPayloads = [
+      { status: 403, body: { error: 'permission denied for table daily_log', code: 'FORBIDDEN' } },
+      { status: 400, body: { error: 'column user_id does not exist', code: 'VALIDATION_ERROR' } },
+      { status: 500, body: { error: 'ERROR: relation "daily_log" violates row-level security', code: 'DATABASE_ERROR' } },
+      { status: 503, body: { error: 'some internal upstream database node message', code: 'SERVICE_UNAVAILABLE' } },
+    ]
 
-    await expect(apiClient('/api/log')).rejects.toSatisfy(
-      (err: unknown) =>
-        err instanceof ApiClientError &&
-        !err.message.includes('daily_log') &&
-        !err.message.includes('row-level'),
-    )
-    expect(getDeviceToken()).toBe('device-token-123')
-    expect(navigatedPaths).toEqual([])
+    for (const c of leakyPayloads) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(c.body, c.status)))
+      await expect(apiClient('/api/log')).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof ApiClientError &&
+          !err.message.includes('daily_log') &&
+          !err.message.includes('user_id') &&
+          !err.message.includes('upstream database'),
+      )
+      expect(getDeviceToken()).toBe('device-token-123')
+      expect(navigatedPaths).toEqual([])
+    }
   })
 
   it('handles disconnected phone (network TypeError) without clearing session or redirecting', async () => {
@@ -260,7 +322,6 @@ describe('mobile apiClient session vs request failure handling', () => {
   })
 
   it('validateStoredDeviceToken only clears stored token on confirmed auth loss, not 503 or offline', async () => {
-    // 503 DB failure keeps token
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -270,12 +331,10 @@ describe('mobile apiClient session vs request failure handling', () => {
     expect(await validateStoredDeviceToken('device-token-123')).toBe('transient_error')
     expect(getDeviceToken()).toBe('device-token-123')
 
-    // Offline keeps token
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     expect(await validateStoredDeviceToken('device-token-123')).toBe('transient_error')
     expect(getDeviceToken()).toBe('device-token-123')
 
-    // Confirmed 401 DEVICE_REVOKED clears token
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(

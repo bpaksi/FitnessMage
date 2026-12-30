@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { mapPostgrestError } from '@/lib/api/errors'
 import type { Food } from '@/lib/types/food'
 
+const inFlightCopies = new Map<string, Promise<string>>()
+
 /**
  * Ensures a food record is owned by the user. If the food is shared
  * (user_id IS NULL), creates or reuses a user-owned copy.
@@ -14,7 +16,27 @@ export async function ensureUserFood(
   // Already owned by this user
   if (food.user_id === userId) return food.id
 
-  // Shared food — check for existing user copy by name + brand + source
+  const dedupKey = `${userId}|${food.name}|${food.brand ?? ''}|${food.source}`
+  const pending = inFlightCopies.get(dedupKey)
+  if (pending) return pending
+
+  const promise = ensureUserFoodInternal(admin, food, userId)
+  inFlightCopies.set(dedupKey, promise)
+  try {
+    return await promise
+  } finally {
+    inFlightCopies.delete(dedupKey)
+  }
+}
+
+async function ensureUserFoodInternal(
+  admin: SupabaseClient,
+  food: Food,
+  userId: string,
+): Promise<string> {
+  // Shared food — check for existing user copy by name + brand + source.
+  // Use deterministic ordering + .limit(1) so legacy duplicate copies never
+  // trigger PGRST116 (multiple rows) and block future logging.
   const query = admin
     .from('foods')
     .select('id')
@@ -28,7 +50,10 @@ export async function ensureUserFood(
     query.is('brand', null)
   }
 
-  const { data: existing, error: existingError } = await query.maybeSingle()
+  const { data: existingRows, error: existingError } = await query
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(1)
 
   if (existingError) {
     throw mapPostgrestError(existingError, {
@@ -36,7 +61,9 @@ export async function ensureUserFood(
     })
   }
 
-  if (existing) return existing.id
+  if (Array.isArray(existingRows) && existingRows.length > 0 && existingRows[0]?.id) {
+    return existingRows[0].id
+  }
 
   // Insert a user-owned copy (barcode = null to avoid UNIQUE constraint)
   const { data: copy, error } = await admin

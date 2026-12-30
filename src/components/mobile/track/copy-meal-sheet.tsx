@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
+import { createIdempotencyKey } from '@/lib/mobile/api-client'
 import { addCalendarDays } from '@/lib/utils/calendar-date'
 import type { SheetActionResult } from './edit-entry-sheet'
 import type { MealType } from '@/lib/types/log'
@@ -25,6 +26,7 @@ interface CopyMealSheetProps {
     sourceDate: string,
     sourceMealType: MealType,
     targetMealType: MealType,
+    idempotencyKey?: string,
   ) => Promise<SheetActionResult>
 }
 
@@ -34,14 +36,26 @@ export function CopyMealSheet({ targetDate, open, onClose, onCopy }: CopyMealShe
   const [targetMealType, setTargetMealType] = useState<MealType>('breakfast')
   const [copying, setCopying] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const operationRef = useRef<{ signature: string; key: string } | null>(null)
 
   async function handleCopy() {
     if (copying) return
+    const signature = `${sourceDate}|${sourceMealType}|${targetDate}|${targetMealType}`
+    if (!operationRef.current || operationRef.current.signature !== signature) {
+      operationRef.current = { signature, key: createIdempotencyKey() }
+    }
     setCopying(true)
     setError(null)
-    const result = await onCopy(sourceDate, sourceMealType, targetMealType)
+    const result = await onCopy(
+      sourceDate,
+      sourceMealType,
+      targetMealType,
+      operationRef.current.key,
+    )
     setCopying(false)
-    if (!result.ok && !result.isAuthLoss) {
+    if (result.ok) {
+      operationRef.current = null
+    } else if (!result.isAuthLoss) {
       setError(result.errorMessage ?? 'Unable to copy meal. Please try again.')
     }
   }

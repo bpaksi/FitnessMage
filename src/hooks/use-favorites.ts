@@ -1,21 +1,31 @@
-import useSWR from 'swr'
+import useSWR, { useSWRConfig } from 'swr'
 import { apiClient, shouldRetrySwrError } from '@/lib/mobile/api-client'
+import {
+  favoritesKey,
+  revalidateCacheKey,
+  updateLoadedCache,
+  type SwrMutateLike,
+} from '@/lib/mobile/optimistic-log'
 import type { Food } from '@/lib/types/food'
 
 export function useFavorites() {
+  const { cache, mutate: globalMutate } = useSWRConfig()
+  const key = favoritesKey()
   const { data, error, isLoading, mutate } = useSWR<Food[]>(
-    '/api/foods/favorites',
+    key,
     (url: string) => apiClient<Food[]>(url),
     { shouldRetryOnError: shouldRetrySwrError },
   )
 
   async function toggleFavorite(foodId: string, isFavorite: boolean) {
-    const previousFoods = data || []
+    const typedMutate = globalMutate as unknown as SwrMutateLike
+    const cached = cache.get(key)?.data as Food[] | undefined
+    const removedFood = isFavorite ? cached?.find((f) => f.id === foodId) : undefined
+    const removedIndex = isFavorite && cached ? cached.findIndex((f) => f.id === foodId) : -1
 
     if (isFavorite) {
-      mutate(
-        previousFoods.filter((f) => f.id !== foodId),
-        false,
+      updateLoadedCache<Food[]>(cache, typedMutate, key, (current) =>
+        current.filter((f) => f.id !== foodId),
       )
     }
 
@@ -31,11 +41,16 @@ export function useFavorites() {
           body: { food_id: foodId },
         })
       }
-      await mutate()
+      revalidateCacheKey(typedMutate, key)
     } catch (err) {
-      if (isFavorite) {
-        mutate(previousFoods, false)
+      if (isFavorite && removedFood) {
+        updateLoadedCache<Food[]>(cache, typedMutate, key, (current) => {
+          if (current.some((f) => f.id === foodId)) return current
+          const idx = removedIndex >= 0 ? Math.min(removedIndex, current.length) : current.length
+          return [...current.slice(0, idx), removedFood, ...current.slice(idx)]
+        })
       }
+      revalidateCacheKey(typedMutate, key)
       throw err
     }
   }

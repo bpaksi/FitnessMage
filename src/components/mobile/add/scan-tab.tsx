@@ -47,7 +47,11 @@ function isDSLDSelection(data: unknown): data is DSLDSelectionResponse {
 }
 
 interface ScanTabProps {
-  onAddFood: (food: Food, servings?: number) => Promise<SheetActionResult>
+  onAddFood: (
+    food: Food,
+    servings?: number,
+    idempotencyKey?: string,
+  ) => Promise<SheetActionResult>
   onManualEntry: (barcode?: string) => void
   onCancel: () => void
 }
@@ -126,7 +130,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
     return (
       <FoodDetailCard
         food={scannedFood}
-        onAdd={(food, servings) => onAddFood(food, servings)}
+        onAdd={(food, servings, idempotencyKey) => onAddFood(food, servings, idempotencyKey)}
         onCancel={() => {
           setScannedFood(null)
           setLastScannedCode('')

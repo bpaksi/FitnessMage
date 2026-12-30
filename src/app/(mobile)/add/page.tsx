@@ -1,12 +1,26 @@
 'use client'
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { useSWRConfig } from 'swr'
 import { useMobileContext } from '@/contexts/mobile-context'
-import { useDailySummary } from '@/hooks/use-daily-summary'
-import { useDailyLog } from '@/hooks/use-daily-log'
-import { apiClient, getUserErrorMessage, isAuthLossError } from '@/lib/mobile/api-client'
-import { applyOptimisticSummaryAdd, runOptimisticMutation } from '@/lib/mobile/optimistic-log'
+import {
+  apiClient,
+  createIdempotencyKey,
+  getUserErrorMessage,
+  isAuthLossError,
+} from '@/lib/mobile/api-client'
+import {
+  dailyLogKey,
+  dailySummaryKey,
+  executeOptimisticLogAdd,
+  revalidateCacheKey,
+  type SwrMutateLike,
+} from '@/lib/mobile/optimistic-log'
+import {
+  createInitialManualSubmitState,
+  submitManualFoodDraft,
+} from '@/lib/mobile/manual-submit'
 import { getLocalTimeHHMM } from '@/lib/utils/calendar-date'
 import { getMealTypeForTime } from '@/lib/utils/meal-time'
 import { toast } from 'sonner'
@@ -40,9 +54,9 @@ function vibrate() {
 
 export default function AddPage() {
   const router = useRouter()
+  const { cache, mutate: globalMutate } = useSWRConfig()
+  const typedMutate = globalMutate as unknown as SwrMutateLike
   const { selectedDate, userSettings } = useMobileContext()
-  const { summary, mutate } = useDailySummary(selectedDate)
-  const { entries: logEntries, mutate: mutateLog } = useDailyLog(selectedDate)
   const [activeTab, setActiveTab] = useState('recent')
   const [localTimeHHMM, setLocalTimeHHMM] = useState(() => getLocalTimeHHMM())
   const [manualMealType, setManualMealType] = useState<MealType | null>(null)
@@ -77,19 +91,24 @@ export default function AddPage() {
   const [manualBarcode, setManualBarcode] = useState<string | undefined>()
   const [manualLoading, setManualLoading] = useState(false)
   const [manualError, setManualError] = useState<string | null>(null)
-  const [pendingManualFood, setPendingManualFood] = useState<{
-    key: string
-    food: Food
-  } | null>(null)
+  const manualSubmitStateRef = useRef(createInitialManualSubmitState())
 
   const addFoodToLog = useCallback(
     async function logFood(
       food: Food,
       servings = 1,
-      options?: { showErrorToast?: boolean },
+      options?: {
+        showErrorToast?: boolean
+        idempotencyKey?: string
+        targetDate?: string
+        targetMealType?: MealType
+      },
     ): Promise<SheetActionResult> {
       vibrate()
       const showErrorToast = options?.showErrorToast ?? true
+      const targetDate = options?.targetDate ?? selectedDate
+      const targetMealType = options?.targetMealType ?? mealType
+      const operationKey = options?.idempotencyKey ?? createIdempotencyKey()
 
       // Persist barcode-scanned or USDA preview foods that haven't been saved yet
       let targetFood = food
@@ -107,7 +126,12 @@ export default function AddPage() {
               action: {
                 label: 'Retry',
                 onClick: () => {
-                  void logFood(food, servings, options)
+                  void logFood(food, servings, {
+                    showErrorToast,
+                    idempotencyKey: operationKey,
+                    targetDate,
+                    targetMealType,
+                  })
                 },
               },
             })
@@ -116,16 +140,13 @@ export default function AddPage() {
         }
       }
 
-      const previousSummary = summary
-      const previousEntries = logEntries
-
       const optimisticEntry: DailyLogEntry = {
-        id: `temp-${Date.now()}`,
+        id: `temp-${operationKey}`,
         user_id: '',
-        date: selectedDate,
+        date: targetDate,
         food_id: targetFood.id,
         meal_id: null,
-        meal_type: mealType,
+        meal_type: targetMealType,
         servings,
         calories: targetFood.calories * servings,
         protein: targetFood.protein * servings,
@@ -140,30 +161,26 @@ export default function AddPage() {
         },
       }
 
-      const result = await runOptimisticMutation({
-        applyOptimistic: () => {
-          if (previousSummary !== undefined) {
-            mutate(applyOptimisticSummaryAdd(previousSummary, optimisticEntry), false)
-          }
-          mutateLog([...previousEntries, optimisticEntry], false)
-        },
-        rollback: () => {
-          if (previousSummary !== undefined) {
-            mutate(previousSummary, false)
-          }
-          mutateLog(previousEntries, false)
-        },
+      const result = await executeOptimisticLogAdd({
+        cache,
+        mutate: typedMutate,
+        targetDate,
+        optimisticEntry,
         execute: () =>
           apiClient<DailyLogEntry>('/api/log', {
             method: 'POST',
-            body: { food_id: targetFood.id, date: selectedDate, meal_type: mealType, servings },
+            idempotencyKey: operationKey,
+            body: {
+              food_id: targetFood.id,
+              date: targetDate,
+              meal_type: targetMealType,
+              servings,
+            },
           }),
         onSuccess: (entry) => {
-          void mutate()
-          void mutateLog()
           showUndoToast(entry.id, targetFood.name, () => {
-            void mutate()
-            void mutateLog()
+            revalidateCacheKey(typedMutate, dailyLogKey(targetDate))
+            revalidateCacheKey(typedMutate, dailySummaryKey(targetDate))
           })
           router.push('/track')
         },
@@ -180,24 +197,37 @@ export default function AddPage() {
           action: {
             label: 'Retry',
             onClick: () => {
-              void logFood(targetFood, servings, options)
+              void logFood(targetFood, servings, {
+                showErrorToast,
+                idempotencyKey: operationKey,
+                targetDate,
+                targetMealType,
+              })
             },
           },
         })
       }
       return { ok: false, errorMessage: msg, isAuthLoss: authLoss }
     },
-    [selectedDate, mealType, summary, logEntries, mutate, mutateLog, router],
+    [cache, typedMutate, selectedDate, mealType, router],
   )
 
   const addMealToLog = useCallback(
     async function logMeal(
       meal: Meal,
       servings: number,
-      options?: { showErrorToast?: boolean },
+      options?: {
+        showErrorToast?: boolean
+        idempotencyKey?: string
+        targetDate?: string
+        targetMealType?: MealType
+      },
     ): Promise<SheetActionResult> {
       vibrate()
       const showErrorToast = options?.showErrorToast ?? true
+      const targetDate = options?.targetDate ?? selectedDate
+      const targetMealType = options?.targetMealType ?? mealType
+      const operationKey = options?.idempotencyKey ?? createIdempotencyKey()
 
       // Calculate preview macros for optimistic update
       const ts = meal.total_servings || 1
@@ -217,46 +247,39 @@ export default function AddPage() {
         fat: Math.round((mealTotals.fat / ts) * servings * 10) / 10,
       }
 
-      const previousSummary = summary
-      const previousEntries = logEntries
-
       const optimisticEntry: DailyLogEntry = {
-        id: `temp-${Date.now()}`,
+        id: `temp-${operationKey}`,
         user_id: '',
-        date: selectedDate,
+        date: targetDate,
         food_id: null,
         meal_id: meal.id,
-        meal_type: mealType,
+        meal_type: targetMealType,
         servings,
         ...macros,
         logged_at: new Date().toISOString(),
         meal: { id: meal.id, name: meal.name, total_servings: meal.total_servings },
       }
 
-      const result = await runOptimisticMutation({
-        applyOptimistic: () => {
-          if (previousSummary !== undefined) {
-            mutate(applyOptimisticSummaryAdd(previousSummary, optimisticEntry), false)
-          }
-          mutateLog([...previousEntries, optimisticEntry], false)
-        },
-        rollback: () => {
-          if (previousSummary !== undefined) {
-            mutate(previousSummary, false)
-          }
-          mutateLog(previousEntries, false)
-        },
+      const result = await executeOptimisticLogAdd({
+        cache,
+        mutate: typedMutate,
+        targetDate,
+        optimisticEntry,
         execute: () =>
           apiClient<DailyLogEntry>('/api/log', {
             method: 'POST',
-            body: { meal_id: meal.id, date: selectedDate, meal_type: mealType, servings },
+            idempotencyKey: operationKey,
+            body: {
+              meal_id: meal.id,
+              date: targetDate,
+              meal_type: targetMealType,
+              servings,
+            },
           }),
         onSuccess: (entry) => {
-          void mutate()
-          void mutateLog()
           showUndoToast(entry.id, meal.name, () => {
-            void mutate()
-            void mutateLog()
+            revalidateCacheKey(typedMutate, dailyLogKey(targetDate))
+            revalidateCacheKey(typedMutate, dailySummaryKey(targetDate))
           })
           router.push('/track')
         },
@@ -273,63 +296,45 @@ export default function AddPage() {
           action: {
             label: 'Retry',
             onClick: () => {
-              void logMeal(meal, servings, options)
+              void logMeal(meal, servings, {
+                showErrorToast,
+                idempotencyKey: operationKey,
+                targetDate,
+                targetMealType,
+              })
             },
           },
         })
       }
       return { ok: false, errorMessage: msg, isAuthLoss: authLoss }
     },
-    [selectedDate, mealType, summary, logEntries, mutate, mutateLog, router],
+    [cache, typedMutate, selectedDate, mealType, router],
   )
 
-  async function retryPendingManualLog() {
-    if (!pendingManualFood) return
-    setManualLoading(true)
-    setManualError(null)
-    const logResult = await addFoodToLog(pendingManualFood.food, 1, { showErrorToast: false })
-    setManualLoading(false)
-    if (logResult.ok) {
-      setPendingManualFood(null)
-    } else if (!logResult.isAuthLoss) {
-      setManualError(logResult.errorMessage ?? 'Unable to log food. Please try again.')
-    }
-  }
-
   async function handleManualSubmit(values: ManualFoodValues) {
+    if (manualSubmitStateRef.current.inFlight) return
     setManualLoading(true)
     setManualError(null)
-    const payloadKey = JSON.stringify(values)
-    try {
-      const food =
-        pendingManualFood && pendingManualFood.key === payloadKey
-          ? pendingManualFood.food
-          : await apiClient<Food>('/api/foods', {
-              method: 'POST',
-              body: values,
-            })
-      setPendingManualFood({ key: payloadKey, food })
-      const logResult = await addFoodToLog(food, 1, { showErrorToast: false })
-      if (logResult.ok) {
-        setPendingManualFood(null)
-      } else if (!logResult.isAuthLoss) {
-        setManualError(logResult.errorMessage ?? 'Unable to log food. Please try again.')
-      }
-    } catch (err) {
-      if (!isAuthLossError(err)) {
-        const msg = getUserErrorMessage(err, 'Unable to create food. Please try again.')
-        setManualError(msg)
-        toast.error(msg, {
-          action: {
-            label: 'Retry',
-            onClick: () => {
-              void handleManualSubmit(values)
-            },
-          },
-        })
-      }
-    } finally {
-      setManualLoading(false)
+
+    const outcome = await submitManualFoodDraft({
+      state: manualSubmitStateRef.current,
+      values,
+      createFood: (payload, idempotencyKey) =>
+        apiClient<Food>('/api/foods', {
+          method: 'POST',
+          idempotencyKey,
+          body: payload,
+        }),
+      logFood: (food, idempotencyKey) =>
+        addFoodToLog(food, 1, {
+          showErrorToast: false,
+          idempotencyKey,
+        }),
+    })
+
+    setManualLoading(false)
+    if (outcome.status === 'failed' && !outcome.isAuthLoss) {
+      setManualError(outcome.errorMessage)
     }
   }
 
@@ -408,8 +413,8 @@ export default function AddPage() {
 
           <TabsContent value="scan" className="mt-3">
             <ScanTab
-              onAddFood={(food, servings) =>
-                addFoodToLog(food, servings, { showErrorToast: false })
+              onAddFood={(food, servings, idempotencyKey) =>
+                addFoodToLog(food, servings, { showErrorToast: false, idempotencyKey })
               }
               onManualEntry={(barcode) => {
                 setManualBarcode(barcode)
@@ -425,7 +430,6 @@ export default function AddPage() {
               onSubmit={handleManualSubmit}
               loading={manualLoading}
               errorMessage={manualError}
-              onRetry={pendingManualFood ? retryPendingManualLog : undefined}
             />
           </TabsContent>
         </Tabs>
@@ -435,8 +439,8 @@ export default function AddPage() {
         food={quantityFood}
         open={!!quantityFood}
         onClose={() => setQuantityFood(null)}
-        onConfirm={(food, servings) =>
-          addFoodToLog(food, servings, { showErrorToast: false })
+        onConfirm={(food, servings, idempotencyKey) =>
+          addFoodToLog(food, servings, { showErrorToast: false, idempotencyKey })
         }
       />
 
@@ -444,8 +448,8 @@ export default function AddPage() {
         meal={selectedMeal}
         open={!!selectedMeal}
         onClose={() => setSelectedMeal(null)}
-        onConfirm={(meal, servings) =>
-          addMealToLog(meal, servings, { showErrorToast: false })
+        onConfirm={(meal, servings, idempotencyKey) =>
+          addMealToLog(meal, servings, { showErrorToast: false, idempotencyKey })
         }
       />
 

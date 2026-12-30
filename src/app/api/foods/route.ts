@@ -1,6 +1,7 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
 import { ValidationError, mapPostgrestError, parseJsonObject } from '@/lib/api/errors'
-import { handleApiError, ok } from '@/lib/api/response'
+import { withIdempotency } from '@/lib/api/idempotency'
+import { handleApiError } from '@/lib/api/response'
 import type { Database } from '@/lib/supabase'
 
 type FoodInsert = Database['public']['Tables']['foods']['Insert']
@@ -75,19 +76,21 @@ export async function POST(request: Request) {
       user_id: userId,
     }
 
-    const { data, error: dbError } = await supabase
-      .from('foods')
-      .insert(row)
-      .select()
-      .single()
+    return await withIdempotency(request, userId, 'POST:/api/foods', async () => {
+      const { data, error: dbError } = await supabase
+        .from('foods')
+        .insert(row)
+        .select()
+        .single()
 
-    if (dbError) {
-      throw mapPostgrestError(dbError, {
-        conflictMessage: 'A food with this barcode already exists.',
-        fallbackMessage: 'Unable to save food right now. Please try again.',
-      })
-    }
-    return ok(data, 201)
+      if (dbError) {
+        throw mapPostgrestError(dbError, {
+          conflictMessage: 'A food with this barcode already exists.',
+          fallbackMessage: 'Unable to save food right now. Please try again.',
+        })
+      }
+      return { data, status: 201 }
+    })
   } catch (err) {
     return handleApiError(err, 'Unable to save food right now. Please try again.')
   }
