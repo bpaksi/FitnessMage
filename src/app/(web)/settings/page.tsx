@@ -69,6 +69,21 @@ function SettingsContent() {
     }
   }
 
+  // Sends only the unit, so goals still being edited are neither saved nor reset
+  async function saveUnits(next: Units) {
+    const res = await fetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ units: next }),
+    }).catch(() => null)
+    if (!res?.ok) {
+      toast.error('Failed to save settings')
+      return false
+    }
+    setUnits(next)
+    return true
+  }
+
   if (!settings) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -89,7 +104,9 @@ function SettingsContent() {
           />
           <MacroCalculatorSection
             units={units}
-            onApply={setGoals}
+            // The calculator has no water input, so keep the current water goal
+            onApply={(next) => setGoals((current) => ({ ...next, water: current.water }))}
+            onUnitsChange={saveUnits}
           />
         </div>
       )}

@@ -54,7 +54,7 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
   const servingSizeForInput = entry.food?.serving_size ?? null
 
   async function handleSave() {
-    if (!entry || saving) return
+    if (!entry || saving || servings <= 0) return
     setSaving(true)
     setError(null)
     const result = await onSave(entry.id, servings, mealType)
@@ -77,6 +77,7 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
 
           {/* Amount / servings */}
           <AmountInput
+            foodKey={entry.food ? `${entry.food.name}|${entry.food.brand ?? ''}` : undefined}
             servingSize={servingSizeForInput}
             servings={servings}
             onServingsChange={setServings}
@@ -99,7 +100,7 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
 
           <Button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || servings <= 0}
             className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {saving ? 'Saving...' : 'Save Changes'}

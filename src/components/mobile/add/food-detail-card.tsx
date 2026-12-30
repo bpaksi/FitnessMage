@@ -47,7 +47,7 @@ export function FoodDetailCard({
     : []
 
   async function handleAdd() {
-    if (submitting) return
+    if (submitting || servings <= 0) return
     const signature = `${food.id}|${food.barcode ?? ''}|${food.name}|${servings}|${targetDate}|${mealType}`
     if (!operationRef.current || operationRef.current.signature !== signature) {
       operationRef.current = { signature, key: createIdempotencyKey() }
@@ -100,6 +100,7 @@ export function FoodDetailCard({
       {/* Amount input */}
       <div className="mt-3">
         <AmountInput
+          foodKey={`${food.name}|${food.brand ?? ''}`}
           servingSize={food.serving_size}
           servings={servings}
           onServingsChange={setServings}
@@ -156,7 +157,7 @@ export function FoodDetailCard({
         </Button>
         <Button
           onClick={handleAdd}
-          disabled={submitting}
+          disabled={submitting || servings <= 0}
           className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {submitting ? 'Adding...' : 'Add to Log'}

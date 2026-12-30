@@ -84,7 +84,7 @@ export default function HomePage() {
               current={summary.totals.water}
               goal={summary.goals.water}
               color="var(--water)"
-              unit=" glasses"
+              unit=" cups"
             />
 
             {summary.extendedNutrients && (

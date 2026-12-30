@@ -6,7 +6,7 @@ import { formatNumber, percentOfTarget } from '@/lib/utils/nutrition-format'
 import { vibrate } from '@/lib/utils/haptics'
 
 interface WaterActionProps {
-  /** Glasses logged today; null while unknown. */
+  /** Cups logged today; null while unknown. */
   logged: number | null
   target: number
   onAdd: () => void
@@ -36,8 +36,8 @@ export function WaterAction({ logged, target, onAdd, pending = false, offline = 
         {logged === null
           ? 'total not available'
           : target > 0
-            ? `${formatNumber(logged)} of ${formatNumber(target)} glasses · ${percent}%`
-            : `${formatNumber(logged)} glasses`}
+            ? `${formatNumber(logged)} of ${formatNumber(target)} cups · ${percent}%`
+            : `${formatNumber(logged)} cups`}
       </span>
       {offline && <span className="text-muted-foreground">· offline</span>}
     </Button>

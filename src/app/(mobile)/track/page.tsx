@@ -59,6 +59,13 @@ function vibrate() {
   if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(50)
 }
 
+// Water is stored as servings of the 8 oz Water food, so one serving is one cup
+const WATER_AMOUNTS = [
+  { label: 'Cup', cups: 1 },
+  { label: 'Half gallon', cups: 8 },
+  { label: 'Gallon', cups: 16 },
+]
+
 export default function TrackPage() {
   const { cache, mutate: globalMutate } = useSWRConfig()
   const typedMutate = globalMutate as unknown as SwrMutateLike
@@ -262,7 +269,7 @@ export default function TrackPage() {
     [selectedDate, typedMutate],
   )
 
-  const handleAddWater = useCallback(async () => {
+  const handleAddWater = useCallback(async ({ cups, label }: (typeof WATER_AMOUNTS)[number]) => {
     vibrate()
     const targetDate = selectedDate
     const resolvedMealType = userSettings
@@ -279,7 +286,7 @@ export default function TrackPage() {
         food_id: 'water',
         meal_id: null,
         meal_type: optimisticMealType,
-        servings: 1,
+        servings: cups,
         calories: 0,
         protein: 0,
         carbs: 0,
@@ -298,11 +305,11 @@ export default function TrackPage() {
             method: 'POST',
             idempotencyKey: operationKey,
             body: resolvedMealType
-              ? { date: targetDate, meal_type: resolvedMealType }
-              : { date: targetDate },
+              ? { date: targetDate, meal_type: resolvedMealType, servings: cups }
+              : { date: targetDate, servings: cups },
           }),
         onSuccess: () => {
-          toast.success('Water logged')
+          toast.success(`${label} of water logged`)
         },
         onFailure: (err) => {
           if (isAuthLossError(err)) return
@@ -359,13 +366,6 @@ export default function TrackPage() {
           <h1 className="text-lg font-medium text-foreground">Track</h1>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => void handleAddWater()}
-              className="flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-water transition-colors active:bg-card"
-            >
-              <Droplets size={14} />
-              <span>+ Water</span>
-            </button>
-            <button
               onClick={() => setCopyOpen(true)}
               className="flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-primary transition-colors active:bg-card"
             >
@@ -373,6 +373,20 @@ export default function TrackPage() {
               <span>Copy from</span>
             </button>
           </div>
+        </div>
+
+        <div role="group" aria-label="Add water" className="flex items-center gap-2">
+          <Droplets size={14} aria-hidden="true" className="text-water" />
+          {WATER_AMOUNTS.map((amount) => (
+            <button
+              key={amount.cups}
+              type="button"
+              onClick={() => void handleAddWater(amount)}
+              className="min-h-11 flex-1 rounded-md border border-input px-2 text-xs text-water transition-colors active:bg-card"
+            >
+              + {amount.label}
+            </button>
+          ))}
         </div>
         <DatePicker />
       </header>

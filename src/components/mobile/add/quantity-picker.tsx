@@ -50,7 +50,7 @@ export function QuantityPicker({
   const previewFat = Math.round(food.fat * servings * 10) / 10
 
   async function handleConfirm() {
-    if (!food || submitting) return
+    if (!food || submitting || servings <= 0) return
     const signature = `${food.id}|${food.name}|${servings}|${targetDate}|${mealType}`
     if (!operationRef.current || operationRef.current.signature !== signature) {
       operationRef.current = { signature, key: createIdempotencyKey() }
@@ -97,6 +97,7 @@ export function QuantityPicker({
 
           {/* Quantity control */}
           <AmountInput
+            foodKey={`${food.name}|${food.brand ?? ''}`}
             servingSize={food.serving_size}
             servings={servings}
             onServingsChange={setServings}
@@ -124,7 +125,7 @@ export function QuantityPicker({
 
           <Button
             onClick={handleConfirm}
-            disabled={submitting}
+            disabled={submitting || servings <= 0}
             className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {submitting ? 'Adding...' : `Add ${getAmountLabel(food.serving_size, servings)}`}
