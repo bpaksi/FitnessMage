@@ -191,7 +191,7 @@ export default function FoodsPage() {
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#3b82f6] border-t-transparent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     )
   }
@@ -201,117 +201,119 @@ export default function FoodsPage() {
       {/* Breadcrumb navigation */}
       <nav className="flex items-center gap-1.5 text-sm">
         {view === 'list' ? (
-          <h1 className="text-2xl font-light tracking-tight text-[#f8fafc]">Food Library</h1>
+          <h1 className="text-2xl font-light tracking-tight text-foreground">Food Library</h1>
         ) : (
           <>
             <button
               onClick={() => setView('list')}
-              className="text-[#64748b] hover:text-[#f8fafc] transition-colors"
+              className="text-muted-foreground hover:text-foreground transition-colors"
             >
               Food Library
             </button>
-            <ChevronRight className="h-3.5 w-3.5 text-[#64748b]" />
-            <span className="text-[#f8fafc]">{breadcrumbLabel}</span>
+            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+            <span className="text-foreground">{breadcrumbLabel}</span>
           </>
         )}
       </nav>
 
       {view === 'list' && (
         <section>
-          <div className="mb-4 flex items-center gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748b]" />
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <div className="relative min-w-48 flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search foods..."
+                aria-label="Search foods"
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="border-[#1e293b] bg-[#0f172a] pl-9 text-[#f8fafc] placeholder:text-[#64748b]"
+                className="bg-card pl-9 text-foreground placeholder:text-muted-foreground"
               />
             </div>
-            <div className="flex gap-1 rounded-lg bg-[#0f172a] p-1">
+            <div className="flex gap-1 rounded-lg bg-card p-1">
               {(['all', 'food', 'supplement'] as const).map((cat) => (
                 <button
                   key={cat}
                   onClick={() => { setCategoryFilter(cat); setPage(1) }}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  aria-pressed={categoryFilter === cat}
+                  className={`min-h-11 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                     categoryFilter === cat
-                      ? 'bg-[#1e293b] text-[#f8fafc]'
-                      : 'text-[#64748b] hover:text-[#94a3b8]'
+                      ? 'bg-secondary text-foreground underline underline-offset-4'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {cat === 'all' ? 'All' : cat === 'food' ? 'Foods' : 'Supplements'}
                 </button>
               ))}
             </div>
-            <Button onClick={openCreateFood} className="bg-[#3b82f6] text-white hover:bg-[#2563eb]">
+            <Button onClick={openCreateFood} className="bg-primary text-primary-foreground hover:bg-primary/90">
               <Plus className="mr-1 h-4 w-4" />
               New Food
             </Button>
           </div>
 
           {foods.length === 0 ? (
-            <Card className="border-[#1e293b] bg-[#0f172a]">
+            <Card className="border-border bg-card">
               <CardContent className="flex flex-col items-center gap-3 py-12">
-                <BookOpen className="h-10 w-10 text-[#64748b]" />
-                <p className="text-sm text-[#64748b]">No foods yet</p>
-                <Button onClick={openCreateFood} className="bg-[#3b82f6] text-white hover:bg-[#2563eb]">
+                <BookOpen className="h-10 w-10 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">No foods yet</p>
+                <Button onClick={openCreateFood} className="bg-primary text-primary-foreground hover:bg-primary/90">
                   Create Your First Food
                 </Button>
               </CardContent>
             </Card>
           ) : paginated.length === 0 ? (
-            <Card className="border-[#1e293b] bg-[#0f172a]">
+            <Card className="border-border bg-card">
               <CardContent className="flex flex-col items-center gap-3 py-12">
-                <Search className="h-10 w-10 text-[#64748b]" />
-                <p className="text-sm text-[#64748b]">No foods found for &quot;{searchQuery}&quot;</p>
+                <Search className="h-10 w-10 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">No foods found for &quot;{searchQuery}&quot;</p>
               </CardContent>
             </Card>
           ) : (
             <>
-              <Card className="border-[#1e293b] bg-[#0f172a]">
+              <Card className="border-border bg-card">
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b border-[#1e293b]">
+                        <tr className="border-b border-border">
                           <th
-                            className="cursor-pointer px-4 py-3 text-left text-xs font-medium text-[#64748b] hover:text-[#f8fafc] transition-colors"
+                            className="cursor-pointer px-4 py-3 text-left text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                             onClick={() => handleSort('name')}
                           >
                             Name {renderSortIcon('name')}
                           </th>
-                          <th className="px-4 py-3 text-left text-xs font-medium text-[#64748b]">Serving</th>
+                          <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Serving</th>
                           <th
-                            className="cursor-pointer px-4 py-3 text-right text-xs font-medium text-[#64748b] hover:text-[#f8fafc] transition-colors"
+                            className="cursor-pointer px-4 py-3 text-right text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                             onClick={() => handleSort('calories')}
                           >
                             Cal {renderSortIcon('calories')}
                           </th>
                           <th
-                            className="cursor-pointer px-4 py-3 text-right text-xs font-medium text-[#64748b] hover:text-[#f8fafc] transition-colors"
+                            className="cursor-pointer px-4 py-3 text-right text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                             onClick={() => handleSort('protein')}
                           >
                             P {renderSortIcon('protein')}
                           </th>
                           <th
-                            className="cursor-pointer px-4 py-3 text-right text-xs font-medium text-[#64748b] hover:text-[#f8fafc] transition-colors"
+                            className="cursor-pointer px-4 py-3 text-right text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                             onClick={() => handleSort('carbs')}
                           >
                             C {renderSortIcon('carbs')}
                           </th>
                           <th
-                            className="cursor-pointer px-4 py-3 text-right text-xs font-medium text-[#64748b] hover:text-[#f8fafc] transition-colors"
+                            className="cursor-pointer px-4 py-3 text-right text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                             onClick={() => handleSort('fat')}
                           >
                             F {renderSortIcon('fat')}
                           </th>
                           <th
-                            className="cursor-pointer px-4 py-3 text-right text-xs font-medium text-[#64748b] hover:text-[#f8fafc] transition-colors"
+                            className="cursor-pointer px-4 py-3 text-right text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                             onClick={() => handleSort('created_at')}
                           >
                             Added {renderSortIcon('created_at')}
                           </th>
-                          <th className="px-4 py-3 text-right text-xs font-medium text-[#64748b]"></th>
+                          <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground"></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -319,25 +321,25 @@ export default function FoodsPage() {
                           <tr
                             key={food.id}
                             onClick={() => openEditFood(food)}
-                            className="cursor-pointer border-b border-[#1e293b] last:border-0 hover:bg-[#1e293b]/50 transition-colors"
+                            className="cursor-pointer border-b border-border last:border-0 hover:bg-secondary/50 transition-colors"
                           >
                             <td className="px-4 py-3">
-                              <p className="text-sm text-[#f8fafc]">
-                                {food.category === 'supplement' && <Pill size={14} className="mr-1 inline text-[#a78bfa]" />}
+                              <p className="text-sm text-foreground">
+                                {food.category === 'supplement' && <Pill size={14} className="mr-1 inline text-supplement" />}
                                 {food.name}
                               </p>
-                              {food.brand && <p className="text-xs text-[#64748b]">{food.brand}</p>}
+                              {food.brand && <p className="text-xs text-muted-foreground">{food.brand}</p>}
                             </td>
-                            <td className="px-4 py-3 text-sm text-[#94a3b8]">{food.serving_size}</td>
-                            <td className="px-4 py-3 text-right text-sm text-[#22c55e]">{food.calories}</td>
-                            <td className="px-4 py-3 text-right text-sm text-[#ef4444]">{food.protein}g</td>
-                            <td className="px-4 py-3 text-right text-sm text-[#3b82f6]">{food.carbs}g</td>
-                            <td className="px-4 py-3 text-right text-sm text-[#eab308]">{food.fat}g</td>
-                            <td className="px-4 py-3 text-right text-xs text-[#64748b]">{formatRelativeTime(food.created_at)}</td>
-                            <td className="px-4 py-3 text-right">
+                            <td className="px-4 py-3 text-sm text-muted-foreground">{food.serving_size}</td>
+                            <td className="px-4 py-3 text-right text-sm text-calories">{food.calories}</td>
+                            <td className="px-4 py-3 text-right text-sm text-protein">{food.protein}g</td>
+                            <td className="px-4 py-3 text-right text-sm text-carbs">{food.carbs}g</td>
+                            <td className="px-4 py-3 text-right text-sm text-fat">{food.fat}g</td>
+                            <td className="px-4 py-3 text-right text-xs text-muted-foreground">{formatRelativeTime(food.created_at)}</td>
+                            <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                               <div className="flex items-center justify-end gap-1">
                                 {food.source !== 'manual' && (
-                                  <span className="mr-1 text-xs text-[#64748b]">
+                                  <span className="mr-1 text-xs text-muted-foreground">
                                     {food.source === 'usda' ? 'USDA' : food.source === 'dsld' ? 'DSLD' : 'OFF'}
                                   </span>
                                 )}
@@ -345,7 +347,9 @@ export default function FoodsPage() {
                                   variant="ghost"
                                   size="sm"
                                   onClick={(e) => { e.stopPropagation(); toggleFavorite(food.id) }}
-                                  className={`h-8 w-8 p-0 ${favoriteIds.has(food.id) ? 'text-[#eab308]' : 'text-[#64748b] hover:text-[#eab308]'}`}
+                                  aria-label={`Favorite ${food.name}`}
+                                  aria-pressed={favoriteIds.has(food.id)}
+                                  className={`size-11 p-0 ${favoriteIds.has(food.id) ? 'text-primary' : 'text-muted-foreground hover:text-primary'}`}
                                 >
                                   <Star className={`h-3.5 w-3.5 ${favoriteIds.has(food.id) ? 'fill-current' : ''}`} />
                                 </Button>
@@ -355,23 +359,24 @@ export default function FoodsPage() {
                                       variant="ghost"
                                       size="sm"
                                       onClick={(e) => e.stopPropagation()}
-                                      className="h-8 w-8 p-0 text-red-400 hover:bg-red-500/10 hover:text-red-400"
+                                      aria-label={`Delete ${food.name}`}
+                                      className="size-11 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
                                   </AlertDialogTrigger>
-                                  <AlertDialogContent className="border-[#1e293b] bg-[#0f172a]">
+                                  <AlertDialogContent className="border-border bg-card">
                                     <AlertDialogHeader>
-                                      <AlertDialogTitle className="text-[#f8fafc]">Delete Food?</AlertDialogTitle>
-                                      <AlertDialogDescription className="text-[#64748b]">
+                                      <AlertDialogTitle className="text-foreground">Delete Food?</AlertDialogTitle>
+                                      <AlertDialogDescription className="text-muted-foreground">
                                         This will permanently delete &quot;{food.name}&quot;. This action cannot be undone.
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
-                                      <AlertDialogCancel className="border-[#1e293b] text-[#94a3b8]">Cancel</AlertDialogCancel>
+                                      <AlertDialogCancel className="text-muted-foreground">Cancel</AlertDialogCancel>
                                       <AlertDialogAction
                                         onClick={() => deleteFood(food.id)}
-                                        className="bg-red-600 text-white hover:bg-red-700"
+                                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                       >
                                         Delete
                                       </AlertDialogAction>
@@ -390,7 +395,7 @@ export default function FoodsPage() {
 
               {/* Pagination */}
               <div className="mt-4 flex items-center justify-between">
-                <p className="text-sm text-[#64748b]">
+                <p className="text-sm text-muted-foreground">
                   Showing {showingFrom}–{showingTo} of {sorted.length} foods
                 </p>
                 <div className="flex items-center gap-2">
@@ -399,7 +404,7 @@ export default function FoodsPage() {
                     size="sm"
                     onClick={() => setPage((p) => p - 1)}
                     disabled={safePage <= 1}
-                    className="border-[#1e293b] text-[#94a3b8] hover:text-[#f8fafc] disabled:opacity-40"
+                    className="text-muted-foreground hover:text-foreground disabled:opacity-40"
                   >
                     <ChevronLeft className="mr-1 h-4 w-4" />
                     Previous
@@ -409,7 +414,7 @@ export default function FoodsPage() {
                     size="sm"
                     onClick={() => setPage((p) => p + 1)}
                     disabled={safePage >= totalPages}
-                    className="border-[#1e293b] text-[#94a3b8] hover:text-[#f8fafc] disabled:opacity-40"
+                    className="text-muted-foreground hover:text-foreground disabled:opacity-40"
                   >
                     Next
                     <ChevronRight className="ml-1 h-4 w-4" />

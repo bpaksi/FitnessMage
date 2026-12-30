@@ -1,5 +1,6 @@
 'use client'
 
+import { usePrefersReducedMotion } from '@/hooks/use-prefers-reduced-motion'
 import { useEffect, useState, useMemo } from 'react'
 import { Flame } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -21,10 +22,10 @@ import {
 import type { ReportData, ReportRange } from '@/lib/types/report'
 
 const MACRO_LINES = [
-  { key: 'calories', label: 'Calories', color: '#22c55e', yAxisId: 'left' },
-  { key: 'protein', label: 'Protein', color: '#ef4444', yAxisId: 'right' },
-  { key: 'carbs', label: 'Carbs', color: '#3b82f6', yAxisId: 'right' },
-  { key: 'fat', label: 'Fat', color: '#eab308', yAxisId: 'right' },
+  { key: 'calories', label: 'Calories', color: 'var(--calories)', yAxisId: 'left', dash: undefined },
+  { key: 'protein', label: 'Protein', color: 'var(--protein)', yAxisId: 'right', dash: '8 4' },
+  { key: 'carbs', label: 'Carbs', color: 'var(--carbs)', yAxisId: 'right', dash: '2 4' },
+  { key: 'fat', label: 'Fat', color: 'var(--fat)', yAxisId: 'right', dash: '10 4 2 4' },
 ] as const
 
 interface OverviewSectionProps {
@@ -99,6 +100,8 @@ export function OverviewSection({ range, today }: OverviewSectionProps) {
     }
   }, [data])
 
+  const reducedMotion = usePrefersReducedMotion()
+
   const streak = useMemo(() => {
     if (!data || data.daily_totals.length === 0) return 0
     let count = 0
@@ -130,7 +133,7 @@ export function OverviewSection({ range, today }: OverviewSectionProps) {
   if (loading && !data) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#3b82f6] border-t-transparent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     )
   }
@@ -138,19 +141,20 @@ export function OverviewSection({ range, today }: OverviewSectionProps) {
   return (
     <div className="space-y-6">
       {/* Macro Trends */}
-      <Card className="border-[#1e293b] bg-[#0f172a]">
+      <Card className="border-border bg-card">
         <CardHeader>
           <div className="flex items-center justify-between">
-            <CardTitle className="text-base text-[#f8fafc]">Macro Trends</CardTitle>
+            <CardTitle className="text-base text-foreground">Macro Trends</CardTitle>
             <div className="flex gap-1.5">
               {MACRO_LINES.map(({ key, label, color }) => (
                 <button
                   key={key}
                   onClick={() => toggleLine(key)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  aria-pressed={visibleLines.has(key)}
+                  className={`min-h-11 min-w-11 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
                     visibleLines.has(key)
-                      ? 'text-white'
-                      : 'bg-[#020817] text-[#64748b]'
+                      ? 'text-background'
+                      : 'bg-background text-muted-foreground'
                   }`}
                   style={visibleLines.has(key) ? { backgroundColor: color } : undefined}
                 >
@@ -162,36 +166,36 @@ export function OverviewSection({ range, today }: OverviewSectionProps) {
         </CardHeader>
         <CardContent>
           {chartData.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[#64748b]">No data for this period</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">No data for this period</p>
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <LineChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="date" stroke="#94a3b8" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="date" stroke="var(--muted-foreground)" fontSize={12} />
                 <YAxis
                   yAxisId="left"
-                  stroke="#94a3b8"
+                  stroke="var(--muted-foreground)"
                   fontSize={12}
                   hide={!visibleLines.has('calories')}
                 />
                 <YAxis
                   yAxisId="right"
                   orientation="right"
-                  stroke="#94a3b8"
+                  stroke="var(--muted-foreground)"
                   fontSize={12}
                   hide={!showRightAxis}
                   unit="g"
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0f172a',
-                    border: '1px solid #1e293b',
+                    backgroundColor: 'var(--popover)',
+                    border: '1px solid var(--border)',
                     borderRadius: '8px',
-                    color: '#f8fafc',
+                    color: 'var(--popover-foreground)',
                     fontSize: '12px',
                   }}
                 />
-                {MACRO_LINES.map(({ key, color, yAxisId }) =>
+                {MACRO_LINES.map(({ key, color, yAxisId, dash }) =>
                   visibleLines.has(key) ? (
                     <Line
                       key={key}
@@ -199,6 +203,8 @@ export function OverviewSection({ range, today }: OverviewSectionProps) {
                       dataKey={key}
                       yAxisId={yAxisId}
                       stroke={color}
+                      strokeDasharray={dash}
+                      isAnimationActive={!reducedMotion}
                       strokeWidth={2}
                       dot={{ fill: color, r: 3 }}
                       activeDot={{ r: 5 }}
@@ -226,33 +232,33 @@ export function OverviewSection({ range, today }: OverviewSectionProps) {
 
       <div className="grid gap-6 sm:grid-cols-2">
         {/* Goal Achievement */}
-        <Card className="border-[#1e293b] bg-[#0f172a]">
+        <Card className="border-border bg-card">
           <CardHeader>
-            <CardTitle className="text-base text-[#f8fafc]">Goal Achievement</CardTitle>
+            <CardTitle className="text-base text-foreground">Goal Achievement</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {data && data.daily_totals.length > 0 ? (
               <>
-                <GoalBar label="Calories" percent={goalAchievement.calories} color="#22c55e" />
-                <GoalBar label="Protein" percent={goalAchievement.protein} color="#ef4444" />
-                <GoalBar label="Carbs" percent={goalAchievement.carbs} color="#3b82f6" />
-                <GoalBar label="Fat" percent={goalAchievement.fat} color="#eab308" />
+                <GoalBar label="Calories" percent={goalAchievement.calories} color="var(--calories)" />
+                <GoalBar label="Protein" percent={goalAchievement.protein} color="var(--protein)" />
+                <GoalBar label="Carbs" percent={goalAchievement.carbs} color="var(--carbs)" />
+                <GoalBar label="Fat" percent={goalAchievement.fat} color="var(--fat)" />
               </>
             ) : (
-              <p className="py-4 text-center text-sm text-[#64748b]">No data for this period</p>
+              <p className="py-4 text-center text-sm text-muted-foreground">No data for this period</p>
             )}
           </CardContent>
         </Card>
 
         {/* Streak */}
-        <Card className="border-[#1e293b] bg-[#0f172a]">
+        <Card className="border-border bg-card">
           <CardHeader>
-            <CardTitle className="text-base text-[#f8fafc]">Current Streak</CardTitle>
+            <CardTitle className="text-base text-foreground">Current Streak</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col items-center justify-center py-6">
-            <Flame className="mb-2 h-10 w-10 text-[#f59e0b]" />
-            <p className="text-4xl font-bold text-[#f8fafc]">{streak}</p>
-            <p className="text-sm text-[#64748b]">
+            <Flame className="mb-2 h-10 w-10 text-primary" />
+            <p className="text-4xl font-bold text-foreground">{streak}</p>
+            <p className="text-sm text-muted-foreground">
               {streak === 1 ? 'day' : 'days'} hitting calorie goal
             </p>
           </CardContent>
@@ -266,10 +272,10 @@ function GoalBar({ label, percent, color }: { label: string; percent: number; co
   return (
     <div>
       <div className="mb-1 flex justify-between text-sm">
-        <span className="text-[#94a3b8]">{label}</span>
-        <span className="text-[#f8fafc]">{percent}%</span>
+        <span className="text-muted-foreground">{label}</span>
+        <span className="text-foreground">{percent}%</span>
       </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#020817]">
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-background">
         <div
           role="progressbar"
           aria-valuenow={percent}

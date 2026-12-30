@@ -90,7 +90,7 @@ export default function MealsPage() {
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#3b82f6] border-t-transparent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     )
   }
@@ -100,28 +100,28 @@ export default function MealsPage() {
       {/* Breadcrumb navigation */}
       <nav className="flex items-center gap-1.5 text-sm">
         {view === 'list' ? (
-          <h1 className="text-2xl font-light tracking-tight text-[#f8fafc]">Saved Meals</h1>
+          <h1 className="text-2xl font-light tracking-tight text-foreground">Saved Meals</h1>
         ) : (
           <>
             <button
               onClick={() => setView('list')}
-              className="text-[#64748b] hover:text-[#f8fafc] transition-colors"
+              className="text-muted-foreground hover:text-foreground transition-colors"
             >
               Saved Meals
             </button>
-            <ChevronRight className="h-3.5 w-3.5 text-[#64748b]" />
+            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
             {view === 'meal-editor' ? (
-              <span className="text-[#f8fafc]">{mealBreadcrumbLabel}</span>
+              <span className="text-foreground">{mealBreadcrumbLabel}</span>
             ) : (
               <>
                 <button
                   onClick={() => setView('meal-editor')}
-                  className="text-[#64748b] hover:text-[#f8fafc] transition-colors"
+                  className="text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {mealBreadcrumbLabel}
                 </button>
-                <ChevronRight className="h-3.5 w-3.5 text-[#64748b]" />
-                <span className="text-[#f8fafc]">Add Food</span>
+                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="text-foreground">Add Food</span>
               </>
             )}
           </>
@@ -133,18 +133,18 @@ export default function MealsPage() {
         <section>
           <div className="mb-4 flex items-center justify-between">
             <div />
-            <Button onClick={openCreateMeal} className="bg-[#3b82f6] text-white hover:bg-[#2563eb]">
+            <Button onClick={openCreateMeal} className="bg-primary text-primary-foreground hover:bg-primary/90">
               <Plus className="mr-1 h-4 w-4" />
               New Meal
             </Button>
           </div>
 
           {meals.length === 0 ? (
-            <Card className="border-[#1e293b] bg-[#0f172a]">
+            <Card className="border-border bg-card">
               <CardContent className="flex flex-col items-center gap-3 py-12">
-                <UtensilsCrossed className="h-10 w-10 text-[#64748b]" />
-                <p className="text-sm text-[#64748b]">No saved meals yet</p>
-                <Button onClick={openCreateMeal} className="bg-[#3b82f6] text-white hover:bg-[#2563eb]">
+                <UtensilsCrossed className="h-10 w-10 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">No saved meals yet</p>
+                <Button onClick={openCreateMeal} className="bg-primary text-primary-foreground hover:bg-primary/90">
                   Create Your First Meal
                 </Button>
               </CardContent>
@@ -163,12 +163,12 @@ export default function MealsPage() {
                 )
 
                 return (
-                  <Card key={meal.id} className="border-[#1e293b] bg-[#0f172a]">
+                  <Card key={meal.id} className="border-border bg-card">
                     <CardHeader className="flex flex-row items-start justify-between pb-2">
                       <div>
-                        <CardTitle className="text-base text-[#f8fafc]">{meal.name}</CardTitle>
+                        <CardTitle className="text-base text-foreground">{meal.name}</CardTitle>
                         {meal.total_servings > 1 && (
-                          <p className="text-xs text-[#64748b]">Makes {meal.total_servings} servings</p>
+                          <p className="text-xs text-muted-foreground">Makes {meal.total_servings} servings</p>
                         )}
                       </div>
                       <div className="flex gap-1">
@@ -176,7 +176,8 @@ export default function MealsPage() {
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditMeal(meal)}
-                          className="h-8 w-8 p-0 text-[#64748b] hover:text-[#f8fafc]"
+                          aria-label={`Edit ${meal.name}`}
+                          className="size-11 p-0 text-muted-foreground hover:text-foreground"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
@@ -185,23 +186,24 @@ export default function MealsPage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-8 w-8 p-0 text-red-400 hover:bg-red-500/10 hover:text-red-400"
+                              aria-label={`Delete ${meal.name}`}
+                              className="size-11 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </AlertDialogTrigger>
-                          <AlertDialogContent className="border-[#1e293b] bg-[#0f172a]">
+                          <AlertDialogContent className="border-border bg-card">
                             <AlertDialogHeader>
-                              <AlertDialogTitle className="text-[#f8fafc]">Delete Meal?</AlertDialogTitle>
-                              <AlertDialogDescription className="text-[#64748b]">
+                              <AlertDialogTitle className="text-foreground">Delete Meal?</AlertDialogTitle>
+                              <AlertDialogDescription className="text-muted-foreground">
                                 This will permanently delete &quot;{meal.name}&quot;. This action cannot be undone.
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                              <AlertDialogCancel className="border-[#1e293b] text-[#94a3b8]">Cancel</AlertDialogCancel>
+                              <AlertDialogCancel className="text-muted-foreground">Cancel</AlertDialogCancel>
                               <AlertDialogAction
                                 onClick={() => deleteMeal(meal.id)}
-                                className="bg-red-600 text-white hover:bg-red-700"
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                               >
                                 Delete
                               </AlertDialogAction>
@@ -213,33 +215,33 @@ export default function MealsPage() {
                     <CardContent>
                       <div className="mb-3 space-y-1">
                         {meal.foods.slice(0, 3).map((mf) => (
-                          <p key={mf.id} className="truncate text-xs text-[#94a3b8]">
+                          <p key={mf.id} className="truncate text-xs text-muted-foreground">
                             {mf.food.name} ({mf.food.serving_size}) x{mf.servings}
                           </p>
                         ))}
                         {meal.foods.length > 3 && (
-                          <p className="text-xs text-[#64748b]">+{meal.foods.length - 3} more</p>
+                          <p className="text-xs text-muted-foreground">+{meal.foods.length - 3} more</p>
                         )}
                         {meal.foods.length === 0 && (
-                          <p className="text-xs text-[#64748b]">No foods</p>
+                          <p className="text-xs text-muted-foreground">No foods</p>
                         )}
                       </div>
                       {meal.total_servings > 1 ? (
                         <>
-                          <p className="mb-0.5 text-[10px] text-[#64748b]">Per serving</p>
+                          <p className="mb-0.5 text-[10px] text-muted-foreground">Per serving</p>
                           <div className="flex gap-3 text-xs">
-                            <span className="text-[#22c55e]">{Math.round(totals.calories / meal.total_servings)} cal</span>
-                            <span className="text-[#ef4444]">{Math.round(totals.protein / meal.total_servings * 10) / 10}g P</span>
-                            <span className="text-[#3b82f6]">{Math.round(totals.carbs / meal.total_servings * 10) / 10}g C</span>
-                            <span className="text-[#eab308]">{Math.round(totals.fat / meal.total_servings * 10) / 10}g F</span>
+                            <span className="text-calories">{Math.round(totals.calories / meal.total_servings)} cal</span>
+                            <span className="text-protein">{Math.round(totals.protein / meal.total_servings * 10) / 10}g P</span>
+                            <span className="text-carbs">{Math.round(totals.carbs / meal.total_servings * 10) / 10}g C</span>
+                            <span className="text-fat">{Math.round(totals.fat / meal.total_servings * 10) / 10}g F</span>
                           </div>
                         </>
                       ) : (
                         <div className="flex gap-3 text-xs">
-                          <span className="text-[#22c55e]">{totals.calories} cal</span>
-                          <span className="text-[#ef4444]">{totals.protein}g P</span>
-                          <span className="text-[#3b82f6]">{totals.carbs}g C</span>
-                          <span className="text-[#eab308]">{totals.fat}g F</span>
+                          <span className="text-calories">{totals.calories} cal</span>
+                          <span className="text-protein">{totals.protein}g P</span>
+                          <span className="text-carbs">{totals.carbs}g C</span>
+                          <span className="text-fat">{totals.fat}g F</span>
                         </div>
                       )}
                     </CardContent>

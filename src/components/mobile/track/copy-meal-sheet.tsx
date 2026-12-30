@@ -71,9 +71,9 @@ export function CopyMealSheet({ targetDate, open, onClose, onCopy }: CopyMealShe
         }
       }}
     >
-      <DrawerContent className="border-[#1e293b] bg-[#0f172a]">
+      <DrawerContent className="border-border bg-card">
         <DrawerHeader>
-          <DrawerTitle className="text-[#f8fafc]">Copy Meal</DrawerTitle>
+          <DrawerTitle className="text-foreground">Copy Meal</DrawerTitle>
         </DrawerHeader>
         <div className="space-y-4 px-4 pb-8">
           {error && (
@@ -81,47 +81,48 @@ export function CopyMealSheet({ targetDate, open, onClose, onCopy }: CopyMealShe
           )}
 
           <div className="space-y-1.5">
-            <Label className="text-[#94a3b8]">From date</Label>
+            <Label className="text-muted-foreground">From date</Label>
             <Input
               type="date"
+              aria-label="Copy from date"
               value={sourceDate}
               onChange={(e) => setSourceDate(e.target.value)}
               max={targetDate}
-              className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+              className="bg-background text-foreground"
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[#94a3b8]">From meal</Label>
+            <Label className="text-muted-foreground">From meal</Label>
             <Select value={sourceMealType} onValueChange={(v) => setSourceMealType(v as MealType)}>
-              <SelectTrigger className="border-[#1e293b] bg-[#020817] text-[#f8fafc]">
+              <SelectTrigger aria-label="From meal" className="bg-background text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-[#1e293b] bg-[#0f172a]">
-                <SelectItem value="breakfast" className="text-[#f8fafc]">Breakfast</SelectItem>
-                <SelectItem value="lunch" className="text-[#f8fafc]">Lunch</SelectItem>
-                <SelectItem value="dinner" className="text-[#f8fafc]">Dinner</SelectItem>
-                <SelectItem value="snack" className="text-[#f8fafc]">Snack</SelectItem>
+              <SelectContent className="border-border bg-card">
+                <SelectItem value="breakfast" className="text-foreground">Breakfast</SelectItem>
+                <SelectItem value="lunch" className="text-foreground">Lunch</SelectItem>
+                <SelectItem value="dinner" className="text-foreground">Dinner</SelectItem>
+                <SelectItem value="snack" className="text-foreground">Snack</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[#94a3b8]">To meal</Label>
+            <Label className="text-muted-foreground">To meal</Label>
             <Select value={targetMealType} onValueChange={(v) => setTargetMealType(v as MealType)}>
-              <SelectTrigger className="border-[#1e293b] bg-[#020817] text-[#f8fafc]">
+              <SelectTrigger aria-label="To meal" className="bg-background text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-[#1e293b] bg-[#0f172a]">
-                <SelectItem value="breakfast" className="text-[#f8fafc]">Breakfast</SelectItem>
-                <SelectItem value="lunch" className="text-[#f8fafc]">Lunch</SelectItem>
-                <SelectItem value="dinner" className="text-[#f8fafc]">Dinner</SelectItem>
-                <SelectItem value="snack" className="text-[#f8fafc]">Snack</SelectItem>
+              <SelectContent className="border-border bg-card">
+                <SelectItem value="breakfast" className="text-foreground">Breakfast</SelectItem>
+                <SelectItem value="lunch" className="text-foreground">Lunch</SelectItem>
+                <SelectItem value="dinner" className="text-foreground">Dinner</SelectItem>
+                <SelectItem value="snack" className="text-foreground">Snack</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <Button
             onClick={handleCopy}
             disabled={copying}
-            className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {copying ? 'Copying...' : 'Copy Meal'}
           </Button>

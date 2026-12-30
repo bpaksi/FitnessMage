@@ -1,12 +1,6 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
-import { Toaster } from 'sonner'
+import { Toaster } from '@/components/ui/sonner'
 import './globals.css'
-
-const inter = Inter({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-})
 
 export const metadata: Metadata = {
   title: 'Fitness Mage',
@@ -26,7 +20,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: 'cover',
   themeColor: '#0b1424',
 }
@@ -34,14 +27,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${inter.variable} font-sans antialiased`}>
+      <body className="antialiased">
         {children}
-        <Toaster
-          position="bottom-center"
-          toastOptions={{
-            className: 'animate-slide-up',
-          }}
-        />
+        <Toaster position="bottom-center" />
       </body>
     </html>
   )

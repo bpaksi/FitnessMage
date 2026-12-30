@@ -135,7 +135,7 @@ export default function LinkPage() {
   // Splash while validating token
   if (state === 'checking') {
     return (
-      <main className="flex min-h-svh items-center justify-center bg-[#0b1424]">
+      <main className="flex min-h-svh items-center justify-center bg-background">
         <h1>
           <BrandWordmark width={220} />
         </h1>
@@ -146,15 +146,15 @@ export default function LinkPage() {
   // State 3 — Success
   if (state === 'success') {
     return (
-      <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[#0b1424] px-6">
+      <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background px-6">
         <div className="relative z-10 flex flex-col items-center gap-6">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#22c55e]/20">
-            <svg className="h-8 w-8 text-[#22c55e]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-success/20">
+            <svg className="h-8 w-8 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <p className="text-lg font-medium text-[#f4ecd9]">Device Linked!</p>
-          <p className="text-sm text-[#a9b7cf]">Redirecting...</p>
+          <p className="text-lg font-medium text-foreground">Device Linked!</p>
+          <p className="text-sm text-muted-foreground">Redirecting...</p>
         </div>
       </main>
     )
@@ -164,7 +164,7 @@ export default function LinkPage() {
   if (state === 'code') {
     const isExpired = remaining === 'Expired'
     return (
-      <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[#0b1424] px-6">
+      <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background px-6">
         <div className="relative z-10 flex flex-col items-center gap-6">
           <h1>
             <BrandWordmark width={220} />
@@ -172,31 +172,31 @@ export default function LinkPage() {
 
           {isExpired ? (
             <>
-              <p className="text-sm text-[#a9b7cf]">Code expired</p>
+              <p className="text-sm text-muted-foreground">Code expired</p>
               <Button
                 onClick={requestCode}
                 disabled={loading}
-                className="min-w-[200px] rounded-full bg-[#f0c46c] px-8 text-[13px] font-medium text-[#0b1424] hover:bg-[#f5d28c]"
+                className="min-w-[200px] rounded-full bg-primary px-8 text-[13px] font-medium text-primary-foreground hover:bg-primary/90"
               >
                 {loading ? 'Generating...' : 'Generate New Code'}
               </Button>
             </>
           ) : (
             <>
-              <p className="text-center text-sm text-[#a9b7cf]">
-                Enter this code at <span className="font-medium text-[#f4ecd9]">fitnessmage.com</span>
+              <p className="text-center text-sm text-muted-foreground">
+                Enter this code at <span className="font-medium text-foreground">fitnessmage.com</span>
               </p>
-              <p className="font-mono text-4xl font-bold tracking-[0.3em] text-[#f4ecd9]">
+              <p className="font-mono text-4xl font-bold tracking-[0.3em] text-foreground">
                 {formatCode(code)}
               </p>
-              <p className="text-xs text-[#a9b7cf]">Expires in {remaining}</p>
-              <div className="h-6 w-6 animate-spin motion-reduce:animate-none rounded-full border-2 border-[#f0c46c] border-t-transparent" />
-              <p className="text-xs text-[#a9b7cf]">Waiting for link...</p>
+              <p className="text-xs text-muted-foreground">Expires in {remaining}</p>
+              <div className="h-6 w-6 animate-spin motion-reduce:animate-none rounded-full border-2 border-primary border-t-transparent" />
+              <p className="text-xs text-muted-foreground">Waiting for link...</p>
             </>
           )}
 
           {error && (
-            <p className="rounded-md bg-red-500/10 px-4 py-2 text-center text-sm text-red-400">
+            <p className="rounded-md bg-destructive/10 px-4 py-2 text-center text-sm text-destructive">
               {error}
             </p>
           )}
@@ -207,7 +207,7 @@ export default function LinkPage() {
 
   // State 1 — Landing (default)
   return (
-    <main className="relative flex min-h-svh flex-col overflow-hidden bg-[#0b1424] px-6 pb-[env(safe-area-inset-bottom,0px)]">
+    <main className="relative flex min-h-svh flex-col overflow-hidden bg-background px-6 pb-[env(safe-area-inset-bottom,0px)]">
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center py-8 text-center">
         <h1>
           <BrandWordmark width={280} className="h-auto max-w-full" />
@@ -221,23 +221,23 @@ export default function LinkPage() {
         {!effectiveStandalone && (
           <div className="mt-6 max-w-xs space-y-3">
             {platform === 'ios' ? (
-              <p className="text-[13px] leading-relaxed text-[#a9b7cf]">
-                Tap <span className="inline-flex items-center align-middle -translate-y-px text-[#f4ecd9]">
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
+                Tap <span className="inline-flex items-center align-middle -translate-y-px text-foreground">
                   <svg className="mx-0.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3V15" />
                   </svg>
                   Share
-                </span> then <span className="font-medium text-[#f4ecd9]">Add to Home Screen</span> for the best experience.
+                </span> then <span className="font-medium text-foreground">Add to Home Screen</span> for the best experience.
               </p>
             ) : canInstall ? (
               <Button
                 onClick={triggerInstall}
-                className="w-full rounded-full bg-[#131f37] border border-[#2b3a5c] px-8 text-[13px] font-medium text-[#f4ecd9] hover:bg-[#1b2a4a]"
+                className="w-full rounded-full bg-card border border-input px-8 text-[13px] font-medium text-foreground hover:bg-accent"
               >
                 Install App
               </Button>
             ) : (
-              <p className="text-[13px] leading-relaxed text-[#a9b7cf]">
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
                 For the best experience, add this page to your home screen.
               </p>
             )}
@@ -249,14 +249,14 @@ export default function LinkPage() {
           <Button
             onClick={requestCode}
             disabled={loading}
-            className="mt-8 min-w-[200px] rounded-full bg-[#f0c46c] px-8 text-[13px] font-medium text-[#0b1424] hover:bg-[#f5d28c]"
+            className="mt-8 min-w-[200px] rounded-full bg-primary px-8 text-[13px] font-medium text-primary-foreground hover:bg-primary/90"
           >
             {loading ? 'Linking...' : 'Link Device'}
           </Button>
         )}
 
         {error && (
-          <p className="mt-4 rounded-md bg-red-500/10 px-4 py-2 text-center text-sm text-red-400">
+          <p className="mt-4 rounded-md bg-destructive/10 px-4 py-2 text-center text-sm text-destructive">
             {error}
           </p>
         )}

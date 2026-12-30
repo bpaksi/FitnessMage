@@ -90,11 +90,11 @@ SUPABASE_SERVICE_ROLE_KEY=<service role key>
 - **Mobile**: Device tokens in localStorage, linked via QR code, no login on mobile
 - `resolveUser()` tries session first, falls back to `Authorization: Bearer <token>` header
 
-## Design System Colors
+## Design System
 
-```
-bg: #020817, surface: #0f172a, border: #1e293b, muted: #64748b, text: #f8fafc
-primary: #3b82f6, primary-hover: #2563eb
-calories: #22c55e, protein: #ef4444, carbs: #3b82f6, fat: #eab308
-over-goal: #f59e0b (amber)
-```
+Dark only. Tokens live in `src/app/globals.css`; the reference is `pnpm storybook` → Foundations.
+
+- Use semantic utilities (`bg-card`, `text-muted-foreground`, `text-protein`), never raw hex or palette colours.
+- Touch targets are at least 44px (`h-11`, `size-11`, `min-h-touch`).
+- Status never relies on colour alone. Above target is `▲` + words + `above-target`, not an error.
+- JavaScript-driven motion must use `scrollBehavior()` / `usePrefersReducedMotion()`.

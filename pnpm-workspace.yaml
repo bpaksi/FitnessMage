@@ -1,9 +1,11 @@
 onlyBuiltDependencies:
+  - esbuild
   - msw
   - sharp
   - supabase
   - unrs-resolver
 allowBuilds:
+  esbuild: true
   msw: true
   sharp: true
   supabase: true

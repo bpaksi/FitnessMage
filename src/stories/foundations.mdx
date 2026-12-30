@@ -1,0 +1,119 @@
+import { Meta, Unstyled } from '@storybook/addon-docs/blocks'
+import { CircleAlert, CircleCheck, Info, Plus, Search, Star, Trash2 } from 'lucide-react'
+import { MacroProgressBar } from '@/components/mobile/macro-progress-bar'
+import { Button } from '@/components/ui/button'
+import { ContrastTable, Swatches } from './token-tables'
+
+<Meta title="Foundations/Design tokens" />
+
+# Design tokens
+
+Fitness Mage is **dark only** (see `docs/design/d1-identity`). Every value lives in
+`src/app/globals.css`. Use the semantic utilities (`bg-card`, `text-muted-foreground`,
+`text-protein`), never a raw hex or a palette colour such as `text-red-400`.
+
+The only raw colours allowed are ones that must not follow the theme: the camera view and the
+white backing of a QR code.
+
+## Colour
+
+- **Ink (page) and paper (surfaces):** `background`, `card`, `popover`, `secondary`, `muted`, `accent` (hover fill)
+- **Text:** `foreground`, `muted-foreground`
+- **Borders:** `border` (decorative), `input` (marks a control, 3:1 or more)
+- **Brand and focus:** `primary` (gold), `ring`
+- **Feedback:** `destructive`, `success`, `warning`, `above-target`
+- **Nutrients:** `calories`, `protein`, `carbs`, `fat`, `water`, `supplement`
+
+<Unstyled>
+  <Swatches />
+</Unstyled>
+
+## Contrast
+
+Text pairs meet WCAG AA 4.5:1. Control borders and focus rings meet 3:1.
+`src/test/token-contrast.test.ts` fails the build if a pair drops below its minimum.
+`border` is decoration and is not the only sign of a control.
+
+<ContrastTable />
+
+## Typography
+
+System stacks only, so nothing is downloaded. `font-display` (serif) is for `h1`, `h2`,
+dialog, sheet and card titles. `font-sans` is for everything else. Numbers that line up use
+`tabular-nums`.
+
+<Unstyled>
+  <div className="flex flex-col gap-2">
+    <p className="font-display text-3xl">Today — 1,185 kcal (font-display, 30px)</p>
+    <p className="font-display text-lg">Section title (font-display, 18px)</p>
+    <p className="text-base">Body text (font-sans, 16px)</p>
+    <p className="text-muted-foreground text-sm">Supporting text (14px)</p>
+    <p className="text-muted-foreground text-xs">Label (12px) — the smallest size for new work</p>
+  </div>
+</Unstyled>
+
+Sizes are in `rem`, so browser text size settings and zoom apply. Pinch zoom is enabled.
+On touch screens, form fields are at least 16px so iOS does not zoom the page on focus.
+
+## Spacing and radius
+
+Use the Tailwind 4px scale: `2` (8px) inside a control group, `4` (16px) for page padding and
+between controls, `6` (24px) between sections. Radius is `rounded-md` for controls,
+`rounded-lg` for dialogs and sheets, `rounded-xl` for cards.
+
+## Icons
+
+Lucide, 16px in buttons and 20–24px on their own. An icon beside text is `aria-hidden`. An
+icon-only control needs an `aria-label`.
+
+<Unstyled>
+  <div className="flex gap-4">
+    <Search aria-hidden="true" />
+    <Plus aria-hidden="true" />
+    <Star aria-hidden="true" />
+    <Trash2 aria-hidden="true" />
+    <Info aria-hidden="true" />
+  </div>
+</Unstyled>
+
+## Focus
+
+Shared controls show a solid gold `ring`, offset from filled buttons so it stays visible. Anything else gets a 2px gold outline from the base
+layer. Do not remove an outline without adding a ring. Focus order follows reading order;
+dialogs and sheets trap focus and return it to their trigger.
+
+<Unstyled>
+  <Button className="ring-ring ring-offset-background ring-[3px] ring-offset-2">Focused button</Button>
+</Unstyled>
+
+## Touch targets
+
+At least **44 × 44px** (`h-11`, `size-11`, or `min-h-touch`). Every `Button` size meets this,
+including `xs` and `icon-xs`, which only shrink the text or icon. Inline text links in a
+sentence are the exception.
+
+## Status without colour
+
+Colour never carries a status alone. Add words, an icon or a shape.
+
+<Unstyled>
+  <div className="flex max-w-xs flex-col gap-4">
+    <p className="text-success flex items-center gap-2">
+      <CircleCheck aria-hidden="true" className="size-4" /> Saved
+    </p>
+    <p className="text-destructive flex items-center gap-2">
+      <CircleAlert aria-hidden="true" className="size-4" /> Error: could not save
+    </p>
+    <MacroProgressBar label="Protein" current={73} goal={140} color="var(--protein)" unit="g" />
+    <MacroProgressBar label="Fat" current={95} goal={70} color="var(--fat)" unit="g" />
+  </div>
+</Unstyled>
+
+Above target is information, not failure: amber, `▲` and the words “above target”.
+Chart lines also differ by dash pattern.
+
+## Motion
+
+CSS animation and transitions are cut to near zero under `prefers-reduced-motion`. JavaScript
+motion is not reached by CSS: use `scrollBehavior()` from `@/lib/utils/motion` for scrolling and
+`usePrefersReducedMotion()` for chart animation.

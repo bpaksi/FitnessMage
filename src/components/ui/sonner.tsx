@@ -7,15 +7,12 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
-const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
-
+const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme="dark"
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
@@ -32,6 +29,19 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
+      toastOptions={{
+        className: "animate-slide-up",
+        classNames: {
+          // The icon and the message carry the status; colour only reinforces it.
+          error: "!border-destructive [&_[data-icon]]:!text-destructive",
+          success: "[&_[data-icon]]:!text-success",
+          warning: "[&_[data-icon]]:!text-warning",
+          description: "!text-muted-foreground",
+          actionButton: "!h-touch !min-w-touch !bg-primary !text-primary-foreground",
+          cancelButton: "!h-touch !min-w-touch !bg-secondary !text-secondary-foreground",
+        },
+        ...toastOptions,
+      }}
       {...props}
     />
   )

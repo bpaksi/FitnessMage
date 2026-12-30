@@ -208,20 +208,20 @@ export function QrScanner({ onScan, onError, onTimeout }: QrScannerProps) {
 
         {/* Scan line guide */}
         <div className="absolute left-[5%] right-[5%] top-1/2 -translate-y-1/2">
-          <div className="h-px bg-[#ef4444]/70" />
+          <div className="h-px bg-destructive/70" />
         </div>
 
         <div className="space-y-2">
           {scanning && (
             <div className="mx-auto w-48 overflow-hidden rounded-full bg-white/20">
               <div
-                className="h-1.5 rounded-full bg-[#3b82f6] transition-all duration-200 ease-linear"
+                className="h-1.5 rounded-full bg-primary transition-all duration-200 ease-linear"
                 style={{ width: `${(1 - progress) * 100}%` }}
               />
             </div>
           )}
           <div className="flex items-center justify-center gap-2 rounded-full bg-black/60 px-3 py-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#22c55e] motion-safe:animate-pulse" />
+            <span className="h-2 w-2 rounded-full bg-success motion-safe:animate-pulse" />
             <span className="text-xs text-white/80">
               {scanning ? `Scanning... ${secondsLeft}s` : 'Starting camera...'}
             </span>

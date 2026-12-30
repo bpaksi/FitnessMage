@@ -53,28 +53,28 @@ export function FoodSearchDialog({ open, onOpenChange, onSelect }: FoodSearchDia
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-[#1e293b] bg-[#0f172a] sm:max-w-md">
+      <DialogContent className="border-border bg-card sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[#f8fafc]">Search Foods</DialogTitle>
+          <DialogTitle className="text-foreground">Search Foods</DialogTitle>
         </DialogHeader>
 
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748b]" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search by name or brand..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="border-[#1e293b] bg-[#020817] pl-9 text-[#f8fafc]"
+            className="bg-background pl-9 text-foreground"
             autoFocus
           />
         </div>
 
         <div className="max-h-64 space-y-2 overflow-y-auto">
           {searching && (
-            <p className="py-4 text-center text-sm text-[#64748b]">Searching...</p>
+            <p className="py-4 text-center text-sm text-muted-foreground">Searching...</p>
           )}
           {!searching && query.length >= 2 && results.length === 0 && (
-            <p className="py-4 text-center text-sm text-[#64748b]">No foods found</p>
+            <p className="py-4 text-center text-sm text-muted-foreground">No foods found</p>
           )}
           {results.map((food) => (
             <button
@@ -83,15 +83,15 @@ export function FoodSearchDialog({ open, onOpenChange, onSelect }: FoodSearchDia
                 onSelect(food)
                 onOpenChange(false)
               }}
-              className="w-full rounded-md border border-[#1e293b] p-3 text-left transition-colors hover:bg-[#020817]"
+              className="w-full rounded-md border border-border p-3 text-left transition-colors hover:bg-background"
             >
-              <p className="text-sm font-medium text-[#f8fafc]">
+              <p className="text-sm font-medium text-foreground">
                 {food.name} ({food.serving_size})
               </p>
               {food.brand && (
-                <p className="text-xs text-[#64748b]">{food.brand}</p>
+                <p className="text-xs text-muted-foreground">{food.brand}</p>
               )}
-              <div className="mt-1 flex gap-3 text-xs text-[#94a3b8]">
+              <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
                 <span>{food.calories} cal</span>
                 <span>{food.protein}g P</span>
                 <span>{food.carbs}g C</span>

@@ -30,7 +30,7 @@ export function NutritionDetailsSection({ extendedNutrients }: NutritionDetailsS
     <section className="mt-6" aria-label="Extended nutrition details">
       <button
         onClick={toggle}
-        className="flex w-full items-center justify-between py-2 text-xs font-medium uppercase tracking-wider text-[#64748b] transition-colors hover:text-[#94a3b8]"
+        className="flex w-full items-center justify-between min-h-11 py-2 text-xs font-medium uppercase tracking-wider text-muted-foreground transition-colors hover:text-foreground"
         aria-expanded={expanded}
       >
         <span>More Nutrition</span>

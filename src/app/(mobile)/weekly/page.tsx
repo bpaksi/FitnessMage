@@ -50,13 +50,13 @@ export default function WeeklyPage() {
         className="space-y-3 px-4 pt-4"
         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 16px)' }}
       >
-        <h1 className="text-lg font-medium text-[#f8fafc]">Weekly</h1>
+        <h1 className="text-lg font-medium text-foreground">Weekly</h1>
 
         {/* Week selector */}
         <div className="flex items-center justify-between">
           <button
             onClick={() => navigateWeek(-1)}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#94a3b8] transition-colors hover:bg-[#0f172a]"
+            className="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-card"
             aria-label="Previous week"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -64,7 +64,7 @@ export default function WeeklyPage() {
             </svg>
           </button>
 
-          <span className="text-sm text-[#f8fafc]">
+          <span className="text-sm text-foreground">
             {weekly?.dates
               ? `${formatShortDate(weekly.dates[0])} – ${formatShortDate(weekly.dates[6])}`
               : '...'}
@@ -73,7 +73,7 @@ export default function WeeklyPage() {
           <button
             onClick={() => navigateWeek(1)}
             disabled={isNextWeekDisabled}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#94a3b8] transition-colors hover:bg-[#0f172a] disabled:opacity-30"
+            className="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-card disabled:opacity-30"
             aria-label="Next week"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -97,7 +97,7 @@ export default function WeeklyPage() {
         {isLoading && !weekly ? (
           <div className="space-y-3">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-10 animate-pulse rounded bg-[#0f172a]" />
+              <div key={i} className="h-10 animate-pulse rounded bg-card" />
             ))}
           </div>
         ) : weekly && hasAnyData ? (
