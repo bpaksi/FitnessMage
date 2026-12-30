@@ -1,69 +1,138 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import {
+  NotFoundError,
+  ValidationError,
+  mapPostgrestError,
+  parseJsonObject,
+} from '@/lib/api/errors'
+import { withIdempotency } from '@/lib/api/idempotency'
+import { handleApiError } from '@/lib/api/response'
 import { getMealTypeForTime } from '@/lib/utils/meal-time'
 import { resolveCalendarDateForRequest } from '@/lib/utils/calendar-date'
 import { ensureUserFood } from '@/lib/utils/ensure-user-food'
 import type { Food } from '@/lib/types/food'
+import type { MealType } from '@/lib/types/log'
 import type { MealTimeBoundaries } from '@/lib/types/settings'
+
+const VALID_MEAL_TYPES = new Set<MealType>(['breakfast', 'lunch', 'dinner', 'snack'])
+
+function parseOptionalString(value: unknown, errorMessage: string): string | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'string') {
+    throw new ValidationError(errorMessage)
+  }
+  return value
+}
 
 export async function POST(request: Request) {
   try {
     const { userId, supabase } = await resolveUser(request)
-    const body = await request.json()
+    const body = await parseJsonObject(request)
+
+    const rawDate = parseOptionalString(body.date, 'Invalid date format, expected YYYY-MM-DD.')
+    const rawTimeZone = parseOptionalString(body.timezone, 'Invalid timezone.')
 
     const resolvedDate = resolveCalendarDateForRequest({
-      date: body.date,
-      timeZone: body.timezone,
+      date: rawDate,
+      timeZone: rawTimeZone,
       request,
     })
-    if (!resolvedDate.ok) return error(resolvedDate.error)
+    if (!resolvedDate.ok) throw new ValidationError(resolvedDate.error)
 
-    // Find the system Water food
-    const { data: waterFood, error: foodError } = await supabase
-      .from('foods')
-      .select('*')
-      .eq('name', 'Water')
-      .is('user_id', null)
-      .single()
+    if (
+      body.meal_type !== undefined &&
+      (typeof body.meal_type !== 'string' || !VALID_MEAL_TYPES.has(body.meal_type as MealType))
+    ) {
+      throw new ValidationError('Invalid meal type.')
+    }
 
-    if (foodError || !waterFood) return error('Water food not found', 404)
+    const servings = body.servings === undefined ? 1 : Number(body.servings)
+    if (!Number.isFinite(servings) || servings <= 0) {
+      throw new ValidationError('Servings must be a positive number.')
+    }
 
-    const ownedFoodId = await ensureUserFood(supabase, waterFood as unknown as Food, userId)
+    const idempotencyPayload = {
+      date: resolvedDate.date,
+      meal_type: typeof body.meal_type === 'string' ? body.meal_type : null,
+      servings,
+    }
 
-    // Get user settings for meal time boundaries
-    const { data: settings } = await supabase
-      .from('user_settings')
-      .select('meal_time_boundaries')
-      .eq('user_id', userId)
-      .single()
+    return await withIdempotency(
+      request,
+      userId,
+      'POST:/api/log/water',
+      idempotencyPayload,
+      async () => {
+      // Find the system Water food
+      const { data: waterRows, error: foodError } = await supabase
+        .from('foods')
+        .select('*')
+        .eq('name', 'Water')
+        .is('user_id', null)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(1)
 
-    const date = resolvedDate.date
-    const mealType =
-      body.meal_type ||
-      getMealTypeForTime(undefined, settings?.meal_time_boundaries as MealTimeBoundaries | undefined, {
-        timeZone: resolvedDate.timeZone,
-      })
-    const servings = body.servings || 1
+      if (foodError) {
+        throw mapPostgrestError(foodError, {
+          notFoundMessage: 'Water food not found.',
+          fallbackMessage: 'Unable to log water right now. Please try again.',
+        })
+      }
+      const waterFood = waterRows?.[0] ?? null
+      if (!waterFood) throw new NotFoundError('Water food not found.')
 
-    const { data, error: dbError } = await supabase
-      .from('daily_log')
-      .insert({
-        user_id: userId,
-        date,
-        food_id: ownedFoodId,
-        meal_type: mealType,
-        servings,
-        calories: 0,
-        protein: 0,
-        carbs: 0,
-        fat: 0,
-      })
-      .select('*, food:foods(id, name, serving_size, brand), meal:meals(id, name, total_servings)')
-      .single()
+      const ownedFoodId = await ensureUserFood(supabase, waterFood as unknown as Food, userId)
 
-    if (dbError) return error(dbError.message)
-    return ok(data, 201)
-  } catch {
-    return unauthorized()
+      let mealType: MealType
+      if (typeof body.meal_type === 'string') {
+        mealType = body.meal_type as MealType
+      } else {
+        const { data: settings, error: settingsError } = await supabase
+          .from('user_settings')
+          .select('meal_time_boundaries')
+          .eq('user_id', userId)
+          .maybeSingle()
+
+        if (settingsError) {
+          throw mapPostgrestError(settingsError, {
+            fallbackMessage: 'Unable to log water right now. Please try again.',
+          })
+        }
+
+        mealType = getMealTypeForTime(
+          undefined,
+          settings?.meal_time_boundaries as MealTimeBoundaries | undefined,
+          { timeZone: resolvedDate.timeZone },
+        )
+      }
+
+      const date = resolvedDate.date
+
+      const { data, error: dbError } = await supabase
+        .from('daily_log')
+        .insert({
+          user_id: userId,
+          date,
+          food_id: ownedFoodId,
+          meal_type: mealType,
+          servings,
+          calories: 0,
+          protein: 0,
+          carbs: 0,
+          fat: 0,
+        })
+        .select('*, food:foods(id, name, serving_size, brand), meal:meals(id, name, total_servings)')
+        .single()
+
+      if (dbError) {
+        throw mapPostgrestError(dbError, {
+          fallbackMessage: 'Unable to log water right now. Please try again.',
+        })
+      }
+      return { data, status: 201 }
+    })
+  } catch (err) {
+    return handleApiError(err, 'Unable to log water right now. Please try again.')
   }
 }

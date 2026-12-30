@@ -2,18 +2,21 @@
 
 import { useMobileContext } from '@/contexts/mobile-context'
 import { useDailySummary } from '@/hooks/use-daily-summary'
+import { getUserErrorMessage, isAuthLossError } from '@/lib/mobile/api-client'
 import { BottomNav } from '@/components/mobile/bottom-nav'
 import { MacroProgressBar } from '@/components/mobile/macro-progress-bar'
 import { NutritionDetailsSection } from '@/components/mobile/nutrition-details-section'
 import { DatePicker } from '@/components/mobile/date-picker'
 import { EmptyState } from '@/components/mobile/empty-state'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import { Sparkles } from 'lucide-react'
 
 export default function HomePage() {
   const { selectedDate } = useMobileContext()
-  const { summary, isLoading } = useDailySummary(selectedDate)
+  const { summary, error, isLoading, mutate } = useDailySummary(selectedDate)
 
   const hasEntries = summary && summary.entries.length > 0
+  const showError = Boolean(error && !isAuthLossError(error))
 
   return (
     <div className="flex min-h-svh flex-col pb-20">
@@ -27,7 +30,17 @@ export default function HomePage() {
 
       {/* Main Content */}
       <main className="flex-1 px-4 pt-6">
-        {isLoading ? (
+        {showError && (
+          <RequestErrorBanner
+            message={getUserErrorMessage(error, 'Unable to load daily summary.')}
+            onRetry={() => {
+              void mutate()
+            }}
+            className="mb-4"
+          />
+        )}
+
+        {isLoading && !summary ? (
           <div className="space-y-6">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="space-y-2">
@@ -78,14 +91,14 @@ export default function HomePage() {
               <NutritionDetailsSection extendedNutrients={summary.extendedNutrients} />
             )}
           </section>
-        ) : (
+        ) : !showError ? (
           <EmptyState
             icon={<Sparkles size={40} />}
             message="Log your first meal to see your progress"
             ctaLabel="Add Food"
             ctaHref="/add"
           />
-        )}
+        ) : null}
       </main>
 
       <BottomNav />

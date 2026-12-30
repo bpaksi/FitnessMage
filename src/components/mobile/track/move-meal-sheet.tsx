@@ -1,7 +1,10 @@
 'use client'
 
+import { useState } from 'react'
 import { Sun, CloudSun, Moon, Apple } from 'lucide-react'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
+import type { SheetActionResult } from './edit-entry-sheet'
 import type { DailyLogEntry, MealType } from '@/lib/types/log'
 
 const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
@@ -24,10 +27,22 @@ interface MoveMealSheetProps {
   entry: DailyLogEntry | null
   open: boolean
   onClose: () => void
-  onMove: (id: string, targetMealType: MealType) => void
+  onMove: (id: string, targetMealType: MealType) => Promise<SheetActionResult>
 }
 
 export function MoveMealSheet({ entry, open, onClose, onMove }: MoveMealSheetProps) {
+  const [movingTo, setMovingTo] = useState<MealType | null>(null)
+  const [lastTarget, setLastTarget] = useState<MealType | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [prevEntryId, setPrevEntryId] = useState<string | null>(entry?.id ?? null)
+
+  const currentEntryId = entry?.id ?? null
+  if (currentEntryId !== prevEntryId) {
+    setPrevEntryId(currentEntryId)
+    setError(null)
+    setLastTarget(null)
+  }
+
   if (!entry) return null
 
   const foodName = entry.meal
@@ -36,8 +51,20 @@ export function MoveMealSheet({ entry, open, onClose, onMove }: MoveMealSheetPro
       ? `${entry.food.name}${entry.food.serving_size ? ` (${entry.food.serving_size})` : ''}`
       : 'this entry'
 
+  async function handleSelect(targetMealType: MealType) {
+    if (!entry || movingTo) return
+    setMovingTo(targetMealType)
+    setLastTarget(targetMealType)
+    setError(null)
+    const result = await onMove(entry.id, targetMealType)
+    setMovingTo(null)
+    if (!result.ok && !result.isAuthLoss) {
+      setError(result.errorMessage ?? 'Unable to move entry. Please try again.')
+    }
+  }
+
   return (
-    <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
+    <Drawer open={open} onOpenChange={(o) => !o && !movingTo && onClose()}>
       <DrawerContent className="border-border bg-card">
         <DrawerHeader>
           <DrawerTitle className="text-foreground">Move to...</DrawerTitle>
@@ -46,14 +73,27 @@ export function MoveMealSheet({ entry, open, onClose, onMove }: MoveMealSheetPro
           <p className="pb-1 text-xs text-muted-foreground">
             Move {foodName} to another meal
           </p>
+
+          {error && (
+            <RequestErrorBanner
+              message={error}
+              onRetry={lastTarget ? () => void handleSelect(lastTarget) : undefined}
+              retrying={movingTo !== null}
+              className="mb-2"
+            />
+          )}
+
           {MEAL_ORDER.filter((m) => m !== entry.meal_type).map((meal) => (
             <button
               key={meal}
-              onClick={() => onMove(entry.id, meal)}
-              className="flex w-full items-center gap-3 rounded-lg bg-background px-4 py-3 text-left transition-colors active:bg-secondary"
+              disabled={movingTo !== null}
+              onClick={() => void handleSelect(meal)}
+              className="flex w-full items-center gap-3 rounded-lg bg-background px-4 py-3 text-left transition-colors active:bg-secondary disabled:opacity-50"
             >
               {MEAL_ICONS[meal]}
-              <span className="text-sm text-foreground">{MEAL_LABELS[meal]}</span>
+              <span className="text-sm text-foreground">
+                {movingTo === meal ? `Moving to ${MEAL_LABELS[meal]}...` : MEAL_LABELS[meal]}
+              </span>
             </button>
           ))}
         </div>

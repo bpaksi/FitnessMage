@@ -5,7 +5,8 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/u
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { apiClient } from '@/lib/mobile/api-client'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
+import { apiClient, getUserErrorMessage, isAuthLossError } from '@/lib/mobile/api-client'
 import type { DailyLogEntry } from '@/lib/types/log'
 
 interface EditFoodSheetProps {
@@ -23,9 +24,13 @@ export function EditFoodSheet({ entry, open, onClose, onSaved }: EditFoodSheetPr
   const [carbs, setCarbs] = useState(0)
   const [fat, setFat] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const entryId = entry?.id ?? null
 
   useEffect(() => {
     if (entry?.food) {
+      setError(null)
       setName(entry.food.name)
       setServingSize(entry.food.serving_size || '')
       // Normalize to per-serving values
@@ -35,11 +40,13 @@ export function EditFoodSheet({ entry, open, onClose, onSaved }: EditFoodSheetPr
       setCarbs(Math.round((Number(entry.carbs) / s) * 10) / 10)
       setFat(Math.round((Number(entry.fat) / s) * 10) / 10)
     }
-  }, [entry])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryId])
 
   async function handleSave() {
-    if (!entry?.food_id) return
+    if (!entry?.food_id || saving) return
     setSaving(true)
+    setError(null)
     try {
       await apiClient(`/api/foods/${entry.food_id}`, {
         method: 'PUT',
@@ -47,6 +54,10 @@ export function EditFoodSheet({ entry, open, onClose, onSaved }: EditFoodSheetPr
       })
       onSaved()
       onClose()
+    } catch (err) {
+      if (!isAuthLossError(err)) {
+        setError(getUserErrorMessage(err, 'Unable to save food. Please try again.'))
+      }
     } finally {
       setSaving(false)
     }
@@ -55,12 +66,16 @@ export function EditFoodSheet({ entry, open, onClose, onSaved }: EditFoodSheetPr
   const inputClass = 'bg-background text-foreground'
 
   return (
-    <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
+    <Drawer open={open} onOpenChange={(o) => !o && !saving && onClose()}>
       <DrawerContent className="border-border bg-card">
         <DrawerHeader>
           <DrawerTitle className="text-foreground">Edit Food</DrawerTitle>
         </DrawerHeader>
         <div className="space-y-3 px-4 pb-8">
+          {error && (
+            <RequestErrorBanner message={error} onRetry={handleSave} retrying={saving} />
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="edit-food-name" className="text-muted-foreground">Name</Label>
             <Input id="edit-food-name" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />

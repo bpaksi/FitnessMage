@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { getDeviceToken, setDeviceToken, clearDeviceToken } from '@/lib/mobile/token-store'
+import { getDeviceToken, setDeviceToken } from '@/lib/mobile/token-store'
+import { resetAuthRedirectGuard, validateStoredDeviceToken } from '@/lib/mobile/api-client'
 import { usePwaInstall } from '@/hooks/use-pwa-install'
 import { BrandHero } from '@/components/brand-hero'
 import { BrandWordmark } from '@/components/brand-wordmark'
@@ -25,21 +26,14 @@ export default function LinkPage() {
       return
     }
 
-    fetch('/api/auth/validate', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) => {
-        if (res.ok) {
-          router.replace('/home')
-        } else {
-          clearDeviceToken()
-          setState('landing')
-        }
-      })
-      .catch(() => {
-        // Network error — assume valid so user isn't stuck
+    validateStoredDeviceToken(token).then((result) => {
+      if (result === 'revoked') {
+        setState('landing')
+      } else {
+        // Valid OR transient server/network error — keep paired session intact
         router.replace('/home')
-      })
+      }
+    })
   }, [router])
   const [code, setCode] = useState('')
   const [token, setToken] = useState('')
@@ -113,6 +107,7 @@ export default function LinkPage() {
         if (data.status === 'linked') {
           if (pollRef.current) clearInterval(pollRef.current)
           setDeviceToken(token)
+          resetAuthRedirectGuard()
           setState('success')
         } else if (data.status === 'expired') {
           if (pollRef.current) clearInterval(pollRef.current)

@@ -1,5 +1,6 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { RateLimitError, ValidationError } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 import { barcodeLimiter } from '@/lib/api/rate-limit'
 import { searchUSDA, transformUSDAFood } from '@/lib/external/usda'
 import { searchDSLD, fetchDSLDLabel, transformDSLDFood, pickBestDSLDMatch } from '@/lib/external/dsld'
@@ -35,17 +36,19 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const code = searchParams.get('code')
 
-    if (!code) return error('Barcode is required')
+    if (!code) throw new ValidationError('Barcode is required.')
 
     const rateResult = await barcodeLimiter(userId)
-    if (!rateResult.success) return error('Too many requests', 429)
+    if (!rateResult.success) {
+      throw new RateLimitError('Too many requests. Please wait a moment and try again.')
+    }
 
     // Step 1: Local DB lookup
     const { data: localDb, error: dbError } = await supabase
       .from('foods')
       .select('*')
       .eq('barcode', code)
-      .single()
+      .maybeSingle()
 
     const localDbResult = localDb ?? null
     const localDbEmpty = localDb ? isFoodDataEmpty(localDb) : true
@@ -64,8 +67,8 @@ export async function GET(request: Request) {
         offRaw = offData
         if (offData.status === 1) offProduct = offData.product
       }
-    } catch (e) {
-      offRaw = { error: e instanceof Error ? e.message : 'Fetch failed' }
+    } catch {
+      offRaw = { error: 'OpenFoodFacts lookup failed' }
     }
 
     const supplement = detectSupplement(offProduct?.categories as string | undefined)
@@ -88,8 +91,8 @@ export async function GET(request: Request) {
             dsldTransformed = transformDSLDFood(label)
           }
         }
-      } catch (e) {
-        dsldSearchResults = { error: e instanceof Error ? e.message : 'DSLD fetch failed' }
+      } catch {
+        dsldSearchResults = { error: 'DSLD lookup failed' }
       }
     }
 
@@ -118,8 +121,8 @@ export async function GET(request: Request) {
             break
           }
         }
-      } catch (e) {
-        usdaByUpc = { error: e instanceof Error ? e.message : 'USDA fetch failed' }
+      } catch {
+        usdaByUpc = { error: 'USDA lookup failed' }
       }
     }
 
@@ -141,7 +144,7 @@ export async function GET(request: Request) {
       code,
       localDb: {
         result: localDbResult,
-        error: dbError?.message ?? null,
+        error: dbError ? 'Database lookup failed' : null,
         hasData: !localDbEmpty,
       },
       openFoodFacts: {
@@ -176,7 +179,7 @@ export async function GET(request: Request) {
       }),
       processed,
     })
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }

@@ -1,5 +1,6 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ValidationError, mapPostgrestError } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 import { getDateRange } from '@/lib/utils/date-range'
 import { resolveCalendarDateForRequest } from '@/lib/utils/calendar-date'
 import { NUTRIENT_INFO } from '@/lib/constants/nutrients'
@@ -16,20 +17,26 @@ export async function GET(request: Request) {
     const range = (searchParams.get('range') || 'this_week') as ReportRange
 
     const validRanges: ReportRange[] = ['this_week', 'last_week', 'this_month', 'last_30_days']
-    if (!validRanges.includes(range)) return error('Invalid range')
+    if (!validRanges.includes(range)) throw new ValidationError('Invalid range.')
 
     const resolvedToday = resolveCalendarDateForRequest({
       date: searchParams.get('today'),
       timeZone: searchParams.get('tz'),
       request,
     })
-    if (!resolvedToday.ok) return error(resolvedToday.error)
+    if (!resolvedToday.ok) throw new ValidationError(resolvedToday.error)
 
-    const { data: settings } = await supabase
+    const { data: settings, error: settingsError } = await supabase
       .from('user_settings')
       .select('week_start_day')
       .eq('user_id', userId)
-      .single()
+      .maybeSingle()
+
+    if (settingsError) {
+      throw mapPostgrestError(settingsError, {
+        fallbackMessage: 'Unable to load nutrient report right now.',
+      })
+    }
 
     const weekStartDay = settings?.week_start_day || 'monday'
     const dateRange = getDateRange(range, weekStartDay, resolvedToday.date)
@@ -54,7 +61,11 @@ export async function GET(request: Request) {
       .gte('date', dateRange.start)
       .lte('date', dateRange.end)
 
-    if (logError) return error(logError.message)
+    if (logError) {
+      throw mapPostgrestError(logError, {
+        fallbackMessage: 'Unable to load nutrient report right now.',
+      })
+    }
 
     // Aggregate nutrient totals across the range
     const totals: Record<string, number> = {}
@@ -119,7 +130,7 @@ export async function GET(request: Request) {
       days_with_data: daysWithData,
       date_range: dateRange,
     })
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }

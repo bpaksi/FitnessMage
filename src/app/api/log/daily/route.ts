@@ -1,5 +1,6 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ValidationError, mapPostgrestError } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 import { EXTENDED_DAILY_VALUES, EXTENDED_NUTRIENT_KEYS } from '@/lib/constants/daily-values'
 import { isValidCalendarDate } from '@/lib/utils/calendar-date'
 
@@ -9,8 +10,10 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const date = searchParams.get('date')
 
-    if (!date) return error('Date is required')
-    if (!isValidCalendarDate(date)) return error('Invalid date format, expected YYYY-MM-DD')
+    if (!date) throw new ValidationError('Date is required.')
+    if (!isValidCalendarDate(date)) {
+      throw new ValidationError('Invalid date format, expected YYYY-MM-DD.')
+    }
 
     // Get entries with extended nutrient data from foods
     const { data: entries, error: logError } = await supabase
@@ -24,14 +27,24 @@ export async function GET(request: Request) {
       .eq('date', date)
       .order('logged_at', { ascending: true })
 
-    if (logError) return error(logError.message)
+    if (logError) {
+      throw mapPostgrestError(logError, {
+        fallbackMessage: 'Unable to load daily summary right now.',
+      })
+    }
 
     // Get goals
-    const { data: settings } = await supabase
+    const { data: settings, error: settingsError } = await supabase
       .from('user_settings')
       .select('goals')
       .eq('user_id', userId)
-      .single()
+      .maybeSingle()
+
+    if (settingsError) {
+      throw mapPostgrestError(settingsError, {
+        fallbackMessage: 'Unable to load daily summary right now.',
+      })
+    }
 
     const goals = (settings?.goals || { calories: 2000, protein: 150, carbs: 200, fat: 65, water: 8 }) as Record<string, number>
 
@@ -107,7 +120,7 @@ export async function GET(request: Request) {
       entries: entries || [],
       extendedNutrients,
     })
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }

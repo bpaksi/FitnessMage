@@ -1,19 +1,36 @@
 'use client'
 
 import { useState, useCallback } from 'react'
+import { useSWRConfig } from 'swr'
 import { Copy, Droplets } from 'lucide-react'
 import { toast } from 'sonner'
 import { useMobileContext } from '@/contexts/mobile-context'
 import { useDailyLog } from '@/hooks/use-daily-log'
 import { useFavorites } from '@/hooks/use-favorites'
 import { useDailySummary } from '@/hooks/use-daily-summary'
-import { apiClient } from '@/lib/mobile/api-client'
+import {
+  apiClient,
+  createIdempotencyKey,
+  getUserErrorMessage,
+  isAuthLossError,
+} from '@/lib/mobile/api-client'
+import {
+  dailyLogKey,
+  dailySummaryKey,
+  executeOptimisticLogAdd,
+  executeOptimisticLogDelete,
+  executeOptimisticLogEdit,
+  executeOptimisticLogMove,
+  revalidateCacheKey,
+  type SwrMutateLike,
+} from '@/lib/mobile/optimistic-log'
 import { getMealTypeForTime } from '@/lib/utils/meal-time'
 import { BottomNav } from '@/components/mobile/bottom-nav'
 import { DatePicker } from '@/components/mobile/date-picker'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import { MealGroup } from '@/components/mobile/track/meal-group'
 import { FoodLogItem } from '@/components/mobile/track/food-log-item'
-import { EditEntrySheet } from '@/components/mobile/track/edit-entry-sheet'
+import { EditEntrySheet, type SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import { MoveMealSheet } from '@/components/mobile/track/move-meal-sheet'
 import { CopyMealSheet } from '@/components/mobile/track/copy-meal-sheet'
 import {
@@ -30,14 +47,24 @@ import type { DailyLogEntry, MealType } from '@/lib/types/log'
 
 const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
 
+const MEAL_LABELS: Record<MealType, string> = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  dinner: 'Dinner',
+  snack: 'Snack',
+}
+
 function vibrate() {
   if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(50)
 }
 
 export default function TrackPage() {
+  const { cache, mutate: globalMutate } = useSWRConfig()
+  const typedMutate = globalMutate as unknown as SwrMutateLike
+
   const { selectedDate, userSettings } = useMobileContext()
-  const { entries, isLoading, mutate: mutateLog } = useDailyLog(selectedDate)
-  const { mutate: mutateSummary } = useDailySummary(selectedDate)
+  const { entries, error: logError, isLoading, mutate: mutateLog } = useDailyLog(selectedDate)
+  const { error: summaryError, mutate: mutateSummary } = useDailySummary(selectedDate)
   const { favorites, toggleFavorite } = useFavorites()
 
   const [editingEntry, setEditingEntry] = useState<DailyLogEntry | null>(null)
@@ -54,150 +81,284 @@ export default function TrackPage() {
   )
 
   const handleEditSave = useCallback(
-    async (id: string, servings: number, mealType: MealType) => {
+    async (id: string, servings: number, mealType: MealType): Promise<SheetActionResult> => {
       vibrate()
-      // Optimistic
-      mutateLog(
-        entries.map((e) => (e.id === id ? { ...e, servings, meal_type: mealType } : e)),
-        false,
-      )
-      setEditingEntry(null)
+      const targetDate = editingEntry?.date || selectedDate
 
-      await apiClient(`/api/log/${id}`, {
-        method: 'PATCH',
-        body: { servings, meal_type: mealType },
+      const result = await executeOptimisticLogEdit({
+        cache,
+        mutate: typedMutate,
+        targetDate,
+        entryId: id,
+        servings,
+        mealType,
+        execute: () =>
+          apiClient<DailyLogEntry>(`/api/log/${id}`, {
+            method: 'PATCH',
+            body: { servings, meal_type: mealType },
+          }),
+        onSuccess: () => {
+          setEditingEntry(null)
+        },
       })
-      mutateLog()
-      mutateSummary()
+
+      if (result.ok) {
+        return { ok: true }
+      }
+
+      return {
+        ok: false,
+        isAuthLoss: isAuthLossError(result.error),
+        errorMessage: getUserErrorMessage(
+          result.error,
+          'Unable to save changes. Please try again.',
+        ),
+      }
     },
-    [entries, mutateLog, mutateSummary],
+    [cache, typedMutate, editingEntry, selectedDate],
   )
 
   const handleMove = useCallback(
-    async (id: string, targetMealType: MealType) => {
+    async (id: string, targetMealType: MealType): Promise<SheetActionResult> => {
       vibrate()
-      setMovingEntry(null)
+      const targetDate = movingEntry?.date || selectedDate
 
-      const MEAL_LABELS: Record<MealType, string> = {
-        breakfast: 'Breakfast',
-        lunch: 'Lunch',
-        dinner: 'Dinner',
-        snack: 'Snack',
+      const result = await executeOptimisticLogMove({
+        cache,
+        mutate: typedMutate,
+        targetDate,
+        entryId: id,
+        targetMealType,
+        execute: () =>
+          apiClient<DailyLogEntry>(`/api/log/${id}`, {
+            method: 'PATCH',
+            body: { meal_type: targetMealType },
+          }),
+        onSuccess: () => {
+          setMovingEntry(null)
+          toast.success(`Moved to ${MEAL_LABELS[targetMealType]}`)
+        },
+      })
+
+      if (result.ok) {
+        return { ok: true }
       }
 
-      // Optimistic
-      mutateLog(
-        entries.map((e) => (e.id === id ? { ...e, meal_type: targetMealType } : e)),
-        false,
-      )
-
-      await apiClient(`/api/log/${id}`, {
-        method: 'PATCH',
-        body: { meal_type: targetMealType },
-      })
-      mutateLog()
-      mutateSummary()
-      toast.success(`Moved to ${MEAL_LABELS[targetMealType]}`)
+      return {
+        ok: false,
+        isAuthLoss: isAuthLossError(result.error),
+        errorMessage: getUserErrorMessage(
+          result.error,
+          'Unable to move entry. Please try again.',
+        ),
+      }
     },
-    [entries, mutateLog, mutateSummary],
+    [cache, typedMutate, movingEntry, selectedDate],
   )
 
   const handleDelete = useCallback(
-    async (entry: DailyLogEntry) => {
+    async function deleteEntry(entry: DailyLogEntry) {
       vibrate()
       setDeletingEntry(null)
+      const targetDate = entry.date || selectedDate
+      const undoKey = createIdempotencyKey()
 
-      // Optimistic remove
-      mutateLog(
-        entries.filter((e) => e.id !== entry.id),
-        false,
-      )
+      const undoDelete = async () => {
+        try {
+          if (entry.food_id) {
+            await apiClient('/api/log', {
+              method: 'POST',
+              idempotencyKey: undoKey,
+              body: {
+                food_id: entry.food_id,
+                date: targetDate,
+                meal_type: entry.meal_type,
+                servings: entry.servings,
+              },
+            })
+          } else if (entry.meal_id) {
+            await apiClient('/api/log', {
+              method: 'POST',
+              idempotencyKey: undoKey,
+              body: {
+                meal_id: entry.meal_id,
+                date: targetDate,
+                meal_type: entry.meal_type,
+                servings: entry.servings,
+              },
+            })
+          }
+          revalidateCacheKey(typedMutate, dailyLogKey(targetDate))
+          revalidateCacheKey(typedMutate, dailySummaryKey(targetDate))
+        } catch (err) {
+          if (isAuthLossError(err)) return
+          toast.error(getUserErrorMessage(err, 'Unable to restore entry. Please try again.'), {
+            action: {
+              label: 'Retry',
+              onClick: () => {
+                void undoDelete()
+              },
+            },
+          })
+        }
+      }
 
-      await apiClient(`/api/log/${entry.id}`, { method: 'DELETE' })
-      toast(`Removed ${entry.food?.name || 'entry'}`, {
-        duration: 5000,
-        action: {
-          label: 'Undo',
-          onClick: async () => {
-            // Re-add the entry
-            if (entry.food_id) {
-              await apiClient('/api/log', {
-                method: 'POST',
-                body: {
-                  food_id: entry.food_id,
-                  date: entry.date || selectedDate,
-                  meal_type: entry.meal_type,
-                  servings: entry.servings,
-                },
-              })
-            }
-            mutateLog()
-            mutateSummary()
-          },
+      await executeOptimisticLogDelete({
+        cache,
+        mutate: typedMutate,
+        targetDate,
+        entry,
+        execute: () => apiClient(`/api/log/${entry.id}`, { method: 'DELETE' }),
+        onSuccess: () => {
+          toast(`Removed ${entry.food?.name || entry.meal?.name || 'entry'}`, {
+            duration: 5000,
+            action: {
+              label: 'Undo',
+              onClick: () => {
+                void undoDelete()
+              },
+            },
+          })
+        },
+        onFailure: (err) => {
+          if (isAuthLossError(err)) return
+          toast.error(getUserErrorMessage(err, 'Unable to delete entry. Please try again.'), {
+            action: {
+              label: 'Retry',
+              onClick: () => {
+                void deleteEntry(entry)
+              },
+            },
+          })
         },
       })
-      mutateSummary()
     },
-    [entries, selectedDate, mutateLog, mutateSummary],
+    [cache, typedMutate, selectedDate],
   )
 
   const handleCopyMeal = useCallback(
-    async (sourceDate: string, sourceMealType: MealType, targetMealType: MealType) => {
+    async (
+      sourceDate: string,
+      sourceMealType: MealType,
+      targetMealType: MealType,
+      idempotencyKey?: string,
+    ): Promise<SheetActionResult> => {
       vibrate()
-      setCopyOpen(false)
+      const targetDate = selectedDate
+      try {
+        await apiClient('/api/log/copy', {
+          method: 'POST',
+          idempotencyKey: idempotencyKey ?? createIdempotencyKey(),
+          body: {
+            sourceDate,
+            sourceMealType,
+            targetDate,
+            targetMealType,
+          },
+        })
 
-      await apiClient('/api/log/copy', {
-        method: 'POST',
-        body: {
-          sourceDate,
-          sourceMealType,
-          targetDate: selectedDate,
-          targetMealType,
-        },
-      })
-
-      mutateLog()
-      mutateSummary()
-      toast.success('Meal copied')
+        setCopyOpen(false)
+        revalidateCacheKey(typedMutate, dailyLogKey(targetDate))
+        revalidateCacheKey(typedMutate, dailySummaryKey(targetDate))
+        toast.success('Meal copied')
+        return { ok: true }
+      } catch (err) {
+        return {
+          ok: false,
+          isAuthLoss: isAuthLossError(err),
+          errorMessage: getUserErrorMessage(err, 'Unable to copy meal. Please try again.'),
+        }
+      }
     },
-    [selectedDate, mutateLog, mutateSummary],
+    [selectedDate, typedMutate],
   )
 
   const handleAddWater = useCallback(async () => {
     vibrate()
+    const targetDate = selectedDate
     const resolvedMealType = userSettings
       ? getMealTypeForTime(undefined, userSettings.meal_time_boundaries)
       : undefined
     const optimisticMealType = resolvedMealType ?? getMealTypeForTime()
+    const operationKey = createIdempotencyKey()
 
-    // Optimistic: add a placeholder water entry
-    const optimisticEntry: DailyLogEntry = {
-      id: `temp-water-${Date.now()}`,
-      user_id: '',
-      date: selectedDate,
-      food_id: 'water',
-      meal_id: null,
-      meal_type: optimisticMealType,
-      servings: 1,
-      calories: 0,
-      protein: 0,
-      carbs: 0,
-      fat: 0,
-      logged_at: new Date().toISOString(),
-      food: { id: 'water', name: 'Water', serving_size: '8 oz', brand: null },
+    const submitWater = async () => {
+      const optimisticEntry: DailyLogEntry = {
+        id: `temp-water-${operationKey}`,
+        user_id: '',
+        date: targetDate,
+        food_id: 'water',
+        meal_id: null,
+        meal_type: optimisticMealType,
+        servings: 1,
+        calories: 0,
+        protein: 0,
+        carbs: 0,
+        fat: 0,
+        logged_at: new Date().toISOString(),
+        food: { id: 'water', name: 'Water', serving_size: '8 oz', brand: null },
+      }
+
+      await executeOptimisticLogAdd({
+        cache,
+        mutate: typedMutate,
+        targetDate,
+        optimisticEntry,
+        execute: () =>
+          apiClient<DailyLogEntry>('/api/log/water', {
+            method: 'POST',
+            idempotencyKey: operationKey,
+            body: resolvedMealType
+              ? { date: targetDate, meal_type: resolvedMealType }
+              : { date: targetDate },
+          }),
+        onSuccess: () => {
+          toast.success('Water logged')
+        },
+        onFailure: (err) => {
+          if (isAuthLossError(err)) return
+          toast.error(getUserErrorMessage(err, 'Unable to log water. Please try again.'), {
+            action: {
+              label: 'Retry',
+              onClick: () => {
+                void submitWater()
+              },
+            },
+          })
+        },
+      })
     }
-    mutateLog([...entries, optimisticEntry], false)
 
-    await apiClient('/api/log/water', {
-      method: 'POST',
-      body: resolvedMealType
-        ? { date: selectedDate, meal_type: resolvedMealType }
-        : { date: selectedDate },
-    })
-    mutateLog()
-    mutateSummary()
-    toast.success('Water logged')
-  }, [selectedDate, userSettings, entries, mutateLog, mutateSummary])
+    await submitWater()
+  }, [cache, typedMutate, selectedDate, userSettings])
+
+  const handleToggleFavorite = useCallback(
+    async function toggleEntryFavorite(entry: DailyLogEntry) {
+      if (!entry.food_id) return
+      const isFav = favorites.some((f) => f.id === entry.food_id)
+      try {
+        await toggleFavorite(entry.food_id, isFav)
+      } catch (err) {
+        if (isAuthLossError(err)) return
+        toast.error(getUserErrorMessage(err, 'Unable to update favorite. Please try again.'), {
+          action: {
+            label: 'Retry',
+            onClick: () => {
+              void toggleEntryFavorite(entry)
+            },
+          },
+        })
+      }
+    },
+    [favorites, toggleFavorite],
+  )
+
+  const loadError =
+    logError && !isAuthLossError(logError)
+      ? logError
+      : summaryError && !isAuthLossError(summaryError)
+        ? summaryError
+        : null
 
   return (
     <div className="flex min-h-svh flex-col pb-20">
@@ -209,7 +370,7 @@ export default function TrackPage() {
           <h1 className="text-lg font-medium text-foreground">Track</h1>
           <div className="flex items-center gap-2">
             <button
-              onClick={handleAddWater}
+              onClick={() => void handleAddWater()}
               className="flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-water transition-colors active:bg-card"
             >
               <Droplets size={14} />
@@ -228,7 +389,18 @@ export default function TrackPage() {
       </header>
 
       <main className="flex-1 px-4 pt-4">
-        {isLoading ? (
+        {loadError && (
+          <RequestErrorBanner
+            message={getUserErrorMessage(loadError, 'Unable to load food log.')}
+            onRetry={() => {
+              void mutateLog()
+              void mutateSummary()
+            }}
+            className="mb-4"
+          />
+        )}
+
+        {isLoading && entries.length === 0 ? (
           <div className="space-y-4">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="h-16 animate-pulse rounded-lg bg-card" />
@@ -248,7 +420,9 @@ export default function TrackPage() {
                     entry={entry}
                     isFavorite={entry.food_id ? favorites.some((f) => f.id === entry.food_id) : false}
                     onEditEntry={setEditingEntry}
-                    onToggleFavorite={(e) => e.food_id && toggleFavorite(e.food_id, favorites.some((f) => f.id === e.food_id))}
+                    onToggleFavorite={(e) => {
+                      void handleToggleFavorite(e)
+                    }}
                     onMove={setMovingEntry}
                     onDelete={setDeletingEntry}
                   />
@@ -288,13 +462,13 @@ export default function TrackPage() {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-foreground">Delete entry?</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">
-              Remove {deletingEntry?.food?.name || 'this entry'} from your log.
+              Remove {deletingEntry?.food?.name || deletingEntry?.meal?.name || 'this entry'} from your log.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="text-muted-foreground">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => deletingEntry && handleDelete(deletingEntry)}
+              onClick={() => deletingEntry && void handleDelete(deletingEntry)}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Delete

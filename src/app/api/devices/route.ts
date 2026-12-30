@@ -1,5 +1,6 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { mapPostgrestError } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 
 export async function GET(request: Request) {
   try {
@@ -21,9 +22,13 @@ export async function GET(request: Request) {
       .not('last_active_at', 'is', null)
       .order('created_at', { ascending: false })
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        fallbackMessage: 'Unable to load linked devices right now.',
+      })
+    }
     return ok(data)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }
