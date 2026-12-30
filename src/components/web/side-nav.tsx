@@ -1,6 +1,6 @@
 'use client'
 
-import Image from 'next/image'
+import { BrandWordmark } from '@/components/brand-wordmark'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { BarChart3, BookOpen, UtensilsCrossed, Smartphone, Settings, ArrowLeft } from 'lucide-react'
@@ -35,8 +35,8 @@ export function SideNav() {
     <aside className="flex w-56 shrink-0 flex-col border-r border-[#1e293b] bg-[#020817]">
       {/* Logo */}
       <div className="px-5 py-5">
-        <Link href="/foods" className="text-lg font-light tracking-tight text-[#f8fafc]">
-          Fitness<span className="font-medium text-[#3b82f6]"> Mage</span>
+        <Link href="/foods" className="block">
+          <BrandWordmark width={160} />
         </Link>
       </div>
 
@@ -107,11 +107,6 @@ export function SideNav() {
             )
           })
         )}
-
-        {/* Logo */}
-        <div className="mt-6 flex justify-center">
-          <Image src="/logo-white.png" alt="FitnessMage" width={120} height={120} className="opacity-40" />
-        </div>
       </nav>
 
       {/* Sign Out */}

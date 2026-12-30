@@ -1,5 +1,5 @@
 import useSWR from 'swr'
-import { apiClient } from '@/lib/mobile/api-client'
+import { apiClient, shouldRetrySwrError } from '@/lib/mobile/api-client'
 
 interface WeekDay {
   date: string
@@ -16,6 +16,7 @@ export function useWeeklySummary(weekOf: string) {
   const { data, error, isLoading, mutate } = useSWR<WeeklySummary>(
     weekOf ? `/api/log/weekly?weekOf=${weekOf}` : null,
     (url: string) => apiClient<WeeklySummary>(url),
+    { shouldRetryOnError: shouldRetrySwrError },
   )
 
   return { weekly: data, error, isLoading, mutate }

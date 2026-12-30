@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthError, ServiceError } from '@/lib/api/errors'
 import { signFoodPreview, verifyFoodPreview } from '@/lib/foods/preview-token'
 import type { CatalogFood } from '@/lib/foods/schema'
 import { createFakeSupabase, type FakeResult } from '@/test/fake-supabase'
@@ -89,6 +90,11 @@ beforeEach(() => {
 })
 
 describe('authentication', () => {
+  it('reports an auth outage as 503, which does not unlink a device', async () => {
+    mocks.resolveUser.mockRejectedValue(new ServiceError())
+    expect((await searchFoods(req('/x?q=oats'))).status).toBe(503)
+  })
+
   it.each([
     ['create', () => createFood(req('/api/foods', 'POST', {}))],
     ['update', () => updateFood(req('/x', 'PUT', {}), ctx())],
@@ -98,7 +104,7 @@ describe('authentication', () => {
     ['barcode save', () => saveBarcode(req('/x', 'POST', {}))],
     ['barcode debug', () => debugBarcode(req('/x?code=012345678905'))],
   ])('rejects an anonymous %s', async (_label, call) => {
-    mocks.resolveUser.mockRejectedValue(new Error('Unauthorized'))
+    mocks.resolveUser.mockRejectedValue(new AuthError())
     const fetchMock = stubProviders({})
 
     expect((await call()).status).toBe(401)

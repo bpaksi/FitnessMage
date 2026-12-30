@@ -3,11 +3,19 @@
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { Pill } from 'lucide-react'
-import { apiClient } from '@/lib/mobile/api-client'
+import {
+  ApiClientError,
+  apiClient,
+  getUserErrorMessage,
+  isAuthLossError,
+} from '@/lib/mobile/api-client'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
+import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import { FoodDetailCard } from './food-detail-card'
 import type { Food } from '@/lib/types/food'
+import type { MealType } from '@/lib/types/log'
 
 const QrScanner = dynamic(
   () =>
@@ -40,15 +48,23 @@ function isDSLDSelection(data: unknown): data is DSLDSelectionResponse {
 }
 
 interface ScanTabProps {
-  onAddFood: (food: Food, servings?: number) => void
+  targetDate: string
+  mealType: MealType
+  onAddFood: (
+    food: Food,
+    servings?: number,
+    idempotencyKey?: string,
+  ) => Promise<SheetActionResult>
   onManualEntry: (barcode?: string) => void
   onCancel: () => void
 }
 
-export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
+export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCancel }: ScanTabProps) {
   const [scannedFood, setScannedFood] = useState<Food | null>(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ message: string; isNotFound: boolean } | null>(null)
+  const [candidateError, setCandidateError] = useState<string | null>(null)
+  const [lastCandidateId, setLastCandidateId] = useState<string | null>(null)
   const [timedOut, setTimedOut] = useState(false)
   const [cameraError, setCameraError] = useState('')
   const [manualBarcode, setManualBarcode] = useState('')
@@ -56,23 +72,36 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
   const [dsldSelection, setDsldSelection] = useState<DSLDSelectionResponse | null>(null)
   const [selectingId, setSelectingId] = useState<string | null>(null)
 
-  async function lookupBarcode(code: string) {
-    if (code === lastScannedCode) return
+  async function lookupBarcode(code: string, options?: { force?: boolean }) {
+    if (!options?.force && code === lastScannedCode) return
     setLastScannedCode(code)
     setLoading(true)
-    setError('')
+    setError(null)
+    setCandidateError(null)
     setScannedFood(null)
     setDsldSelection(null)
 
     try {
-      const data = await apiClient<Food | DSLDSelectionResponse>(`/api/foods/barcode?code=${encodeURIComponent(code)}`)
+      const data = await apiClient<Food | DSLDSelectionResponse>(
+        `/api/foods/barcode?code=${encodeURIComponent(code)}`,
+      )
       if (isDSLDSelection(data)) {
         setDsldSelection(data)
       } else {
         setScannedFood(data)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Product not found')
+      if (isAuthLossError(err)) return
+      const isNotFound = err instanceof ApiClientError && err.kind === 'not_found'
+      setError({
+        isNotFound,
+        message: getUserErrorMessage(
+          err,
+          isNotFound
+            ? "We couldn't find this product in our database."
+            : 'Unable to look up barcode right now. Please try again.',
+        ),
+      })
     } finally {
       setLoading(false)
     }
@@ -81,6 +110,8 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
   async function selectCandidate(dsldId: string) {
     if (!dsldSelection) return
     setSelectingId(dsldId)
+    setLastCandidateId(dsldId)
+    setCandidateError(null)
 
     try {
       const food = await apiClient<Food>(
@@ -89,8 +120,10 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
       setScannedFood(food)
       setDsldSelection(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load supplement data')
-      setDsldSelection(null)
+      if (isAuthLossError(err)) return
+      setCandidateError(
+        getUserErrorMessage(err, 'Unable to load supplement details. Please try again.'),
+      )
     } finally {
       setSelectingId(null)
     }
@@ -100,7 +133,9 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
     return (
       <FoodDetailCard
         food={scannedFood}
-        onAdd={(food, servings) => onAddFood(food, servings)}
+        targetDate={targetDate}
+        mealType={mealType}
+        onAdd={(food, servings, idempotencyKey) => onAddFood(food, servings, idempotencyKey)}
         onCancel={() => {
           setScannedFood(null)
           setLastScannedCode('')
@@ -120,11 +155,20 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
           </div>
         </div>
 
+        {candidateError && (
+          <RequestErrorBanner
+            message={candidateError}
+            onRetry={lastCandidateId ? () => void selectCandidate(lastCandidateId) : undefined}
+            retrying={selectingId !== null}
+            className="mt-3"
+          />
+        )}
+
         <div className="mt-3 space-y-1.5">
           {dsldSelection.dsld_candidates.map((c) => (
             <button
               key={c.id}
-              onClick={() => selectCandidate(c.id)}
+              onClick={() => void selectCandidate(c.id)}
               disabled={selectingId !== null}
               className="w-full rounded-md border border-[#1e293b] p-3 text-left transition-colors active:bg-[#1e293b] disabled:opacity-50"
             >
@@ -145,6 +189,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
             variant="outline"
             onClick={() => {
               setDsldSelection(null)
+              setCandidateError(null)
               setLastScannedCode('')
             }}
             className="flex-1 border-[#1e293b] text-[#94a3b8]"
@@ -163,12 +208,17 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
   }
 
   if (error || timedOut) {
-    const title = error || 'No barcode detected'
-    const subtitle = !error
-      ? 'Try holding the camera steady with the barcode inside the rectangle'
-      : error === 'Product not found'
-        ? 'We couldn\u0027t find this product in our database'
-        : 'Try again, or enter the food manually'
+    const isLookupFailure = Boolean(error && !error.isNotFound)
+    const title = error
+      ? error.isNotFound
+        ? 'Product not found'
+        : 'Lookup failed'
+      : 'No barcode detected'
+    const subtitle = error
+      ? error.isNotFound
+        ? "We couldn't find this product in our database"
+        : error.message
+      : 'Try holding the camera steady with the barcode inside the rectangle'
 
     return (
       <div className="rounded-lg border border-[#1e293b] bg-[#0f172a] p-4">
@@ -186,17 +236,28 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
         </div>
 
         <div className="mt-2 flex gap-2">
-          <Button
-            variant="outline"
-            onClick={() => {
-              setError('')
-              setTimedOut(false)
-              setLastScannedCode('')
-            }}
-            className="flex-1 border-[#1e293b] text-[#94a3b8]"
-          >
-            Try again
-          </Button>
+          {isLookupFailure && lastScannedCode ? (
+            <Button
+              variant="outline"
+              onClick={() => void lookupBarcode(lastScannedCode, { force: true })}
+              disabled={loading}
+              className="flex-1 border-[#1e293b] text-[#f8fafc]"
+            >
+              {loading ? 'Retrying...' : 'Retry'}
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setError(null)
+                setTimedOut(false)
+                setLastScannedCode('')
+              }}
+              className="flex-1 border-[#1e293b] text-[#94a3b8]"
+            >
+              Try again
+            </Button>
+          )}
           <Button
             onClick={() => onManualEntry(lastScannedCode || undefined)}
             className="flex-1 bg-[#3b82f6] text-white hover:bg-[#2563eb]"
@@ -221,7 +282,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
               className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
             />
             <Button
-              onClick={() => lookupBarcode(manualBarcode)}
+              onClick={() => void lookupBarcode(manualBarcode)}
               disabled={!manualBarcode}
               className="bg-[#3b82f6] text-white"
             >
@@ -238,7 +299,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
       ) : (
         <>
           <QrScanner
-            onScan={lookupBarcode}
+            onScan={(code) => void lookupBarcode(code)}
             onError={(err) => setCameraError(err)}
             onTimeout={() => setTimedOut(true)}
           />

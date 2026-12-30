@@ -14,6 +14,7 @@ import {
   toCatalogFood,
   validationMessage,
 } from '@/lib/foods/schema'
+import { mapPostgrestError } from '@/lib/api/errors'
 
 /** OpenFoodFacts nutriment key → DB column */
 const OFF_NUTRIENT_MAP: Record<string, string> = {
@@ -140,7 +141,11 @@ export async function GET(request: Request) {
       .from('foods')
       .select('*')
       .eq('barcode', code)
-    if (dbError) return error('Barcode lookup failed', 500)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        fallbackMessage: 'Unable to look up barcode right now. Please try again.',
+      })
+    }
 
     // The user's own food wins; a catalog row only counts if it has real data
     const cached =
@@ -310,10 +315,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   return withUser(request, async ({ userId, supabase }) => {
     const body = await parseBody(request, savePreviewSchema)
-    if (!body.ok) return body.response
 
     // Only the signed server copy is written; client-sent values are ignored
-    const preview = await verifyFoodPreview(body.data.catalog_token)
+    const preview = await verifyFoodPreview(body.catalog_token)
     if (!preview) return error('This food preview has expired. Search or scan again.', 400)
     const { food, scope } = preview
 
@@ -339,6 +343,8 @@ export async function POST(request: Request) {
         .maybeSingle()
       if (own) return ok(own)
     }
-    return error('Failed to save food', 500)
+    throw mapPostgrestError(dbError, {
+      fallbackMessage: 'Unable to save food right now. Please try again.',
+    })
   })
 }

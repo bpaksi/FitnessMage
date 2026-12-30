@@ -1,5 +1,6 @@
-import { ok, error } from '@/lib/api/response'
+import { ok } from '@/lib/api/response'
 import { withUser } from '@/lib/api/route-helpers'
+import { mapPostgrestError } from '@/lib/api/errors'
 
 export async function GET(request: Request) {
   return withUser(request, async ({ userId, supabase }) => {
@@ -11,7 +12,7 @@ export async function GET(request: Request) {
       .eq('source', 'manual')
       .eq('user_id', userId)
 
-    if (manualError) return error('Failed to load food library', 500)
+    if (manualError) throw mapPostgrestError(manualError, { fallbackMessage: 'Failed to load food library.' })
 
     // 2. Get distinct food_ids from the user's daily log
     const { data: logEntries, error: logError } = await supabase
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
       .eq('user_id', userId)
       .not('food_id', 'is', null)
 
-    if (logError) return error('Failed to load food library', 500)
+    if (logError) throw mapPostgrestError(logError, { fallbackMessage: 'Failed to load food library.' })
 
     const manualIds = new Set((manualFoods || []).map((f) => f.id))
     const loggedFoodIds = [...new Set(
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
         .select('*')
         .in('id', loggedFoodIds)
 
-      if (foodsError) return error('Failed to load food library', 500)
+      if (foodsError) throw mapPostgrestError(foodsError, { fallbackMessage: 'Failed to load food library.' })
       loggedFoods = data || []
     }
 

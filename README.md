@@ -78,6 +78,7 @@ All env vars are server-only — no `NEXT_PUBLIC_` prefix. Client-side code comm
 | `pnpm typecheck` | Run TypeScript type checking |
 | `pnpm test` | Run the Vitest suite once (as CI does) |
 | `pnpm test:watch` | Run Vitest in watch mode |
+| `pnpm test:e2e` | Run the Playwright phone and desktop journeys (needs local Supabase) |
 | `pnpm check` | Full pre-PR check: lint, typecheck, tests, build |
 | `pnpm db:start` | Start local Supabase |
 | `pnpm db:stop` | Stop local Supabase |
@@ -103,6 +104,26 @@ pnpm check
 The build needs a `.env.local`. Without a local Supabase, the placeholders are enough (`cp .env.local.example .env.local`; this overwrites an existing file). The build downloads the Inter font from Google Fonts, so it needs network access.
 
 Tests live next to the code as `src/**/*.test.ts`; shared typed fixtures are in `src/test/fixtures/`. `src/test/db/` applies every migration to an in-process Postgres ([PGlite](https://pglite.dev)) to test row-level security without Docker.
+
+### End-to-end tests
+
+Playwright drives the daily workflow and pairing in two projects: `phone` (390px, touch) and `desktop` (1280px). With Docker running:
+
+```bash
+pnpm exec playwright install chromium   # once
+pnpm db:start
+pnpm test:e2e
+pnpm test:e2e --project=phone           # one project only
+```
+
+The command builds the app and serves it on port 3100, so that port must be free. It reads the Supabase URL and keys from `supabase status`, ignores the ones in `.env.local`, and refuses a Supabase that is not on localhost.
+
+- Each test creates its own `@example.test` user and deletes it, and the foods it added, before and after. Your other local data is left alone.
+- USDA, Open Food Facts and DSLD are stubbed in the server process (`e2e/support/offline-fetch.mjs`); any other outbound request from the app or browser fails. The build itself still downloads the Inter font.
+- The camera and barcode detector are stubbed, and the browser clock is fixed.
+- On failure, share only `e2e-artifacts/`: passwords, tokens, pairing codes, emails and local paths are removed, and there are no screenshots. `test-results/` is raw and must not be shared. CI uploads only `e2e-artifacts/`.
+
+Open a sanitized trace with `pnpm exec playwright show-trace e2e-artifacts/<test>/trace.zip`.
 
 ## Project Structure
 

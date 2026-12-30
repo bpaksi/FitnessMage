@@ -1,5 +1,11 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import {
+  NotFoundError,
+  ValidationError,
+  mapPostgrestError,
+  parseJsonObject,
+} from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 
 export async function PATCH(
   request: Request,
@@ -8,7 +14,11 @@ export async function PATCH(
   try {
     const { supabase } = await resolveUser(request)
     const { id: mealId, foodId } = await params
-    const body = await request.json()
+    const body = await parseJsonObject(request)
+
+    if (typeof body.servings !== 'number' || !Number.isFinite(body.servings) || body.servings <= 0) {
+      throw new ValidationError('Servings must be a positive number.')
+    }
 
     const { data, error: dbError } = await supabase
       .from('meal_foods')
@@ -16,9 +26,17 @@ export async function PATCH(
       .eq('id', foodId)
       .eq('meal_id', mealId)
       .select('*, food:foods(*)')
-      .single()
+      .maybeSingle()
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        notFoundMessage: 'Meal ingredient not found.',
+        fallbackMessage: 'Unable to update meal ingredient right now.',
+      })
+    }
+    if (!data) {
+      throw new NotFoundError('Meal ingredient not found.')
+    }
 
     // Touch meal updated_at
     await supabase
@@ -27,8 +45,8 @@ export async function PATCH(
       .eq('id', mealId)
 
     return ok(data)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }
 
@@ -46,7 +64,12 @@ export async function DELETE(
       .eq('id', foodId)
       .eq('meal_id', mealId)
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        notFoundMessage: 'Meal ingredient not found.',
+        fallbackMessage: 'Unable to remove meal ingredient right now.',
+      })
+    }
 
     // Touch meal updated_at
     await supabase
@@ -55,7 +78,7 @@ export async function DELETE(
       .eq('id', mealId)
 
     return ok({ success: true })
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }

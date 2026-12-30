@@ -1,5 +1,6 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ValidationError, mapPostgrestError, parseJsonObject } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 import type { CreateMealInput } from '@/lib/types/meal'
 
 export async function GET(request: Request) {
@@ -12,19 +13,32 @@ export async function GET(request: Request) {
       .eq('user_id', userId)
       .order('updated_at', { ascending: false })
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        fallbackMessage: 'Unable to load meals right now.',
+      })
+    }
     return ok(data)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }
 
 export async function POST(request: Request) {
   try {
     const { userId, supabase } = await resolveUser(request)
-    const body: CreateMealInput = await request.json()
+    const rawBody = await parseJsonObject(request)
+    const body = rawBody as unknown as CreateMealInput
 
-    if (!body.name?.trim()) return error('Meal name is required')
+    if (typeof body.name !== 'string' || !body.name.trim()) {
+      throw new ValidationError('Meal name is required.')
+    }
+
+    const totalServings =
+      body.total_servings === undefined ? 1 : Number(body.total_servings)
+    if (!Number.isFinite(totalServings) || totalServings <= 0) {
+      throw new ValidationError('Total servings must be a positive number.')
+    }
 
     // Insert meal
     const { data: meal, error: mealError } = await supabase
@@ -32,15 +46,19 @@ export async function POST(request: Request) {
       .insert({
         user_id: userId,
         name: body.name.trim(),
-        total_servings: body.total_servings || 1,
+        total_servings: totalServings,
       })
       .select()
       .single()
 
-    if (mealError) return error(mealError.message)
+    if (mealError) {
+      throw mapPostgrestError(mealError, {
+        fallbackMessage: 'Unable to create meal right now. Please try again.',
+      })
+    }
 
     // Insert meal_foods
-    if (body.foods?.length) {
+    if (Array.isArray(body.foods) && body.foods.length > 0) {
       const mealFoods = body.foods.map((f) => ({
         meal_id: meal.id,
         food_id: f.food_id,
@@ -48,7 +66,11 @@ export async function POST(request: Request) {
       }))
 
       const { error: foodsError } = await supabase.from('meal_foods').insert(mealFoods)
-      if (foodsError) return error(foodsError.message)
+      if (foodsError) {
+        throw mapPostgrestError(foodsError, {
+          fallbackMessage: 'Unable to save meal ingredients right now. Please try again.',
+        })
+      }
     }
 
     // Return joined result
@@ -58,9 +80,13 @@ export async function POST(request: Request) {
       .eq('id', meal.id)
       .single()
 
-    if (fetchError) return error(fetchError.message)
+    if (fetchError) {
+      throw mapPostgrestError(fetchError, {
+        fallbackMessage: 'Unable to load created meal right now.',
+      })
+    }
     return ok(result, 201)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err, 'Unable to create meal right now. Please try again.')
   }
 }

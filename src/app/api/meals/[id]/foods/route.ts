@@ -1,5 +1,6 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ValidationError, mapPostgrestError, parseJsonObject } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 
 export async function POST(
   request: Request,
@@ -8,19 +9,34 @@ export async function POST(
   try {
     const { supabase } = await resolveUser(request)
     const { id: mealId } = await params
-    const body = await request.json()
+    const body = await parseJsonObject(request)
+
+    const foodId = typeof body.food_id === 'string' ? body.food_id.trim() : ''
+    if (!foodId) {
+      throw new ValidationError('food_id is required.')
+    }
+
+    const servings = body.servings === undefined ? 1 : Number(body.servings)
+    if (!Number.isFinite(servings) || servings <= 0) {
+      throw new ValidationError('Servings must be a positive number.')
+    }
 
     const { data, error: dbError } = await supabase
       .from('meal_foods')
       .insert({
         meal_id: mealId,
-        food_id: body.food_id,
-        servings: body.servings || 1,
+        food_id: foodId,
+        servings,
       })
       .select('*, food:foods(*)')
       .single()
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        conflictMessage: 'This food is already in the meal.',
+        fallbackMessage: 'Unable to add food to meal right now.',
+      })
+    }
 
     // Touch meal updated_at
     await supabase
@@ -29,7 +45,7 @@ export async function POST(
       .eq('id', mealId)
 
     return ok(data, 201)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }

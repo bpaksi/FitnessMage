@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { mapPostgrestError } from '@/lib/api/errors'
 import { MACRO_FIELDS, MICRO_FIELDS, isFoodDataEmpty, type CatalogFood } from './schema'
 
 /**
@@ -19,7 +20,7 @@ export async function saveSharedCatalogFood(food: CatalogFood) {
       query = food.brand ? query.eq('brand', food.brand) : query.is('brand', null)
     }
     const { data, error } = await query.limit(1).maybeSingle()
-    if (error) throw new Error(error.message)
+    if (error) throw mapPostgrestError(error)
     return data
   }
 
@@ -34,7 +35,7 @@ export async function saveSharedCatalogFood(food: CatalogFood) {
     for (const field of MACRO_FIELDS) update = update.eq(field, 0)
     for (const field of MICRO_FIELDS) update = update.is(field, null)
     const { data, error } = await update.select().maybeSingle()
-    if (error) throw new Error(error.message)
+    if (error) throw mapPostgrestError(error)
     if (data) return { food: data, created: false }
 
     const filled = await findExisting()
@@ -52,7 +53,7 @@ export async function saveSharedCatalogFood(food: CatalogFood) {
     // Another request saved the same barcode between the read and the insert.
     const raced = error.code === '23505' ? await findExisting() : null
     if (raced) return { food: raced, created: false }
-    throw new Error(error.message)
+    throw mapPostgrestError(error)
   }
   return { food: data, created: true }
 }

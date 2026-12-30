@@ -4,6 +4,7 @@ import { usdaSearchLimiter } from '@/lib/api/rate-limit'
 import { searchUSDA, transformUSDAFood } from '@/lib/external/usda'
 import { toFoodPreview } from '@/lib/foods/preview-token'
 import { searchTermSchema, toCatalogFood, validationMessage } from '@/lib/foods/schema'
+import { mapPostgrestError } from '@/lib/api/errors'
 
 /** Set on results when the external database could not be consulted. */
 const PROVIDER_STATUS_HEADER = 'X-Food-Provider-Status'
@@ -29,7 +30,11 @@ export async function GET(request: Request) {
         : Promise.resolve(null),
     ])
 
-    if (localResult.error) return error('Search failed', 500)
+    if (localResult.error) {
+      throw mapPostgrestError(localResult.error, {
+        fallbackMessage: 'Unable to search foods right now. Please try again.',
+      })
+    }
     const localFoods = localResult.data ?? []
 
     // null = not configured, rate limited, or the request failed

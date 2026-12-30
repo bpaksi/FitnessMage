@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import { ServingSizeInput } from './serving-size-input'
 
-interface ManualFoodValues {
+export interface ManualFoodValues {
   name: string
   brand?: string
   serving_size: string
@@ -59,6 +60,7 @@ interface ManualTabProps {
   initialBarcode?: string
   onSubmit: (values: ManualFoodValues) => void
   loading?: boolean
+  errorMessage?: string | null
 }
 
 const INPUT_CLASS = 'border-[#1e293b] bg-[#020817] text-[#f8fafc]'
@@ -72,7 +74,12 @@ function NutrientInput({ label, name, step = '0.1', register }: { label: string;
   )
 }
 
-export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps) {
+export function ManualTab({
+  initialBarcode,
+  onSubmit,
+  loading,
+  errorMessage,
+}: ManualTabProps) {
   const [moreOpen, setMoreOpen] = useState(false)
   const [extendedOpen, setExtendedOpen] = useState(false)
   const [category, setCategory] = useState<'food' | 'supplement'>('food')
@@ -101,6 +108,13 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
 
   return (
     <form onSubmit={handleSubmit(onValid)} className="space-y-4">
+      {errorMessage && (
+        <RequestErrorBanner
+          message={errorMessage}
+          onRetry={() => void handleSubmit(onValid)()}
+          retrying={loading}
+        />
+      )}
       <div className="flex gap-1 rounded-lg border border-[#1e293b] bg-[#0f172a] p-1">
         <button
           type="button"

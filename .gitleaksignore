@@ -2,3 +2,6 @@
 # food previews are rejected. No secret. The literal is gone from the tree; the
 # entry covers the commit that introduced it.
 0cbb09b778887cfb9e051df904ac2f36bae9e477:src/app/api/foods/routes.test.ts:generic-api-key:346
+# False-positive test idempotency key literals flagged as generic-api-key in commit 45a49d2
+45a49d2d0f906434a7a35428c2b9c3f6f081be3c:src/app/api/route-error-handling.test.ts:generic-api-key:265
+45a49d2d0f906434a7a35428c2b9c3f6f081be3c:src/app/api/route-error-handling.test.ts:generic-api-key:286

@@ -11,22 +11,33 @@ import {
 } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { AmountInput } from '@/components/mobile/amount-input'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import type { DailyLogEntry, MealType } from '@/lib/types/log'
+
+export interface SheetActionResult {
+  ok: boolean
+  errorMessage?: string
+  isAuthLoss?: boolean
+}
 
 interface EditEntrySheetProps {
   entry: DailyLogEntry | null
   open: boolean
   onClose: () => void
-  onSave: (id: string, servings: number, mealType: MealType) => void
+  onSave: (id: string, servings: number, mealType: MealType) => Promise<SheetActionResult>
 }
 
 export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetProps) {
   const [servings, setServings] = useState(entry?.servings ?? 1)
   const [mealType, setMealType] = useState<MealType>(entry?.meal_type ?? 'snack')
-  const [prevEntry, setPrevEntry] = useState(entry)
+  const [prevEntryId, setPrevEntryId] = useState<string | null>(entry?.id ?? null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  if (entry !== prevEntry) {
-    setPrevEntry(entry)
+  const currentEntryId = entry?.id ?? null
+  if (currentEntryId !== prevEntryId) {
+    setPrevEntryId(currentEntryId)
+    setError(null)
     if (entry) {
       setServings(entry.servings)
       setMealType(entry.meal_type)
@@ -35,19 +46,35 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
 
   if (!entry) return null
 
-  const baseCalories = entry.food ? Number(entry.calories) / entry.servings : 0
+  const baseCalories =
+    entry.servings > 0 ? Number(entry.calories) / entry.servings : 0
   const previewCals = Math.round(baseCalories * servings)
 
   // Use the food's serving_size for amount mode; meals fall back to servings stepper
   const servingSizeForInput = entry.food?.serving_size ?? null
 
+  async function handleSave() {
+    if (!entry || saving) return
+    setSaving(true)
+    setError(null)
+    const result = await onSave(entry.id, servings, mealType)
+    setSaving(false)
+    if (!result.ok && !result.isAuthLoss) {
+      setError(result.errorMessage ?? 'Unable to save changes. Please try again.')
+    }
+  }
+
   return (
-    <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
+    <Drawer open={open} onOpenChange={(o) => !o && !saving && onClose()}>
       <DrawerContent className="border-[#1e293b] bg-[#0f172a]">
         <DrawerHeader>
           <DrawerTitle className="text-[#f8fafc]">Edit Entry</DrawerTitle>
         </DrawerHeader>
         <div className="space-y-4 px-4 pb-8">
+          {error && (
+            <RequestErrorBanner message={error} onRetry={handleSave} retrying={saving} />
+          )}
+
           {/* Amount / servings */}
           <AmountInput
             servingSize={servingSizeForInput}
@@ -71,10 +98,11 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
           </Select>
 
           <Button
-            onClick={() => onSave(entry.id, servings, mealType)}
+            onClick={handleSave}
+            disabled={saving}
             className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb]"
           >
-            Save Changes
+            {saving ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>
       </DrawerContent>
