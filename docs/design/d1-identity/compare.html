@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fitness Mage — D1 identity comparison (synthetic data)</title>
+<!--
+  Design artifact for issue #19. Not application code: nothing here ships.
+  All food, nutrition and dates are synthetic.
+
+  URL parameters (also set by the toolbar):
+    dir    = astrolabe | fieldbook | hybrid
+    screen = today | log | edit | week
+    state  = typical | empty | first | above
+    view   = single | compare     (compare shows all three directions)
+    bare   = 1                    (hide toolbar and notes, for screenshots)
+
+  Layout follows the width of each app frame (container queries):
+  under 760px is the phone layout, 760px and up is the desktop layout.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d9dde3; color: #17202e; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #2f7df6; outline-offset: 2px; }
+
+  .toolbar { padding: 12px 16px; background: #fff; border-bottom: 1px solid #c4cad3; display: flex; flex-wrap: wrap; gap: 10px 20px; }
+  .toolbar fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+  .toolbar legend { float: left; font-size: 12px; font-weight: 700; margin-right: 6px; line-height: 32px; }
+  .toolbar button { min-height: 32px; padding: 0 10px; border: 1px solid #98a2b3; border-radius: 6px; background: #fff; font-size: 13px; }
+  .toolbar button[aria-pressed="true"] { background: #17202e; border-color: #17202e; color: #fff; }
+
+  .stage { display: grid; gap: 16px; padding: 16px; justify-content: center; grid-template-columns: minmax(0, 1248px); }
+  .stage.compare { grid-template-columns: repeat(3, minmax(0, 400px)); }
+  .frame h2 { margin: 0 0 6px; font-size: 13px; padding: 0 4px; }
+  @media (max-width: 999px) { .stage.compare { grid-template-columns: minmax(0, 400px); } }
+  @media (max-width: 599px) { .stage, .stage.compare { padding: 0; grid-template-columns: minmax(0, 1fr); } }
+  body.bare { background: none; }
+  body.bare .toolbar, body.bare .notes, body.bare .frame h2 { display: none; }
+  body.bare .stage { padding: 0; gap: 0; }
+  body.bare .stage.single { grid-template-columns: minmax(0, 1fr); }
+
+  /* ---------- directions ---------- */
+  .app { container: app / inline-size; position: relative; min-width: 0; }
+  .app[data-dir="astrolabe"], .app[data-dir="hybrid"] {
+    --bg: #0b1424; --surface: #131f37; --line: #2a3d60; --fg: #f4ecd9; --muted: #a9b7cf;
+    --accent: #f0c46c; --on-accent: #16213a; --over: #ffa65c; --p: #ff9d8f; --c: #8ec5ff; --f: #e5d36a;
+    --sky: #16294a; --forest: #06101d; --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --radius: 14px;
+  }
+  .app[data-dir="fieldbook"] {
+    --bg: #f6efdd; --surface: #fffaee; --line: #cfc4a6; --fg: #203a2d; --muted: #526258;
+    --accent: #1f5a42; --on-accent: #fff8e6; --over: #95470a; --p: #9c3328; --c: #1f5d86; --f: #735400;
+    --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; --radius: 4px;
+  }
+  .shell { background: var(--bg); color: var(--fg); display: flex; flex-direction: column; min-height: 780px; overflow: hidden; }
+  .app[data-dir="fieldbook"] .shell { background-image: repeating-linear-gradient(transparent 0 27px, rgb(120 100 60 / .09) 27px 28px); }
+
+  .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 14px 16px 8px; }
+  .wordmark { display: inline-flex; align-items: center; gap: 8px; font: 600 19px var(--display); letter-spacing: .01em; white-space: nowrap; }
+  .wordmark svg { color: var(--accent); flex: none; }
+  .date { color: var(--muted); font-size: 13px; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 4px 16px 20px; flex: 1; align-content: start; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  h1 { font: 600 22px var(--display); margin: 0; }
+  h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .fieldbook-h3 h3 { font: italic 600 16px var(--display); text-transform: none; letter-spacing: 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .over { color: var(--over); font-weight: 700; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line); background: var(--surface); }
+  .nav button { background: none; border: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font-size: 11px; padding: 0 2px; }
+  .nav button[aria-current="page"] { color: var(--accent); font-weight: 700; box-shadow: inset 0 3px 0 var(--accent); }
+  .nav .keys, .side-mark, .kbd { display: none; }
+
+  /* hero: astrolabe */
+  .sky { position: relative; margin: -4px -16px 0; padding: 8px 16px 0; background: linear-gradient(var(--bg), var(--sky)); }
+  .arc-wrap { position: relative; max-width: 330px; margin: 0 auto; }
+  .arc-wrap svg { display: block; width: 100%; height: auto; }
+  .arc-label { position: absolute; inset: 24% 0 auto; text-align: center; }
+  .arc-label strong { display: block; font: 600 38px/1.05 var(--display); }
+  .forest { display: block; width: calc(100% + 32px); margin: -18px -16px 0; height: 56px; color: var(--forest); position: relative; }
+  /* hero: fieldbook */
+  .plate { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 8px; align-items: center; border-top: 2px solid var(--fg); border-bottom: 1px solid var(--fg); padding: 12px 0; }
+  .plate strong { font: 600 36px/1.05 var(--display); }
+  .plate svg { width: 100%; height: 104px; color: var(--accent); }
+
+  .bar { height: 7px; border-radius: 9px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; transition: width .5s ease-out; }
+  .macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .macros div { font-size: 12px; }
+  .macros b { display: block; font-size: 14px; }
+
+  .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .btn { min-height: 44px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); padding: 6px 10px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .btn.quiet { background: none; }
+
+  /* usuals */
+  .usuals { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+  .usual { position: relative; text-align: left; min-height: 64px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 8px 30px 8px 10px; font-size: 13px; line-height: 1.3; }
+  .usual::after { content: "+"; position: absolute; right: 10px; top: 50%; translate: 0 -50%; color: var(--accent); font-size: 22px; }
+  .usual span { display: block; color: var(--muted); font-size: 12px; }
+  .app[data-dir="fieldbook"] .usual { box-shadow: 2px 3px 0 rgb(90 70 30 / .18); padding-top: 14px; }
+  .app[data-dir="fieldbook"] .usual::before { content: ""; position: absolute; top: -5px; left: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--p); box-shadow: 0 2px 2px rgb(0 0 0 / .3); }
+
+  /* lists */
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li { display: flex; align-items: stretch; gap: 4px; border-bottom: 1px solid var(--line); }
+  .list li:last-child { border-bottom: 0; }
+  .row { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; text-align: left; background: none; border: 0; padding: 10px 0; min-height: 52px; align-content: center; }
+  .row small { color: var(--muted); }
+  .row .k { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 13px; }
+  .row[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+  .plus { flex: none; width: 44px; background: none; border: 0; color: var(--accent); font-size: 22px; }
+  .tag { display: inline-block; border: 1px solid var(--line); border-radius: 9px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
+
+  .search { width: 100%; min-height: 48px; border-radius: var(--radius); border: 1px solid var(--muted); background: var(--surface); padding: 0 12px; font-size: 16px; }
+  .field { display: grid; gap: 4px; font-size: 13px; }
+  .field input, .field select { min-height: 44px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg); padding: 0 10px; min-width: 0; font-size: 16px; }
+  .stepper { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; text-align: center; gap: 8px; }
+  .stepper output { font: 600 24px var(--display); }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .empty { text-align: center; padding: 24px 12px; border: 1px dashed var(--muted); border-radius: var(--radius); }
+  .empty p { margin: 0 0 12px; }
+  .empty .actions { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+
+  /* week */
+  .chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .day { display: grid; grid-template-rows: 28px 150px auto; align-content: start; text-align: center; justify-items: center; gap: 4px; background: none; border: 0; padding: 0; font-size: 11px; min-width: 0; }
+  .day .col-bar { position: relative; width: 100%; max-width: 34px; height: 150px; border-bottom: 1px solid var(--muted); }
+  .day .col-bar i { position: absolute; bottom: 0; left: 0; right: 0; background: var(--accent); border-radius: 3px 3px 0 0; }
+  .day .col-bar i.o { background: repeating-linear-gradient(45deg, var(--over) 0 5px, transparent 5px 8px); }
+  .day .col-bar i.part { background: none; border: 2px dashed var(--accent); border-bottom: 0; }
+  .day .col-bar i.part.o { border-color: var(--over); }
+  .day .col-bar u { position: absolute; left: 0; right: 0; border-top: 2px dotted var(--fg); }
+  .ledger { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .ledger th, .ledger td { text-align: right; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+  .ledger th:first-child, .ledger td:first-child { text-align: left; }
+
+  .toast { position: sticky; bottom: 8px; margin: 0 12px 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; background: var(--fg); color: var(--bg); border-radius: var(--radius); animation: up .2s ease-out; z-index: 2; }
+  .toast button { min-height: 44px; padding: 0 14px; background: var(--bg); color: var(--fg); border: 0; border-radius: var(--radius); font-weight: 700; }
+  @keyframes up { from { translate: 0 8px; opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  /* phone: a preview the user opened comes first, standing in for a bottom sheet */
+  .col.lead { order: -1; }
+
+  /* ---------- desktop layout ---------- */
+  @container app (min-width: 760px) {
+    .col.lead { order: 0; }
+    .shell { display: grid; grid-template-columns: 208px minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+    .nav { grid-column: 1; grid-row: 1 / span 3; grid-template-columns: 1fr; align-content: start; border-top: 0; border-right: 1px solid var(--line); padding: 14px 10px; gap: 4px; }
+    .side-mark { display: flex; padding: 0 8px 18px; }
+    .nav button { flex-direction: row; justify-content: flex-start; gap: 10px; min-height: 44px; font-size: 14px; padding: 0 10px; border-radius: 8px; }
+    .nav button[aria-current="page"] { box-shadow: inset 3px 0 0 var(--accent); }
+    .nav .keys { display: inline; margin-left: auto; font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+    .kbd { display: block; }
+    .top { grid-column: 2; padding: 16px 28px 8px; justify-content: flex-end; }
+    .top .wordmark { display: none; }
+    .body { grid-column: 2; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px; padding: 4px 28px 28px; }
+    .sky { margin: 0; border-radius: var(--radius); padding: 16px 16px 0; overflow: hidden; }
+    .toast { grid-column: 2; justify-self: end; min-width: 340px; margin: 0 28px 16px; }
+  }
+
+  .notes { max-width: 1248px; margin: 0 auto; padding: 16px; }
+  .notes h2 { font-size: 16px; }
+  .marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .marks figure { margin: 0; background: #0b1424; color: #f4ecd9; border-radius: 10px; padding: 18px; min-width: 0; }
+  .marks figure.paper { background: #f6efdd; color: #203a2d; }
+  .marks figcaption { font-size: 12px; margin-top: 10px; }
+  .marks .wordmark { font: 600 22px "Iowan Old Style", Palatino, Georgia, serif; }
+</style>
+</head>
+<body>
+<div class="toolbar" id="toolbar"></div>
+<main class="stage single" id="stage"></main>
+<section class="notes" aria-labelledby="wm">
+  <h2 id="wm">Wordmark exploration (no tagline)</h2>
+  <div class="marks" id="marks"></div>
+  <p>Keyboard (desktop sketch): <kbd>t</kbd> Today · <kbd>/</kbd> or <kbd>l</kbd> Log and focus search · <kbd>w</kbd> Week · <kbd>1</kbd>–<kbd>3</kbd> log usual · <kbd>z</kbd> undo · <kbd>Esc</kbd> back. Single-key shortcuts are ignored while typing.</p>
+</section>
+
+<script>
+(() => {
+  "use strict";
+  const DIRS = { astrolabe: "Astrolabe", fieldbook: "Fieldbook", hybrid: "Hybrid (recommended)" };
+  const SCREENS = { today: "Today", log: "Log", edit: "Edit", week: "Week" };
+  const STATES = { typical: "Typical", empty: "Empty day", first: "First run", above: "Above target" };
+  const GOAL = { kcal: 2100, p: 140, c: 230, f: 70, water: 8 };
+
+  /* ----- synthetic sample day: Saturday, March 13 ----- */
+  const food = (name, serving, kcal, p, c, f) => ({ name, serving, kcal, p, c, f });
+  const OATS = food("Overnight oats", "1 jar", 420, 24, 55, 12);
+  const YOGURT = food("Greek yogurt cup", "170 g", 150, 17, 9, 4);
+  const COFFEE = food("Coffee with milk", "12 fl oz", 60, 3, 6, 2);
+  const BOWL = food("Chicken grain bowl", "1 bowl", 610, 46, 62, 18);
+  const APPLE = food("Apple", "1 medium", 95, 0, 25, 0);
+  const SALMON = food("Salmon, rice and greens", "1 plate", 780, 48, 70, 32);
+  const CHOC = food("Dark chocolate", "30 g", 170, 2, 13, 12);
+  const MIX = food("Trail mix", "60 g", 300, 8, 27, 19);
+  const USUALS = [OATS, YOGURT, COFFEE];
+  const CATALOG = [BOWL, APPLE, YOGURT, OATS, COFFEE, CHOC];
+  const DAY = [
+    { food: OATS, time: "07:40", tag: "Breakfast" },
+    { food: COFFEE, time: "07:45" },
+    { food: BOWL, time: "12:30", tag: "Lunch" },
+    { food: APPLE, time: "15:10" },
+  ];
+  const EXTRA = [
+    { food: SALMON, time: "18:45", tag: "Dinner" },
+    { food: CHOC, time: "20:10" },
+    { food: MIX, time: "21:00" },
+  ];
+  const WEEKDAYS = ["Mon 8", "Tue 9", "Wed 10", "Thu 11", "Fri 12", "Sat 13", "Sun 14"];
+  const PAST = { typical: [2040, 2210, 1980, null, 2060], above: [2340, 2510, 1980, null, 2290] };
+
+  const q = new URLSearchParams(location.search);
+  const pick = (key, set, dflt) => (Object.hasOwn(set, q.get(key)) ? q.get(key) : dflt);
+  const ui = {
+    dir: pick("dir", DIRS, "hybrid"),
+    screen: pick("screen", SCREENS, "today"),
+    state: pick("state", STATES, "typical"),
+    view: q.get("view") === "compare" ? "compare" : "single",
+    bare: q.get("bare") === "1",
+  };
+  let data;
+  const reset = () => {
+    const blank = ui.state === "empty" || ui.state === "first";
+    const entries = blank ? [] : ui.state === "above" ? [...DAY, ...EXTRA] : DAY;
+    data = {
+      entries: entries.map((e, i) => ({ ...e, id: i + 1, servings: 1 })),
+      water: blank ? 0 : 4,
+      nextId: 100,
+      query: ui.state === "first" ? "dragonfruit jam" : "",
+      selected: ui.state === "first" ? null : YOGURT,
+      preview: 1,
+      mode: null,
+      editing: blank ? null : 3,
+      draft: null,
+      toast: null,
+    };
+  };
+  reset();
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const n = (v) => Math.round(v).toLocaleString("en-US");
+  const label = (f) => `${f.name} (${f.serving})`;
+  const sum = (key) => data.entries.reduce((t, e) => t + e.food[key] * e.servings, 0);
+  const vsGoal = (v, goal, unit) => v > goal
+    ? `<span class="over">▲ ${n(v - goal)}${unit} above target</span>`
+    : `${n(goal - v)}${unit} left`;
+
+  /* ----- original artwork ----- */
+  const MARKS = {
+    ring: '<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="13" cy="13" r="10.5" stroke-width="1.4"/><ellipse cx="13" cy="13" rx="10.5" ry="4.2" transform="rotate(-32 13 13)" stroke-width="1"/><path d="M13 6.5l1.7 4.8 4.8 1.7-4.8 1.7-1.7 4.8-1.7-4.8-4.8-1.7 4.8-1.7z" fill="currentColor" stroke="none"/></svg>',
+    leaf: '<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 22C5 10 11 4 22 4c0 11-6 17-17 18zM5 22L17 9M10 17v-5M10 17h5"/></svg>',
+  };
+  const wordmark = (dir, cls = "") => `<span class="wordmark ${cls}">${MARKS[dir === "fieldbook" ? "leaf" : "ring"]}Fitness Mage</span>`;
+
+  function forest() {
+    let d = "M0 60";
+    for (let i = 0; i <= 24; i++) {
+      const x = i * 15, h = 14 + ((i * 37) % 29);
+      d += ` L${x} 52 L${x + 3} ${52 - h * .45} L${x + 2} ${52 - h * .45} L${x + 7} ${52 - h} L${x + 12} ${52 - h * .45} L${x + 11} ${52 - h * .45} L${x + 14} 52`;
+    }
+    return `<svg class="forest" viewBox="0 0 374 60" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="${d} L374 60 Z"/></svg>`;
+  }
+
+  const BOTANICAL = (() => {
+    let leaves = "";
+    for (let i = 0; i < 6; i++) {
+      const y = 100 - i * 15, w = 26 - i * 3;
+      leaves += `<path d="M38 ${y}q${-w * .6} -14 ${-w} -8q${w * .3} 14 ${w} 8zM38 ${y - 6}q${w * .6} -14 ${w} -8q${-w * .3} 14 ${-w} 8z"/>`;
+    }
+    return `<svg viewBox="0 0 76 112" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M38 112C40 80 36 40 38 6"/>${leaves}<circle cx="38" cy="7" r="3"/></svg>`;
+  })();
+
+  function arc(kcal) {
+    const frac = Math.min(kcal / GOAL.kcal, 1), over = kcal > GOAL.kcal;
+    const pt = (t, r) => { const a = Math.PI * (1 - t); return [150 + r * Math.cos(a), 150 - r * Math.sin(a)]; };
+    const path = (t, r = 126) => { const [x, y] = pt(t, r); return `M${150 - r} 150 A${r} ${r} 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`; };
+    let ticks = "";
+    for (let i = 0; i <= 24; i++) {
+      const [x1, y1] = pt(i / 24, 137), [x2, y2] = pt(i / 24, i % 6 ? 141 : 145);
+      ticks += `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    }
+    const [sx, sy] = pt(frac, 126);
+    const color = over ? "var(--over)" : "var(--accent)";
+    return `<svg viewBox="0 0 300 158" role="progressbar" aria-label="Calories" aria-valuemin="0" aria-valuemax="${GOAL.kcal}" aria-valuenow="${Math.round(Math.min(kcal, GOAL.kcal))}" aria-valuetext="${n(kcal)} of ${n(GOAL.kcal)} calories">
+      <path d="${ticks}" stroke="var(--muted)" stroke-width="1" fill="none" opacity=".7"/>
+      <path d="${path(1)}" stroke="var(--line)" stroke-width="9" fill="none" stroke-linecap="round"/>
+      ${frac ? `<path d="${path(frac)}" stroke="${color}" stroke-width="9" fill="none" stroke-linecap="round"/>` : ""}
+      <path transform="translate(${sx.toFixed(1)} ${sy.toFixed(1)})" fill="${color}" stroke="var(--bg)" stroke-width="1.5" d="M0-13L3.4-3.4 13 0 3.4 3.4 0 13-3.4 3.4-13 0-3.4-3.4z"/>
+      ${over ? `<path d="${path(Math.min((kcal - GOAL.kcal) / GOAL.kcal, 1), 112)}" stroke="var(--over)" stroke-width="3" stroke-dasharray="5 4" fill="none"/>` : ""}
+    </svg>`;
+  }
+
+  /* ----- shared pieces ----- */
+  const macros = () => `<div class="macros">${[["Protein", "p"], ["Carbs", "c"], ["Fat", "f"]].map(([name, k]) => {
+    const v = sum(k), over = v > GOAL[k];
+    return `<div>${name}<b class="num ${over ? "over" : ""}">${over ? "▲ " : ""}${n(v)} / ${GOAL[k]}&nbsp;g</b>
+      <div class="bar" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="${GOAL[k]}" aria-valuenow="${Math.round(Math.min(v, GOAL[k]))}" aria-valuetext="${n(v)} of ${GOAL[k]} grams"><i style="width:${Math.min(100, v / GOAL[k] * 100)}%;background:var(--${over ? "over" : k})"></i></div></div>`;
+  }).join("")}</div>`;
+
+  const water = () => `<button class="btn" data-act="water" aria-label="Add one glass of water, ${data.water} of ${GOAL.water} logged">+ Water <span class="num muted">${data.water}/${GOAL.water}</span></button>`;
+
+  const usuals = (title = "Usuals") => ui.state === "first"
+    ? `<section><h3>${title}</h3><div class="empty muted">No usuals yet. Pin a food or meal after you log it, and it appears here as a one-tap button.</div></section>`
+    : `<section><h3>${title} · one tap logs</h3><div class="usuals">${USUALS.map((f, i) =>
+      `<button class="usual" data-act="usual" data-i="${i}">${esc(f.name)}<span>${f.serving} · ${f.kcal} kcal</span></button>`).join("")}</div></section>`;
+
+  function timeline() {
+    if (!data.entries.length) {
+      return `<section><h3>Timeline</h3><div class="empty"><p>Nothing logged yet today.</p><div class="actions">
+        <button class="btn primary" data-go="log">Search foods</button><button class="btn" data-act="scan">Scan barcode</button></div></div></section>`;
+    }
+    return `<section><h3>Timeline</h3><ul class="list">${data.entries.map((e) => `<li>
+      <button class="row" data-act="edit" data-id="${e.id}"><span>${esc(label(e.food))}${e.servings !== 1 ? ` × ${e.servings}` : ""}</span>
+      <small class="num">${e.time}${e.tag ? `<span class="tag">${e.tag}</span>` : ""}</small><span class="k num">${n(e.food.kcal * e.servings)} kcal</span></button></li>`).join("")}</ul></section>`;
+  }
+
+  /* ----- Today ----- */
+  function today(dir) {
+    const kcal = sum("kcal");
+    const hero = dir === "fieldbook"
+      ? `<div class="plate"><div><h1>Today</h1><strong class="num">${n(kcal)}</strong> <span class="muted">of ${n(GOAL.kcal)} kcal</span><div>${vsGoal(kcal, GOAL.kcal, " kcal")}</div></div>${BOTANICAL}</div>`
+      : `<div class="sky"><h1>Today</h1><div class="arc-wrap">${arc(kcal)}<div class="arc-label"><strong class="num">${n(kcal)}</strong><span class="muted">of ${n(GOAL.kcal)} kcal</span><div>${vsGoal(kcal, GOAL.kcal, " kcal")}</div></div></div>${forest()}</div>`;
+    const actions = `<div class="actions"><button class="btn primary" data-go="log">Search</button><button class="btn" data-act="scan">Scan</button>${water()}</div>`;
+    const summary = `${hero}${macros()}`;
+    // Direction difference: what sits between the summary and the timeline.
+    if (dir === "fieldbook") return [`${summary}${usuals("Pinned usuals")}${actions}`, timeline()];
+    if (dir === "hybrid") return [`${summary}${usuals()}${actions}`, timeline()];
+    return [`${summary}${actions}`, timeline()];
+  }
+
+  /* ----- Log ----- */
+  function previewPanel() {
+    if (data.mode === "custom") {
+      return `<form class="card stack" aria-label="Custom food"><b>Custom food</b><div class="muted">Serving defaults to 1 serving.</div>${["Name", "Calories", "Protein (g)", "Carbs (g)", "Fat (g)"].map((t, i) =>
+        `<label class="field">${t}<input name="f${i}" ${i ? 'inputmode="decimal"' : "data-name"}></label>`).join("")}<button type="button" class="btn primary" data-act="create">Create and log</button></form>`;
+    }
+    const f = data.selected;
+    if (!f) return `<div class="card empty"><p class="muted">Choose a food to adjust the serving and see the day after adding it.</p></div>`;
+    const after = sum("kcal") + f.kcal * data.preview;
+    return `<div class="card stack" aria-label="Serving preview"><div>${data.mode === "scan" ? '<div class="muted">Scanned barcode (simulated)</div>' : ""}<b>${esc(label(f))}</b><div class="muted num">${n(f.kcal * data.preview)} kcal · P ${n(f.p * data.preview)} g · C ${n(f.c * data.preview)} g · F ${n(f.f * data.preview)} g</div></div>
+      <div class="stepper"><button class="btn" data-act="less" aria-label="Fewer servings">−</button><output>${data.preview} × ${f.serving}</output><button class="btn" data-act="more" aria-label="More servings">+</button></div>
+      <div class="num">Day after adding: <b>${n(after)} kcal</b> · ${vsGoal(after, GOAL.kcal, " kcal")}</div>
+      <button class="btn primary" data-act="add">Add to Today</button></div>`;
+  }
+
+  function log(dir) {
+    const first = ui.state === "first";
+    const query = data.query.trim().toLowerCase();
+    const results = (query ? CATALOG : first ? [] : ui.state === "empty" ? CATALOG.slice(0, 3) : CATALOG.slice(0, 4))
+      .filter((f) => f.name.toLowerCase().includes(query));
+    let list;
+    if (query && !results.length) {
+      list = `<div class="empty"><p>No results for “${esc(data.query)}”.</p><div class="actions"><button class="btn primary" data-act="custom">Create custom food</button><button class="btn" data-act="scan">Scan barcode</button></div></div>`;
+    } else if (!results.length) {
+      list = `<div class="empty muted">Foods you log will appear here.</div>`;
+    } else {
+      list = `<ul class="list">${results.map((f) => `<li><button class="row" data-act="select" data-i="${CATALOG.indexOf(f)}" aria-selected="${data.selected === f}">
+        <span>${esc(label(f))}</span><small class="num">${f.kcal} kcal · P ${f.p} g</small></button>
+        ${dir === "astrolabe" ? "" : `<button class="plus" data-act="quick" data-i="${CATALOG.indexOf(f)}" aria-label="Log ${esc(label(f))} now">+</button>`}</li>`).join("")}</ul>`;
+    }
+    const search = `<h1>Log</h1><input class="search" type="search" data-search aria-label="Search foods" placeholder="Search foods or brands" value="${esc(data.query)}">
+      <div class="actions"><button class="btn" data-act="scan">Scan</button><button class="btn" data-act="custom">Custom food</button>${water()}</div>`;
+    const results_ = `<section><h3>${query ? "Results" : "Recent"}</h3>${list}</section>`;
+    const art = dir === "fieldbook" ? `<div class="plate"><div class="muted">Specimens from your kitchen: pinned first, recent after.</div>${BOTANICAL}</div>` : "";
+    if (dir === "fieldbook") return [`${search}${usuals("Pinned usuals")}${results_}`, `${previewPanel()}${art}`];
+    if (dir === "hybrid") return [`${search}${usuals()}${results_}`, previewPanel()];
+    return [`${search}${results_}`, previewPanel()];
+  }
+
+  /* ----- Edit ----- */
+  function edit() {
+    const entry = data.entries.find((e) => e.id === data.editing);
+    if (!entry) {
+      return [`<h1>Edit entry</h1><div class="empty"><p>There is no entry to edit. It may have been removed, or nothing is logged yet.</p><button class="btn primary" data-go="today">Back to Today</button></div>`, ""];
+    }
+    if (!data.draft || data.draft.id !== entry.id) data.draft = { id: entry.id, servings: entry.servings, tag: entry.tag || "" };
+    const d = data.draft, f = entry.food;
+    const after = sum("kcal") + f.kcal * (d.servings - entry.servings);
+    const form = `<h1>Edit entry</h1><div class="card stack"><div><b>${esc(label(f))}</b><div class="muted num">${n(f.kcal * d.servings)} kcal · P ${n(f.p * d.servings)} g · C ${n(f.c * d.servings)} g · F ${n(f.f * d.servings)} g</div></div>
+      <div class="stepper"><button class="btn" data-act="dless" aria-label="Fewer servings">−</button><output>${d.servings} × ${f.serving}</output><button class="btn" data-act="dmore" aria-label="More servings">+</button></div>
+      <label class="field">Time eaten<input type="time" value="${entry.time}"></label>
+      <label class="field">Meal tag (optional)<select data-tag>${["", "Breakfast", "Lunch", "Dinner", "Snack"].map((t) => `<option value="${t}" ${t === d.tag ? "selected" : ""}>${t || "No tag"}</option>`).join("")}</select></label>
+      <div class="num">Day after saving: <b>${n(after)} kcal</b> · ${vsGoal(after, GOAL.kcal, " kcal")}</div>
+      <button class="btn primary" data-act="save">Save changes</button>
+      <button class="btn quiet" data-act="delete">Delete entry</button></div>`;
+    return [form, `<div>${timeline()}</div>`];
+  }
+
+  /* ----- Week ----- */
+  function week(dir) {
+    const blank = ui.state === "empty" || ui.state === "first";
+    const past = blank ? [null, null, null, null, null] : PAST[ui.state];
+    const todayKcal = sum("kcal") || null;
+    const days = WEEKDAYS.map((name, i) => ({ name, kcal: i < 5 ? past[i] : i === 5 ? todayKcal : null, today: i === 5, future: i > 5 }));
+    const done = days.filter((d, i) => i < 5 && d.kcal);
+    if (!done.length && !todayKcal) {
+      return [`<h1>Week</h1><p class="muted">Mar 8 – 14</p><div class="empty"><p>Nothing logged this week. Days without entries are never counted as zero.</p><button class="btn primary" data-go="log">Log food</button></div>`, ""];
+    }
+    const avg = done.length ? done.reduce((t, d) => t + d.kcal, 0) / done.length : 0;
+    const above = done.filter((d) => d.kcal > GOAL.kcal).length;
+    const max = 2800;
+    const head = `<h1>Week</h1><div class="card"><div class="muted">Mar 8 – 14 · average of ${done.length} completed logged days</div><strong class="num">${n(avg)} kcal</strong> · ${avg > GOAL.kcal ? `<span class="over">▲ ${n(avg - GOAL.kcal)} above target</span>` : `${n(GOAL.kcal - avg)} under target`}<div class="muted">${above} of ${done.length} above the ${n(GOAL.kcal)} kcal target. Today is still in progress.</div></div>`;
+    const status = (d) => d.future ? "Upcoming" : !d.kcal ? "Not logged" : d.kcal > GOAL.kcal ? `▲ ${n(d.kcal - GOAL.kcal)} above` : d.today ? "In progress" : "Within target";
+    const chart = `<div class="card"><div class="chart">${days.map((d) => `<button class="day" data-go="${d.today ? "today" : "week"}" aria-label="${d.name}: ${d.kcal ? n(d.kcal) + " kcal, " : ""}${status(d)}">
+      <span class="num ${d.kcal > GOAL.kcal ? "over" : ""}" style="align-self:end;line-height:1.2">${d.kcal ? (d.kcal > GOAL.kcal ? "▲<br>" : "") + d.kcal : "—"}</span>
+      <span class="col-bar">${d.kcal ? `<i class="${d.kcal > GOAL.kcal ? "o" : ""} ${d.today ? "part" : ""}" style="height:${Math.min(100, d.kcal / max * 100)}%"></i>` : ""}<u style="bottom:${GOAL.kcal / max * 100}%"></u></span>
+      <span>${d.name.split(" ")[0]}<br>${d.name.split(" ")[1]}</span></button>`).join("")}</div><div class="muted">Dotted line: target · dashed bar: today · striped: above target</div></div>`;
+    const ledger = `<table class="ledger"><thead><tr><th>Day</th><th>kcal</th><th>Status</th></tr></thead><tbody>${days.map((d) =>
+      `<tr><td>${d.name}</td><td class="num">${d.kcal ? n(d.kcal) : "—"}</td><td class="${d.kcal > GOAL.kcal ? "over" : ""}">${status(d)}</td></tr>`).join("")}</tbody></table>`;
+    if (dir === "fieldbook") return [`${head}${ledger}`, `<div class="plate"><div class="muted">A page per week, read like a field log.</div>${BOTANICAL}</div>`];
+    if (dir === "astrolabe") return [`${head}`, chart];
+    return [`${head}${chart}`, ledger];
+  }
+
+  /* ----- shell ----- */
+  const ICONS = { today: "M4 17a8 8 0 0 1 16 0M3 20h18M12 4v3", log: "M12 5v14M5 12h14", week: "M5 20v-8M10 20V5M15 20v-6M20 20V9", library: "M5 4h4v16H5zM11 4h4v16h-4zM17 5l3 15", settings: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4" };
+  const KEYS = { today: "t", log: "/", week: "w", library: "y", settings: "," };
+  const nav = (dir) => `<nav class="nav" aria-label="Main">${wordmark(dir, "side-mark")}${["today", "log", "week", "library", "settings"].map((id) => {
+    const current = ui.screen === id || (ui.screen === "edit" && id === "today");
+    const name = id[0].toUpperCase() + id.slice(1);
+    return `<button data-go="${id}" ${current ? 'aria-current="page"' : ""}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="${ICONS[id]}"/></svg>${name}<span class="keys" aria-hidden="true">${KEYS[id]}</span></button>`;
+  }).join("")}</nav>`;
+
+  function shell(dir) {
+    const screens = { today, log, edit, week };
+    const [a, b] = screens[ui.screen] ? screens[ui.screen](dir)
+      : [`<h1>${ui.screen === "library" ? "Library" : "Settings"}</h1><div class="empty muted">Named in navigation; its screen is outside this comparison.</div>`, ""];
+    return `<div class="shell ${dir === "fieldbook" ? "fieldbook-h3" : ""}">
+      <header class="top">${wordmark(dir)}<span class="date">Sat, Mar 13</span></header>
+      <div class="body"><div class="col">${a}</div><div class="col ${ui.screen === "log" && data.mode ? "lead" : ""}">${b}</div></div>
+      ${data.toast ? `<div class="toast" role="status"><span>${esc(data.toast.text)}</span><button data-act="undo">Undo</button></div>` : ""}
+      ${nav(dir)}</div>`;
+  }
+
+  /* ----- render and events ----- */
+  function syncUrl() {
+    const p = new URLSearchParams({ dir: ui.dir, screen: SCREENS[ui.screen] ? ui.screen : "today", state: ui.state, view: ui.view });
+    if (ui.bare) p.set("bare", "1");
+    try { history.replaceState(null, "", "?" + p); } catch { /* sandboxed previews disallow this */ }
+  }
+
+  function render() {
+    document.body.classList.toggle("bare", ui.bare);
+    const group = (key, legend, options) => `<fieldset><legend>${legend}</legend>${Object.entries(options).map(([v, t]) =>
+      `<button type="button" data-set="${key}" data-v="${v}" aria-pressed="${ui[key] === v}">${t}</button>`).join("")}</fieldset>`;
+    document.getElementById("toolbar").innerHTML = group("dir", "Direction", DIRS) + group("screen", "Screen", SCREENS) + group("state", "State", STATES) + group("view", "View", { single: "Single", compare: "Compare all" });
+    const dirs = ui.view === "compare" ? Object.keys(DIRS) : [ui.dir];
+    const stage = document.getElementById("stage");
+    stage.className = `stage ${ui.view}`;
+    stage.innerHTML = dirs.map((d) => `<article class="frame"><h2>${DIRS[d]}</h2><div class="app" data-dir="${d}">${shell(d)}</div></article>`).join("");
+    syncUrl();
+  }
+
+  function add(f, servings = 1) {
+    const id = data.nextId++;
+    const prior = data.entries;
+    data.entries = [...prior, { id, food: f, servings, time: "now" }];
+    data.toast = { text: `Added ${label(f)}`, undo: () => { data.entries = data.entries.filter((e) => e.id !== id); } };
+  }
+
+  const acts = {
+    water: () => { data.water++; data.toast = { text: "Added 1 glass of water", undo: () => { data.water--; } }; },
+    usual: (el) => add(USUALS[el.dataset.i]),
+    quick: (el) => add(CATALOG[el.dataset.i]),
+    select: (el) => { data.selected = CATALOG[el.dataset.i]; data.preview = 1; data.mode = "select"; },
+    less: () => { data.preview = Math.max(.5, data.preview - .5); },
+    more: () => { data.preview += .5; },
+    add: () => { add(data.selected, data.preview); data.mode = null; ui.screen = "today"; },
+    create: (el) => {
+      const [name, kcal, p, c, f] = [...el.closest("form").querySelectorAll("input")].map((input) => input.value.trim());
+      add(food(name || "Custom food", "1 serving", Number(kcal) || 0, Number(p) || 0, Number(c) || 0, Number(f) || 0));
+      data.mode = null; ui.screen = "today";
+    },
+    edit: (el) => { data.editing = Number(el.dataset.id); data.draft = null; ui.screen = "edit"; },
+    dless: () => { data.draft.servings = Math.max(.5, data.draft.servings - .5); },
+    dmore: () => { data.draft.servings += .5; },
+    save: () => {
+      const { id, servings, tag } = data.draft, before = data.entries;
+      data.entries = before.map((e) => (e.id === id ? { ...e, servings, tag } : e));
+      data.toast = { text: "Saved", undo: () => { data.entries = before; data.draft = null; } };
+      ui.screen = "today";
+    },
+    delete: () => {
+      const before = data.entries, gone = before.find((e) => e.id === data.editing);
+      data.entries = before.filter((e) => e !== gone);
+      data.toast = { text: `Removed ${label(gone.food)}`, undo: () => { data.entries = before; } };
+      ui.screen = "today";
+    },
+    undo: () => { if (data.toast) { data.toast.undo(); data.toast = null; } },
+    scan: () => { data.selected = YOGURT; data.preview = 1; data.mode = "scan"; data.query = ""; ui.screen = "log"; data.toast = null; },
+    custom: () => { data.mode = "custom"; ui.screen = "log"; data.toast = null; },
+  };
+
+  document.addEventListener("click", (ev) => {
+    const el = ev.target.closest("[data-set],[data-go],[data-act]");
+    if (!el) return;
+    if (el.dataset.set) { ui[el.dataset.set] = el.dataset.v; if (el.dataset.set === "state") reset(); }
+    else if (el.dataset.go) { ui.screen = el.dataset.go; data.draft = null; data.mode = null; }
+    else acts[el.dataset.act](el);
+    render();
+    if (el.dataset.act === "custom") document.querySelector("[data-name]")?.focus();
+  });
+  document.addEventListener("submit", (ev) => ev.preventDefault());
+  document.addEventListener("change", (ev) => { if (ev.target.matches?.("[data-tag]")) data.draft.tag = ev.target.value; });
+  document.addEventListener("input", (ev) => {
+    if (!ev.target.matches?.("[data-search]")) return;
+    const frame = [...document.querySelectorAll("[data-search]")].indexOf(ev.target);
+    const caret = ev.target.selectionStart;
+    data.query = ev.target.value;
+    render();
+    const next = document.querySelectorAll("[data-search]")[frame];
+    next.focus();
+    next.setSelectionRange?.(caret, caret);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === "Escape") { ui.screen = "today"; data.draft = null; render(); return; }
+    if (ev.target.matches?.("input,select,textarea")) return;
+    const go = { t: "today", l: "log", "/": "log", w: "week", y: "library", ",": "settings" }[ev.key];
+    if (go) ui.screen = go;
+    else if (ev.key === "z") acts.undo();
+    else if (["1", "2", "3"].includes(ev.key) && ui.state !== "first") add(USUALS[ev.key - 1]);
+    else return;
+    ev.preventDefault();
+    render();
+    if (go === "log") document.querySelector("[data-search]")?.focus();
+  });
+
+  document.getElementById("marks").innerHTML = [
+    ["", wordmark("hybrid"), "A · Ring and star, serif. Recommended: reads at favicon size and matches the progress arc."],
+    ["paper", wordmark("fieldbook"), "B · Pressed leaf, serif. Fits Fieldbook; weaker as a distinct app mark."],
+    ["", '<span class="wordmark" style="letter-spacing:.14em;text-transform:uppercase;font-size:18px">Fitness Mage</span>', "C · Type only. Quietest, but gives the installed app no symbol."],
+  ].map(([cls, art, text]) => `<figure class="${cls}">${art}<figcaption>${text}</figcaption></figure>`).join("");
+
+  render();
+
+  // Layout self-check: reports anything wider than the viewport.
+  const wide = [...document.querySelectorAll("#stage *, .notes *")].filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + .5 && !el.closest("svg"));
+  console.log(`layout-check width=${document.documentElement.clientWidth} scrollWidth=${document.documentElement.scrollWidth} overflowing=${wide.length}${wide.length ? " first=" + (wide[0].className || wide[0].tagName) : ""}`);
+})();
+</script>
+</body>
+</html>
