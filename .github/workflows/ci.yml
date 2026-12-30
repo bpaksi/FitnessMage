@@ -64,3 +64,33 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: 1
       - run: pnpm build-storybook
+
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.29.1 # keep in step with packageManager in package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # A throwaway local stack with only the services the app uses. No real secrets.
+      - run: pnpm db:start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor
+      - run: pnpm test:e2e
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+      # Only the sanitized copies. Never upload test-results/.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-failure
+          path: e2e-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7

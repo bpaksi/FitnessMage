@@ -12,6 +12,9 @@
 
 # testing
 /coverage
+/test-results/
+/e2e-artifacts/
+/.e2e-secrets/
 
 # next.js
 /.next/

@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "precommit": "pnpm db:typegen && pnpm lint && pnpm typecheck && pnpm build",
     "db:start": "supabase start",
@@ -56,6 +57,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@storybook/addon-a11y": "^11.1.2",
     "@storybook/addon-docs": "^11.1.2",
     "@storybook/nextjs-vite": "^11.1.2",
@@ -72,6 +74,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "eslint-plugin-storybook": "^11.1.2",
+    "fflate": "^0.8.4",
     "jsdom": "^27.4.0",
     "prettier": "^3.8.1",
     "shadcn": "^3.8.4",
