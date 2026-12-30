@@ -35,8 +35,8 @@ export function SideNav() {
     <aside className="flex w-56 shrink-0 flex-col border-r border-[#1e293b] bg-[#020817]">
       {/* Logo */}
       <div className="px-5 py-5">
-        <Link href="/foods" className="text-lg font-light tracking-tight text-[#f8fafc]">
-          Fitness<span className="font-medium text-[#3b82f6]"> Mage</span>
+        <Link href="/foods" className="block">
+          <BrandWordmark width={160} />
         </Link>
       </div>
 
@@ -107,11 +107,6 @@ export function SideNav() {
             )
           })
         )}
-
-        {/* Logo */}
-        <div className="mt-6 flex justify-center">
-          <BrandWordmark width={160} className="opacity-60" />
-        </div>
       </nav>
 
       {/* Sign Out */}
