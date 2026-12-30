@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { DIET_PRESETS } from '@/lib/constants/diet-presets'
-import { calculatePersonalizedGoals } from '@/lib/utils/goal-calculator'
+import { CALORIES_PER_LB, calculatePersonalizedGoals, toLbs } from '@/lib/utils/goal-calculator'
 import type { BiologicalSex } from '@/lib/types/calculator'
 import type { MacroGoals, Units } from '@/lib/types/settings'
 
@@ -35,9 +35,24 @@ export function MacroCalculatorSection({ units, onApply, onUnitsChange }: MacroC
   const activePhilosophy = preset.philosophy
 
   const results = useMemo(
-    () => calculatePersonalizedGoals(weight, units, sex, preset.ratio),
-    [weight, units, sex, preset.ratio]
+    () => calculatePersonalizedGoals(weight, units, sex, preset.ratio, preset.proteinPerLb),
+    [weight, units, sex, preset]
   )
+
+  const lbs = toLbs(weight, units)
+  const cal = results.calories.toLocaleString('en-US')
+  const percent = (share: number) => `${Math.round(share * 100)}%`
+  const formulas = [
+    ['Calories', `${lbs} lbs × ${CALORIES_PER_LB[sex]} = ${cal}`],
+    [
+      'Protein',
+      preset.proteinPerLb === undefined
+        ? `${cal} × ${percent(preset.ratio.protein)} ÷ 4 = ${results.protein}g`
+        : `${lbs} lbs × ${preset.proteinPerLb}g = ${results.protein}g`,
+    ],
+    ['Carbs', `${cal} × ${percent(preset.ratio.carbs)} ÷ 4 = ${results.carbs}g`],
+    ['Fat', `(${cal} − ${results.protein} × 4 − ${results.carbs} × 4) ÷ 9 = ${results.fat}g`],
+  ]
 
   async function changeUnits(next: Units) {
     if (next === units || savingUnits) return
@@ -151,6 +166,22 @@ export function MacroCalculatorSection({ units, onApply, onUnitsChange }: MacroC
             </div>
           </div>
         </div>
+
+        <section aria-label="Formulas" className="space-y-2 rounded-lg border border-border bg-background p-3">
+          <h3 className="text-xs font-medium text-muted-foreground">How {preset.name} is calculated</h3>
+          <dl className="space-y-1 text-xs">
+            {formulas.map(([label, formula]) => (
+              <div key={label} className="flex gap-3">
+                <dt className="w-16 shrink-0 text-muted-foreground">{label}</dt>
+                <dd className="tabular-nums text-foreground">{formula}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs text-muted-foreground">
+            Calories are an estimate for a moderately active day. Protein and carbs have 4 calories per gram, fat has 9.
+            {units === 'metric' && ` ${weight} kg is converted to ${lbs} lbs.`}
+          </p>
+        </section>
 
         <Button
           onClick={() => onApply(results)}
