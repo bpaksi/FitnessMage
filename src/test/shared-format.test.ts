@@ -54,18 +54,6 @@ describe('percentOfTarget with tenths', () => {
   })
 })
 
-
-describe('percentOfTarget with tenths', () => {
-  it.each([
-    [9.2, 20, 46],
-    [18.9, 70, 27],
-    [71.4, 70, 102],
-    [2.3, 230, 1],
-  ])('shows %d of %d as %d%%', (current, target, percent) => {
-    expect(percentOfTarget(current, target)).toBe(percent)
-  })
-})
-
 describe('summarizeDays average', () => {
   it('keeps the tenth that puts it above target', () => {
     expect(summarizeDays([{ label: 'Mon', value: 70.4 }], 70, 'g')).toContain('Average 70.4g')
