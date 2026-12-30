@@ -13,6 +13,8 @@ import type { Food } from '@/lib/types/food'
 
 interface FoodPickerProps {
   onSelect: (food: Food) => void
+  /** A manually entered food is being created and is about to be selected. */
+  onSavingChange?: (saving: boolean) => void
 }
 
 function FoodResultItem({ food, onSelect }: { food: Food; onSelect: (food: Food) => void }) {
@@ -133,7 +135,7 @@ function RecentPanel({ onSelect }: { onSelect: (food: Food) => void }) {
   )
 }
 
-function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
+function ManualPanel({ onSelect, onSavingChange }: FoodPickerProps) {
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
     name: '',
@@ -157,6 +159,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
     }
 
     setSaving(true)
+    onSavingChange?.(true)
     try {
       const res = await fetch('/api/foods', {
         method: 'POST',
@@ -182,6 +185,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
       onSelect(food)
     } finally {
       setSaving(false)
+      onSavingChange?.(false)
     }
   }
 
@@ -266,7 +270,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
   )
 }
 
-export function FoodPicker({ onSelect }: FoodPickerProps) {
+export function FoodPicker({ onSelect, onSavingChange }: FoodPickerProps) {
   const [tab, setTab] = useState('search')
 
   return (
@@ -296,7 +300,7 @@ export function FoodPicker({ onSelect }: FoodPickerProps) {
         <RecentPanel onSelect={onSelect} />
       </TabsContent>
       <TabsContent value="manual" className="mt-3">
-        <ManualPanel onSelect={onSelect} />
+        <ManualPanel onSelect={onSelect} onSavingChange={onSavingChange} />
       </TabsContent>
     </Tabs>
   )

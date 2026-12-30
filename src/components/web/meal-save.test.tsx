@@ -143,6 +143,49 @@ describe('adding an external search result', () => {
     expect((update() as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('accepts a pick in a new editor while an abandoned one is still storing', async () => {
+    writes.push(new Promise<Response>(() => {}))
+    await pickPreview()
+    fireEvent.click(screen.getByRole('button', { name: 'Saved Meals' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Porridge' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add Food' }))
+    fireEvent.change(screen.getByPlaceholderText('Search by name or brand...'), {
+      target: { value: 'kefir' },
+    })
+    writes.push(Response.json({ ...food, id: 'kefir', name: 'Kefir' }, { status: 201 }))
+    fireEvent.click(await screen.findByRole('button', { name: /Kefir/ }))
+
+    await screen.findByText('Kefir (40 g)')
+  })
+
+  it.each([
+    ['cannot save the meal while a manual food is being created', 'Edit: Porridge'],
+    ['stays on the list when a manual food is created late', 'Saved Meals'],
+  ])('%s', async (_label, breadcrumb) => {
+    let answer!: (res: Response) => void
+    writes.push(new Promise<Response>((resolve) => (answer = resolve)))
+    await editMeal()
+    fireEvent.click(screen.getByRole('button', { name: 'Add Food' }))
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Manual' }), { button: 0 })
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Jam' } })
+    fireEvent.change(screen.getByLabelText('Serving Size'), { target: { value: '20 g' } })
+    fireEvent.click(screen.getByRole('button', { name: /Create & Add/ }))
+    fireEvent.click(screen.getByRole('button', { name: breadcrumb }))
+
+    if (breadcrumb === 'Edit: Porridge') {
+      const waiting = screen.getByRole('button', { name: 'Adding food...' }) as HTMLButtonElement
+      expect(waiting.disabled).toBe(true)
+    }
+    answer(Response.json({ ...food, id: 'jam', name: 'Jam' }, { status: 201 }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    if (breadcrumb === 'Saved Meals') {
+      expect(screen.getByRole('button', { name: 'Edit Porridge' })).toBeTruthy()
+    } else {
+      await screen.findByText('Jam (40 g)')
+    }
+  })
+
   it('saves the food first, then the meal with its id', async () => {
     writes.push(Response.json({ ...food, id: 'kefir', name: 'Kefir' }, { status: 201 }))
     await pickPreview()

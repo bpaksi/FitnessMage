@@ -167,7 +167,7 @@ A phone has no Supabase session, and each phone must be revocable on its own, so
 - Food request bodies are validated against the allow-lists in `src/lib/foods/schema.ts`; unknown fields, including ownership, are rejected.
 - Food references (log, meals, favorites) must point to a food the user can see.
 - A food that a saved meal or the log uses cannot be deleted. A logged saved meal cannot be deleted either.
-- A log entry keeps the serving and nutrition it was created with. Editing servings scales from that snapshot, copying takes each entry's current values, and undoing a delete puts the same row back.
+- A log entry keeps the serving and nutrition it was created with. Editing servings scales from that snapshot, copying keeps each entry's values and snapshot, and undoing a delete puts the same row back.
 - Search and barcode lookups answer `503` when the external database is unavailable and nothing local matches, so an outage is not shown as "no results".
 
 ## Saving Meals

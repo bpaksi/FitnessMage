@@ -38,6 +38,7 @@ export default function MealsPage() {
   // The session whose food is being stored, so another one is not blocked by it
   const addingIn = useRef<number | null>(null)
   const [addingFood, setAddingFood] = useState(false)
+  const [creatingFood, setCreatingFood] = useState(false)
   const [savingMeal, setSavingMeal] = useState(false)
 
   // Lifted meal editor state (persists across view switches)
@@ -73,6 +74,7 @@ export default function MealsPage() {
     editorSession.current += 1
     setSessionKey(editorSession.current)
     setAddingFood(false)
+    setCreatingFood(false)
   }
 
   function openCreateMeal() {
@@ -322,14 +324,19 @@ export default function MealsPage() {
           setFoods={setMealFoods}
           onSaved={handleMealSaved}
           onSavingChange={setSavingMeal}
-          addingFood={addingFood}
+          addingFood={addingFood || creatingFood}
           onBack={closeEditor}
           onAddFood={() => setView('food-picker')}
         />
       )}
 
       {view === 'food-picker' && (
-        <FoodPicker onSelect={(food) => handleFoodSelected(food, sessionKey)} />
+        <FoodPicker
+          onSelect={(food) => handleFoodSelected(food, sessionKey)}
+          onSavingChange={(saving) => {
+            if (sessionKey === editorSession.current) setCreatingFood(saving)
+          }}
+        />
       )}
     </div>
   )

@@ -437,6 +437,7 @@ describe('barcode follow-ups', () => {
   const emptyOwn = {
     id: ID, user_id: USER, barcode: '012345678905', source: 'openfoodfacts',
     calories: 0, protein: 0, carbs: 0, fat: 0,
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
   }
   const offHit = json({
     status: 1,
@@ -476,9 +477,23 @@ describe('barcode follow-ups', () => {
     expect(user.argsOf('update')).toBeUndefined()
   })
 
-  it('leaves a hand-entered empty food alone', async () => {
+  it('does not save a name-search guess made during an outage', async () => {
+    stubProviders({
+      off: json({}, 500),
+      usda: json({ foods: [{ ...usdaHit, gtinUpc: '999999999999' }] }),
+    })
+    signIn([{ data: [emptyOwn] }])
+
+    expect(await (await scan()).json()).toMatchObject({ id: ID, calories: 0 })
+    expect(user.argsOf('update')).toBeUndefined()
+  })
+
+  it.each([
+    ['a hand-entered', { source: 'manual' }],
+    ['an edited', { updated_at: '2026-02-01T00:00:00Z' }],
+  ])('leaves %s empty food alone', async (_label, change) => {
     const fetchMock = stubProviders({ off: offHit })
-    signIn([{ data: [{ ...emptyOwn, source: 'manual' }] }])
+    signIn([{ data: [{ ...emptyOwn, ...change }] }])
 
     expect((await scan()).status).toBe(200)
     expect(fetchMock).not.toHaveBeenCalled()

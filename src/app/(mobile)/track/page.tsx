@@ -179,9 +179,7 @@ export default function TrackPage() {
           onFailure: (err) => {
             if (isAuthLossError(err)) return
             // A missing food or meal stays missing, so offer no retry for it
-            // A 409 can be a race with another delete, which a retry settles
-            const permanent =
-              err instanceof ApiClientError && !err.retryable && err.status !== 409
+            const permanent = err instanceof ApiClientError && err.status === 404
             toast.error(getUserErrorMessage(err, 'Unable to restore entry. Please try again.'), {
               action: permanent
                 ? undefined

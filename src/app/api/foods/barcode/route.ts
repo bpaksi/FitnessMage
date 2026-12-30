@@ -157,10 +157,16 @@ export async function GET(request: Request) {
     }
 
     // The user's own food wins; a catalog row only counts if it has real data.
-    // An own row that a provider left empty (an outage) is looked up again.
+    // An own row that a provider left empty (an outage) is looked up again, but
+    // never once the user has edited it: their zeros are real values.
     const own = matches?.find((food) => food.user_id === userId)
     const stale =
-      own && isFoodDataEmpty(own) && PROVIDER_SOURCES.includes(own.source) ? own : undefined
+      own &&
+      own.updated_at === own.created_at &&
+      isFoodDataEmpty(own) &&
+      PROVIDER_SOURCES.includes(own.source)
+        ? own
+        : undefined
     const cached = own ?? matches?.find((food) => !isFoodDataEmpty(food))
     if (cached && !stale) return ok(cached)
 
@@ -328,15 +334,18 @@ export async function GET(request: Request) {
     if (!food || (!supplement && isFoodDataEmpty(food))) return notFound()
 
     if (stale) {
-      if (isFoodDataEmpty(food)) return ok(stale)
+      // A name search or a result degraded by an outage is a guess, which the
+      // user would get no chance to decline
+      const unreliable = providerFailed || (usdaFood !== null && !usdaMatchesBarcode)
+      if (unreliable || isFoodDataEmpty(food)) return ok(stale)
       const values = food as Record<string, unknown>
-      let update = supabase
+      const update = supabase
         .from('foods')
         .update(Object.fromEntries(REFILL_FIELDS.map((f) => [f, values[f] ?? null])))
         .eq('id', stale.id)
         .eq('user_id', userId)
-      // Still empty at write time, so an edit made meanwhile is not overwritten
-      for (const field of MACRO_FIELDS) update = update.eq(field, 0)
+        // Still unedited at write time, so a change made meanwhile is kept
+        .eq('updated_at', stale.updated_at!)
       const { data: filled, error: fillError } = await update.select().maybeSingle()
       if (fillError) {
         throw mapPostgrestError(fillError, {

@@ -89,8 +89,10 @@ interface DSLDCandidate {
   brandName: string
 }
 
-function BarcodeSection({ onFoodSelected }: {
+function BarcodeSection({ onFoodSelected, onKeepSaved }: {
   onFoodSelected: (food: Food) => void
+  /** The food is already in the library, so there is nothing to create. */
+  onKeepSaved: () => void
 }) {
   const [barcode, setBarcode] = useState('')
   const [loading, setLoading] = useState(false)
@@ -199,7 +201,7 @@ function BarcodeSection({ onFoodSelected }: {
       {candidates && candidateMeta && (
         <div className="space-y-2">
           {candidateMeta.saved_food && (
-            <Button variant="outline" className="w-full" onClick={() => onFoodSelected(candidateMeta.saved_food!)}>
+            <Button variant="outline" className="w-full" onClick={onKeepSaved}>
               Keep my saved food
             </Button>
           )}
@@ -961,7 +963,7 @@ export function FoodEditor({ food, onSaved }: FoodEditorProps) {
           <SearchSection onFoodSelected={handleFoodSelected} />
         </TabsContent>
         <TabsContent value="barcode" className="mt-4">
-          <BarcodeSection onFoodSelected={handleFoodSelected} />
+          <BarcodeSection onFoodSelected={handleFoodSelected} onKeepSaved={onSaved} />
         </TabsContent>
         <TabsContent value="manual" className="mt-4">
           <ManualForm key={prefillFood?.id || 'new'} prefill={prefillFood} onSaved={onSaved} />

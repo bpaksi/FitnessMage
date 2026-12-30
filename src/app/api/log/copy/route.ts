@@ -53,7 +53,7 @@ export async function POST(request: Request) {
       // Get source entries
       const { data: sourceEntries, error: sourceError } = await supabase
         .from('daily_log')
-        .select('food_id, meal_id, servings, meal_type, calories, protein, carbs, fat, food:foods(id), meal:meals(id)')
+        .select('food_id, meal_id, servings, meal_type, calories, protein, carbs, fat, base_servings, base_calories, base_protein, base_carbs, base_fat, food:foods(id), meal:meals(id)')
         .eq('user_id', userId)
         .eq('date', sourceDate)
         .eq('meal_type', sourceMealType)
@@ -87,6 +87,16 @@ export async function POST(request: Request) {
           protein: entry.protein,
           carbs: entry.carbs,
           fat: entry.fat,
+          // The original nutrition goes along; a row without one gets the database's
+          ...(entry.base_servings === null || entry.base_servings === undefined
+            ? {}
+            : {
+                base_servings: entry.base_servings,
+                base_calories: entry.base_calories,
+                base_protein: entry.base_protein,
+                base_carbs: entry.base_carbs,
+                base_fat: entry.base_fat,
+              }),
         }
       })
 
