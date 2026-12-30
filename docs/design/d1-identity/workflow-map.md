@@ -110,7 +110,7 @@ Notes:
 
 ## Data notes for later stories
 
-- `daily_log.meal_type` is `NOT NULL`, defaults to `snack` and is constrained to four values. Optional tags need an additive migration and a compatibility plan (#14, #25). This story changes no schema.
+- `daily_log.meal_type` is `NOT NULL`, defaults to `snack` and is constrained to four values. Optional tags need an additive migration and a compatibility plan (#14, #25). Existing values stay and show as subtle optional tags on the Today timeline (owner decision). This story changes no schema.
 - Week must use local calendar dates (#5) before it can label a day "Not logged" reliably.
 - Usuals need stored pins that can point to a food or a saved meal, with a serving (#27). Current favourites cover foods only.
 

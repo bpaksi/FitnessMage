@@ -4,8 +4,8 @@ Story [#19](https://github.com/bpaksi/FitnessMage/issues/19), part of roadmap [#
 
 | | |
 |---|---|
-| **Status** | **Proposed. Owner sign-off is open.** |
-| Recommendation | Astrolabe's look with Fieldbook's one-tap usuals ("hybrid") |
+| **Status** | **Approved by owner** (2026-12-30). See [recorded decisions](#recorded-decisions). |
+| Decision | Astrolabe's look with Fieldbook's one-tap usuals ("hybrid") |
 | Changes to the app | None. This folder is design and documentation only. |
 
 ## Artifacts
@@ -36,7 +36,7 @@ Water is 4 of 8. Usuals are the oats, a Greek yogurt cup (170 g, 150 kcal) and t
 
 ## The three directions
 
-| | Astrolabe | Fieldbook | Hybrid (recommended) |
+| | Astrolabe | Fieldbook | Hybrid (approved) |
 |---|---|---|---|
 | Feel | Night sky: celestial progress arc over a forest silhouette | Ruled paper, botanical line art, pinned cards | Astrolabe's |
 | Today leads with | Progress arc, then timeline | A large number, then pinned usuals | Progress arc, then usuals, then timeline |
@@ -49,7 +49,7 @@ Water is 4 of 8. Usuals are the oats, a Greek yogurt cup (170 g, 150 kcal) and t
 
 More side by side: [Log](screens/compare-log.png), [Edit](screens/compare-edit.png), [Week](screens/compare-week.png).
 
-## Recommendation and rationale
+## Decision and rationale
 
 **Build the hybrid.**
 
@@ -64,7 +64,7 @@ More side by side: [Log](screens/compare-log.png), [Edit](screens/compare-edit.p
 - At 320 px the usuals push the timeline below the first screen. Show at most four usuals on Today.
 - The landscape adds about 40 px that carry no information. It should be the first thing to shrink on short screens.
 
-**Choose differently if** you mostly log outdoors or want a light app (take Fieldbook), or you rarely repeat foods (take plain Astrolabe).
+**Revisit if** outdoor legibility becomes a problem (a light theme, as in Fieldbook) or repeat logging turns out to be rare (plain Astrolabe).
 
 ## Identity
 
@@ -85,7 +85,7 @@ More side by side: [Log](screens/compare-log.png), [Edit](screens/compare-edit.p
 | Above target | `#ffa65c` | 8.5:1 |
 | Protein / carbs / fat | `#ff9d8f` / `#8ec5ff` / `#e5d36a` | bars only, always labelled |
 
-Ratios were computed from the hex values. These replace the colours in `CLAUDE.md` only if the direction is approved, in #21.
+Ratios were computed from the hex values. These replace the colours in `CLAUDE.md` when #21 implements them.
 
 ## Screen behaviour to carry forward
 
@@ -100,7 +100,7 @@ Rules behind the table:
 
 - Above target is information, not failure. It uses words and `▲` as well as colour or stripes, with no red crosses.
 - A day with no entries is "Not logged", never zero, and is left out of the average. Today is left out of the average until it ends.
-- Meal tags are optional. An entry is identified by name, serving and time.
+- Meal tags are optional. An entry is identified by name, serving and time. Existing meal types appear on the Today timeline as subtle tags.
 - Delete acts at once and offers Undo. No confirmation dialog.
 - Every food name carries its serving.
 
@@ -115,9 +115,15 @@ Headless Chromium, opening the file directly:
 
 Not verified: real phones, Safari or Firefox, screen readers, the on-screen keyboard, or a real camera. Scan is simulated. Library and Settings are navigation targets only. Arrow-key result navigation and pinning are described here but not built into the mockup.
 
-## Open for the owner
+## Recorded decisions
 
-1. Approve the hybrid, or pick Astrolabe or Fieldbook.
-2. Is dark only acceptable for 2.0?
-3. Today every entry has a meal type, often guessed from the clock. Should existing ones show as tags (proposed) or be hidden?
-4. Keep the name in the serif wordmark, or go with type only?
+The owner approved these on 2026-12-30.
+
+| Question | Decision |
+|---|---|
+| Visual direction | Hybrid: Astrolabe's dark celestial look with Fieldbook's one-tap usuals. |
+| Theme | Dark only is acceptable for 2.0. |
+| Existing `meal_type` values | Shown as subtle optional tags on the chronological Today timeline, including values that were guessed from the clock. |
+| Wordmark | Option A: the ring-and-star icon with a serif "Fitness Mage", no tagline. |
+
+The drawings in this folder are still placeholders. Final artwork belongs to #23.

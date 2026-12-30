@@ -186,7 +186,7 @@
 <script>
 (() => {
   "use strict";
-  const DIRS = { astrolabe: "Astrolabe", fieldbook: "Fieldbook", hybrid: "Hybrid (recommended)" };
+  const DIRS = { astrolabe: "Astrolabe", fieldbook: "Fieldbook", hybrid: "Hybrid (approved)" };
   const SCREENS = { today: "Today", log: "Log", edit: "Edit", week: "Week" };
   const STATES = { typical: "Typical", empty: "Empty day", first: "First run", above: "Above target" };
   const GOAL = { kcal: 2100, p: 140, c: 230, f: 70, water: 8 };
@@ -535,7 +535,7 @@
   });
 
   document.getElementById("marks").innerHTML = [
-    ["", wordmark("hybrid"), "A · Ring and star, serif. Recommended: reads at favicon size and matches the progress arc."],
+    ["", wordmark("hybrid"), "A · Ring and star, serif. Approved: reads at favicon size and matches the progress arc."],
     ["paper", wordmark("fieldbook"), "B · Pressed leaf, serif. Fits Fieldbook; weaker as a distinct app mark."],
     ["", '<span class="wordmark" style="letter-spacing:.14em;text-transform:uppercase;font-size:18px">Fitness Mage</span>', "C · Type only. Quietest, but gives the installed app no symbol."],
   ].map(([cls, art, text]) => `<figure class="${cls}">${art}<figcaption>${text}</figcaption></figure>`).join("");
