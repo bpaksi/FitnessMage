@@ -1,6 +1,13 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import {
+  NotFoundError,
+  RateLimitError,
+  ValidationError,
+  mapPostgrestError,
+  parseJsonObject,
+} from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 import { barcodeLimiter } from '@/lib/api/rate-limit'
 import { searchUSDA, transformUSDAFood } from '@/lib/external/usda'
 import { searchDSLD, fetchDSLDLabel, transformDSLDFood, pickBestDSLDMatch } from '@/lib/external/dsld'
@@ -52,6 +59,78 @@ const MICRO_FIELDS = [
 
 function round1(n: number): number {
   return Math.round(n * 10) / 10
+}
+
+function toNumber(v: unknown, fallback = 0): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback
+}
+
+function toOptionalNumber(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+function toOptionalString(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? v.trim() : null
+}
+
+const ALLOWED_EXTERNAL_SOURCES = new Set(['openfoodfacts', 'usda', 'dsld'])
+
+function buildSharedExternalFoodPayload(body: Record<string, unknown>): FoodInsert {
+  const name = typeof body.name === 'string' ? body.name.trim() : ''
+  if (!name) {
+    throw new ValidationError('Name is required.')
+  }
+
+  const rawSource = typeof body.source === 'string' ? body.source : 'openfoodfacts'
+  const source = ALLOWED_EXTERNAL_SOURCES.has(rawSource) ? rawSource : 'openfoodfacts'
+
+  return {
+    name,
+    brand: toOptionalString(body.brand),
+    serving_size: toOptionalString(body.serving_size) ?? '1 serving',
+    serving_size_grams: toOptionalNumber(body.serving_size_grams),
+    barcode: toOptionalString(body.barcode),
+    calories: toNumber(body.calories),
+    protein: toNumber(body.protein),
+    carbs: toNumber(body.carbs),
+    fat: toNumber(body.fat),
+    fiber: toOptionalNumber(body.fiber),
+    sugar: toOptionalNumber(body.sugar),
+    sodium: toOptionalNumber(body.sodium),
+    saturated_fat: toOptionalNumber(body.saturated_fat),
+    trans_fat: toOptionalNumber(body.trans_fat),
+    cholesterol: toOptionalNumber(body.cholesterol),
+    potassium: toOptionalNumber(body.potassium),
+    vitamin_d: toOptionalNumber(body.vitamin_d),
+    calcium: toOptionalNumber(body.calcium),
+    iron: toOptionalNumber(body.iron),
+    category: body.category === 'supplement' ? 'supplement' : 'food',
+    vitamin_a: toOptionalNumber(body.vitamin_a),
+    vitamin_c: toOptionalNumber(body.vitamin_c),
+    vitamin_e: toOptionalNumber(body.vitamin_e),
+    vitamin_k: toOptionalNumber(body.vitamin_k),
+    thiamin: toOptionalNumber(body.thiamin),
+    riboflavin: toOptionalNumber(body.riboflavin),
+    niacin: toOptionalNumber(body.niacin),
+    vitamin_b6: toOptionalNumber(body.vitamin_b6),
+    folate: toOptionalNumber(body.folate),
+    vitamin_b12: toOptionalNumber(body.vitamin_b12),
+    choline: toOptionalNumber(body.choline),
+    retinol: toOptionalNumber(body.retinol),
+    magnesium: toOptionalNumber(body.magnesium),
+    phosphorus: toOptionalNumber(body.phosphorus),
+    zinc: toOptionalNumber(body.zinc),
+    copper: toOptionalNumber(body.copper),
+    selenium: toOptionalNumber(body.selenium),
+    manganese: toOptionalNumber(body.manganese),
+    monounsaturated_fat: toOptionalNumber(body.monounsaturated_fat),
+    polyunsaturated_fat: toOptionalNumber(body.polyunsaturated_fat),
+    caffeine: toOptionalNumber(body.caffeine),
+    alcohol: toOptionalNumber(body.alcohol),
+    water_content: toOptionalNumber(body.water_content),
+    source,
+    user_id: null,
+  }
 }
 
 /** All macros are 0 and every micronutrient is null — data source had nothing */
@@ -127,18 +206,29 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const code = searchParams.get('code')
 
-    if (!code) return error('Barcode is required')
+    if (!code) throw new ValidationError('Barcode is required.')
 
     const rateResult = await barcodeLimiter(userId)
-    if (!rateResult.success) return error('Too many requests', 429)
+    if (!rateResult.success) {
+      throw new RateLimitError('Too many barcode lookups. Please wait a moment and try again.')
+    }
 
     // Check local DB first (user client sees own + shared foods via RLS)
-    const { data: existing } = await supabase
+    const { data: existingRows, error: existingError } = await supabase
       .from('foods')
       .select('*')
       .eq('barcode', code)
-      .single()
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(1)
 
+    if (existingError) {
+      throw mapPostgrestError(existingError, {
+        fallbackMessage: 'Unable to look up barcode right now. Please try again.',
+      })
+    }
+
+    const existing = existingRows?.[0] ?? null
     // Return cached food only if it has real nutritional data
     if (existing && !isFoodDataEmpty(existing)) return ok(existing)
 
@@ -259,78 +349,138 @@ export async function GET(request: Request) {
     } else if (offFood) {
       foodData = offFood
     } else {
-      return error('Product not found', 404)
+      throw new NotFoundError('Product not found.')
     }
 
     // Don't return regular foods with no nutrition data — let user enter manually.
     // Supplements are still useful for their identity (name/brand/barcode) even
     // when micronutrient mapping yields no data.
     if (!supplement && isFoodDataEmpty(foodData as Record<string, unknown>)) {
-      return error('Product not found', 404)
+      throw new NotFoundError('Product not found.')
     }
 
     // Return preview without saving — food is persisted only when user logs it
     const now = new Date().toISOString()
     return ok({ ...foodData, id: '', created_at: now, updated_at: now })
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err, 'Unable to look up barcode right now. Please try again.')
   }
 }
 
-/** Persist an external food (barcode or search) when the user logs it */
+/** Persist an external shared food (barcode or search) when the user logs it */
 export async function POST(request: Request) {
   try {
-    await resolveUser(request)
-    const body = await request.json()
-
-    if (!body.name) {
-      return error('Name is required', 400)
-    }
+    const { userId } = await resolveUser(request)
+    const body = await parseJsonObject(request)
+    const foodFields = buildSharedExternalFoodPayload(body)
 
     const admin = createAdminClient()
 
-    // Strip synthetic preview fields before saving
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { id: _id, created_at: _ca, updated_at: _ua, ...foodFields } = body
-
-    // Dedup by barcode if present
-    if (body.barcode) {
-      const { data: existing } = await admin
-        .from('foods')
-        .select('*')
-        .eq('barcode', body.barcode)
-        .single()
-
-      if (existing && !isFoodDataEmpty(existing)) {
-        return ok(existing)
-      }
-
-      if (existing) {
-        // Update the previously cached empty row
-        const { data: updated, error: updateError } = await admin
-          .from('foods')
-          .update(foodFields)
-          .eq('id', existing.id)
-          .select()
-          .single()
-        if (updateError) return error(updateError.message)
-        return ok(updated)
-      }
-    }
-
-    // Dedup by name+brand+source for non-barcode foods
-    if (!body.barcode && body.source && body.source !== 'manual') {
+    const findSharedByNameBrandSource = async () => {
       const query = admin
         .from('foods')
         .select('*')
-        .eq('name', body.name)
-        .eq('source', body.source)
+        .eq('name', foodFields.name)
+        .eq('source', foodFields.source!)
         .is('user_id', null)
 
-      if (body.brand) query.eq('brand', body.brand)
+      if (foodFields.brand) query.eq('brand', foodFields.brand)
       else query.is('brand', null)
 
-      const { data: existing } = await query.single()
+      const { data: existingRows, error: existingError } = await query
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(1)
+
+      if (existingError) {
+        throw mapPostgrestError(existingError, {
+          fallbackMessage: 'Unable to save food right now. Please try again.',
+        })
+      }
+      return existingRows?.[0] ?? null
+    }
+
+    // Dedup by barcode if present:
+    // 1. Check shared catalog (user_id IS NULL)
+    // 2. Check caller's own private row (user_id = userId) — never read/return another user's private row
+    if (foodFields.barcode) {
+      const { data: sharedRows, error: sharedError } = await admin
+        .from('foods')
+        .select('*')
+        .eq('barcode', foodFields.barcode)
+        .is('user_id', null)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(1)
+
+      if (sharedError) {
+        throw mapPostgrestError(sharedError, {
+          fallbackMessage: 'Unable to save food right now. Please try again.',
+        })
+      }
+
+      const sharedExisting = sharedRows?.[0] ?? null
+      if (sharedExisting && !isFoodDataEmpty(sharedExisting)) {
+        return ok(sharedExisting)
+      }
+
+      if (sharedExisting) {
+        const { data: updated, error: updateError } = await admin
+          .from('foods')
+          .update(foodFields)
+          .eq('id', sharedExisting.id)
+          .is('user_id', null)
+          .select()
+          .single()
+        if (updateError) {
+          throw mapPostgrestError(updateError, {
+            fallbackMessage: 'Unable to save food right now. Please try again.',
+          })
+        }
+        return ok(updated)
+      }
+
+      // Check caller's own private row holding this barcode
+      const { data: ownRows, error: ownError } = await admin
+        .from('foods')
+        .select('*')
+        .eq('barcode', foodFields.barcode)
+        .eq('user_id', userId)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(1)
+
+      if (ownError) {
+        throw mapPostgrestError(ownError, {
+          fallbackMessage: 'Unable to save food right now. Please try again.',
+        })
+      }
+
+      const ownExisting = ownRows?.[0] ?? null
+      if (ownExisting && !isFoodDataEmpty(ownExisting)) {
+        return ok(ownExisting)
+      }
+
+      if (ownExisting) {
+        const { data: updatedOwn, error: updateOwnError } = await admin
+          .from('foods')
+          .update({ ...foodFields, user_id: userId })
+          .eq('id', ownExisting.id)
+          .eq('user_id', userId)
+          .select()
+          .single()
+        if (updateOwnError) {
+          throw mapPostgrestError(updateOwnError, {
+            fallbackMessage: 'Unable to save food right now. Please try again.',
+          })
+        }
+        return ok(updatedOwn)
+      }
+    }
+
+    // Dedup by name+brand+source for non-barcode shared foods
+    if (!foodFields.barcode && foodFields.source) {
+      const existing = await findSharedByNameBrandSource()
       if (existing) return ok(existing)
     }
 
@@ -340,9 +490,51 @@ export async function POST(request: Request) {
       .select()
       .single()
 
-    if (insertError) return error(insertError.message)
+    if (insertError) {
+      // Handle global UNIQUE(barcode) collisions without exposing another user's private row:
+      // - If a concurrent request just created the shared row, return it.
+      // - If another user's private row holds the barcode, reuse or insert a shared
+      //   copy with barcode: null so the caller is never permanently blocked with 409.
+      if (insertError.code === '23505' && foodFields.barcode) {
+        const { data: raceShared } = await admin
+          .from('foods')
+          .select('*')
+          .eq('barcode', foodFields.barcode)
+          .is('user_id', null)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .limit(1)
+
+        if (raceShared?.[0]) {
+          return ok(raceShared[0])
+        }
+
+        const existingByMeta = await findSharedByNameBrandSource()
+        if (existingByMeta) {
+          return ok(existingByMeta)
+        }
+
+        const { data: fallbackFood, error: fallbackError } = await admin
+          .from('foods')
+          .insert({ ...foodFields, barcode: null })
+          .select()
+          .single()
+
+        if (fallbackError) {
+          throw mapPostgrestError(fallbackError, {
+            fallbackMessage: 'Unable to save food right now. Please try again.',
+          })
+        }
+        return ok(fallbackFood, 201)
+      }
+
+      throw mapPostgrestError(insertError, {
+        conflictMessage: 'This food already exists.',
+        fallbackMessage: 'Unable to save food right now. Please try again.',
+      })
+    }
     return ok(newFood, 201)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err, 'Unable to save food right now. Please try again.')
   }
 }

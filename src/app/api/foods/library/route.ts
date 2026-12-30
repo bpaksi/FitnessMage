@@ -1,5 +1,6 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { mapPostgrestError } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 
 export async function GET(request: Request) {
   try {
@@ -12,7 +13,11 @@ export async function GET(request: Request) {
       .eq('source', 'manual')
       .eq('user_id', userId)
 
-    if (manualError) return error(manualError.message)
+    if (manualError) {
+      throw mapPostgrestError(manualError, {
+        fallbackMessage: 'Unable to load food library right now.',
+      })
+    }
 
     // 2. Get distinct food_ids from the user's daily log
     const { data: logEntries, error: logError } = await supabase
@@ -21,7 +26,11 @@ export async function GET(request: Request) {
       .eq('user_id', userId)
       .not('food_id', 'is', null)
 
-    if (logError) return error(logError.message)
+    if (logError) {
+      throw mapPostgrestError(logError, {
+        fallbackMessage: 'Unable to load food library right now.',
+      })
+    }
 
     const manualIds = new Set((manualFoods || []).map((f) => f.id))
     const loggedFoodIds = [...new Set(
@@ -38,7 +47,11 @@ export async function GET(request: Request) {
         .select('*')
         .in('id', loggedFoodIds)
 
-      if (foodsError) return error(foodsError.message)
+      if (foodsError) {
+        throw mapPostgrestError(foodsError, {
+          fallbackMessage: 'Unable to load food library right now.',
+        })
+      }
       loggedFoods = data || []
     }
 
@@ -47,7 +60,7 @@ export async function GET(request: Request) {
     allFoods.sort((a, b) => a.name.localeCompare(b.name))
 
     return ok(allFoods)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }

@@ -3,9 +3,11 @@
 import { useState } from 'react'
 import { useMobileContext } from '@/contexts/mobile-context'
 import { useWeeklySummary } from '@/hooks/use-weekly-summary'
+import { getUserErrorMessage, isAuthLossError } from '@/lib/mobile/api-client'
 import { BottomNav } from '@/components/mobile/bottom-nav'
 import { WeekGrid } from '@/components/mobile/weekly/week-grid'
 import { EmptyState } from '@/components/mobile/empty-state'
+import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import {
   addCalendarDays,
   formatCalendarDateLabel,
@@ -26,7 +28,7 @@ export default function WeeklyPage() {
   const weekStartDay = userSettings?.week_start_day || 'monday'
   const weekOf = reviewedWeekDate ?? selectedDate
 
-  const { weekly, isLoading } = useWeeklySummary(weekOf)
+  const { weekly, error, isLoading, mutate } = useWeeklySummary(weekOf)
 
   const displayedWeekDates =
     weekly?.dates?.length === 7 ? weekly.dates : getWeekDates(weekOf, weekStartDay)
@@ -40,6 +42,7 @@ export default function WeeklyPage() {
   }
 
   const hasAnyData = weekly?.days.some((d) => d.totals !== null)
+  const showError = Boolean(error && !isAuthLossError(error))
 
   return (
     <div className="flex min-h-svh flex-col pb-20">
@@ -81,7 +84,17 @@ export default function WeeklyPage() {
       </header>
 
       <main className="flex-1 px-4 pt-6">
-        {isLoading ? (
+        {showError && (
+          <RequestErrorBanner
+            message={getUserErrorMessage(error, 'Unable to load weekly summary.')}
+            onRetry={() => {
+              void mutate()
+            }}
+            className="mb-4"
+          />
+        )}
+
+        {isLoading && !weekly ? (
           <div className="space-y-3">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="h-10 animate-pulse rounded bg-[#0f172a]" />
@@ -89,14 +102,14 @@ export default function WeeklyPage() {
           </div>
         ) : weekly && hasAnyData ? (
           <WeekGrid days={weekly.days} goals={weekly.goals} />
-        ) : (
+        ) : !showError ? (
           <EmptyState
             icon={<BarChart3 size={40} />}
             message="Complete a full day to see your weekly progress"
             ctaLabel="Log Food"
             ctaHref="/add"
           />
-        )}
+        ) : null}
       </main>
 
       <BottomNav />

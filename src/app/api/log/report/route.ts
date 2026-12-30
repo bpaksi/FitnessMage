@@ -1,5 +1,6 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ValidationError, mapPostgrestError } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 import { getDateRange } from '@/lib/utils/date-range'
 import { resolveCalendarDateForRequest } from '@/lib/utils/calendar-date'
 import type { ReportRange } from '@/lib/types/report'
@@ -11,21 +12,27 @@ export async function GET(request: Request) {
     const range = (searchParams.get('range') || 'this_week') as ReportRange
 
     const validRanges: ReportRange[] = ['this_week', 'last_week', 'this_month', 'last_30_days']
-    if (!validRanges.includes(range)) return error('Invalid range')
+    if (!validRanges.includes(range)) throw new ValidationError('Invalid range.')
 
     const resolvedToday = resolveCalendarDateForRequest({
       date: searchParams.get('today'),
       timeZone: searchParams.get('tz'),
       request,
     })
-    if (!resolvedToday.ok) return error(resolvedToday.error)
+    if (!resolvedToday.ok) throw new ValidationError(resolvedToday.error)
 
     // Get user settings
-    const { data: settings } = await supabase
+    const { data: settings, error: settingsError } = await supabase
       .from('user_settings')
       .select('week_start_day, goals')
       .eq('user_id', userId)
-      .single()
+      .maybeSingle()
+
+    if (settingsError) {
+      throw mapPostgrestError(settingsError, {
+        fallbackMessage: 'Unable to load report right now.',
+      })
+    }
 
     const weekStartDay = settings?.week_start_day || 'monday'
     const goals = settings?.goals || { calories: 2000, protein: 150, carbs: 200, fat: 65 }
@@ -39,7 +46,11 @@ export async function GET(request: Request) {
       .gte('date', start)
       .lte('date', end)
 
-    if (dbError) return error(dbError.message)
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
+        fallbackMessage: 'Unable to load report right now.',
+      })
+    }
 
     // Aggregate by date
     const dayTotals = new Map<string, { calories: number; protein: number; carbs: number; fat: number }>()
@@ -66,7 +77,7 @@ export async function GET(request: Request) {
       .sort((a, b) => a.date.localeCompare(b.date))
 
     return ok({ daily_totals, goals })
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }

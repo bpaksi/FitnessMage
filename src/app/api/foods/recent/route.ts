@@ -1,11 +1,17 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ValidationError, mapPostgrestError } from '@/lib/api/errors'
+import { handleApiError, ok } from '@/lib/api/response'
 
 export async function GET(request: Request) {
   try {
     const { userId, supabase } = await resolveUser(request)
     const { searchParams } = new URL(request.url)
-    const limit = parseInt(searchParams.get('limit') || '15', 10)
+    const rawLimit = searchParams.get('limit')
+    const limit = rawLimit ? Number.parseInt(rawLimit, 10) : 15
+
+    if (!Number.isFinite(limit) || limit < 1 || limit > 100) {
+      throw new ValidationError('Limit must be between 1 and 100.')
+    }
 
     // Get recently logged food IDs, deduplicated
     const { data: recentLogs, error: logError } = await supabase
@@ -16,7 +22,11 @@ export async function GET(request: Request) {
       .order('logged_at', { ascending: false })
       .limit(50)
 
-    if (logError) return error(logError.message)
+    if (logError) {
+      throw mapPostgrestError(logError, {
+        fallbackMessage: 'Unable to load recent foods right now.',
+      })
+    }
 
     // Deduplicate food IDs while preserving order
     const seen = new Set<string>()
@@ -36,14 +46,18 @@ export async function GET(request: Request) {
       .select('*')
       .in('id', foodIds)
 
-    if (foodError) return error(foodError.message)
+    if (foodError) {
+      throw mapPostgrestError(foodError, {
+        fallbackMessage: 'Unable to load recent foods right now.',
+      })
+    }
 
     // Sort by original order
     const foodMap = new Map(foods?.map((f) => [f.id, f]) || [])
     const ordered = foodIds.map((id) => foodMap.get(id)).filter(Boolean)
 
     return ok(ordered)
-  } catch {
-    return unauthorized()
+  } catch (err) {
+    return handleApiError(err)
   }
 }
