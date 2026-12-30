@@ -25,8 +25,10 @@ function SearchSection({ onFoodSelected }: {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Food[]>([])
   const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState('')
 
   useEffect(() => {
+    setSearchError('')
     if (query.length < 2) {
       setResults([])
       return
@@ -35,7 +37,12 @@ function SearchSection({ onFoodSelected }: {
       setSearching(true)
       try {
         const res = await fetch(`/api/foods/search?q=${encodeURIComponent(query)}`)
-        if (res.ok) setResults(await res.json())
+        if (res.ok) {
+          setResults(await res.json())
+        } else {
+          setResults([])
+          setSearchError((await res.json().catch(() => null))?.error ?? 'Search failed')
+        }
       } finally {
         setSearching(false)
       }
@@ -63,6 +70,8 @@ function SearchSection({ onFoodSelected }: {
         <div className="flex items-center justify-center py-8">
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         </div>
+      ) : searchError ? (
+        <p role="alert" className="py-8 text-center text-sm text-warning">{searchError}</p>
       ) : results.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">No foods found</p>
       ) : (
@@ -330,10 +339,11 @@ function ManualForm({ food, prefill, onSaved }: {
     }
   })
 
-  function numOrUndefined(v: number | string): number | undefined {
-    if (v === '' || v === undefined || v === null) return undefined
+  // null (not undefined) so that clearing a field on edit is actually saved
+  function numOrNull(v: number | string): number | null {
+    if (v === '' || v === undefined || v === null) return null
     const n = Number(v)
-    return isNaN(n) ? undefined : n
+    return isNaN(n) ? null : n
   }
 
   async function handleSave() {
@@ -346,44 +356,44 @@ function ManualForm({ food, prefill, onSaved }: {
     try {
       const body = {
         name: name.trim(),
-        brand: brand.trim() || undefined,
+        brand: brand.trim() || null,
         serving_size: servingSize.trim(),
-        barcode: barcode.trim() || undefined,
+        barcode: barcode.trim() || null,
         calories: Number(calories) || 0,
         protein: Number(protein) || 0,
         carbs: Number(carbs) || 0,
         fat: Number(fat) || 0,
         category,
-        fiber: numOrUndefined(fiber),
-        sugar: numOrUndefined(sugar),
-        sodium: numOrUndefined(sodium),
-        saturated_fat: numOrUndefined(saturatedFat),
-        trans_fat: numOrUndefined(transFat),
-        cholesterol: numOrUndefined(cholesterol),
-        potassium: numOrUndefined(potassium),
-        vitamin_d: numOrUndefined(vitaminD),
-        calcium: numOrUndefined(calcium),
-        iron: numOrUndefined(iron),
-        vitamin_a: numOrUndefined(vitaminA),
-        vitamin_c: numOrUndefined(vitaminC),
-        vitamin_e: numOrUndefined(vitaminE),
-        vitamin_k: numOrUndefined(vitaminK),
-        thiamin: numOrUndefined(thiamin),
-        riboflavin: numOrUndefined(riboflavin),
-        niacin: numOrUndefined(niacin),
-        vitamin_b6: numOrUndefined(vitaminB6),
-        folate: numOrUndefined(folate),
-        vitamin_b12: numOrUndefined(vitaminB12),
-        choline: numOrUndefined(choline),
-        magnesium: numOrUndefined(magnesium),
-        phosphorus: numOrUndefined(phosphorus),
-        zinc: numOrUndefined(zinc),
-        copper: numOrUndefined(copper),
-        selenium: numOrUndefined(selenium),
-        manganese: numOrUndefined(manganese),
-        monounsaturated_fat: numOrUndefined(monoFat),
-        polyunsaturated_fat: numOrUndefined(polyFat),
-        caffeine: numOrUndefined(caffeine),
+        fiber: numOrNull(fiber),
+        sugar: numOrNull(sugar),
+        sodium: numOrNull(sodium),
+        saturated_fat: numOrNull(saturatedFat),
+        trans_fat: numOrNull(transFat),
+        cholesterol: numOrNull(cholesterol),
+        potassium: numOrNull(potassium),
+        vitamin_d: numOrNull(vitaminD),
+        calcium: numOrNull(calcium),
+        iron: numOrNull(iron),
+        vitamin_a: numOrNull(vitaminA),
+        vitamin_c: numOrNull(vitaminC),
+        vitamin_e: numOrNull(vitaminE),
+        vitamin_k: numOrNull(vitaminK),
+        thiamin: numOrNull(thiamin),
+        riboflavin: numOrNull(riboflavin),
+        niacin: numOrNull(niacin),
+        vitamin_b6: numOrNull(vitaminB6),
+        folate: numOrNull(folate),
+        vitamin_b12: numOrNull(vitaminB12),
+        choline: numOrNull(choline),
+        magnesium: numOrNull(magnesium),
+        phosphorus: numOrNull(phosphorus),
+        zinc: numOrNull(zinc),
+        copper: numOrNull(copper),
+        selenium: numOrNull(selenium),
+        manganese: numOrNull(manganese),
+        monounsaturated_fat: numOrNull(monoFat),
+        polyunsaturated_fat: numOrNull(polyFat),
+        caffeine: numOrNull(caffeine),
       }
 
       const res = isEdit

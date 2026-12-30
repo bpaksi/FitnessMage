@@ -1,10 +1,9 @@
-import { resolveUser } from '@/lib/auth/resolve-user'
+import { ok } from '@/lib/api/response'
+import { withUser } from '@/lib/api/route-helpers'
 import { ValidationError, mapPostgrestError } from '@/lib/api/errors'
-import { handleApiError, ok } from '@/lib/api/response'
 
 export async function GET(request: Request) {
-  try {
-    const { userId, supabase } = await resolveUser(request)
+  return withUser(request, async ({ userId, supabase }) => {
     const { searchParams } = new URL(request.url)
     const rawLimit = searchParams.get('limit')
     const limit = rawLimit ? Number.parseInt(rawLimit, 10) : 15
@@ -22,11 +21,7 @@ export async function GET(request: Request) {
       .order('logged_at', { ascending: false })
       .limit(50)
 
-    if (logError) {
-      throw mapPostgrestError(logError, {
-        fallbackMessage: 'Unable to load recent foods right now.',
-      })
-    }
+    if (logError) throw mapPostgrestError(logError, { fallbackMessage: 'Failed to load recent foods.' })
 
     // Deduplicate food IDs while preserving order
     const seen = new Set<string>()
@@ -46,18 +41,12 @@ export async function GET(request: Request) {
       .select('*')
       .in('id', foodIds)
 
-    if (foodError) {
-      throw mapPostgrestError(foodError, {
-        fallbackMessage: 'Unable to load recent foods right now.',
-      })
-    }
+    if (foodError) throw mapPostgrestError(foodError, { fallbackMessage: 'Failed to load recent foods.' })
 
     // Sort by original order
     const foodMap = new Map(foods?.map((f) => [f.id, f]) || [])
     const ordered = foodIds.map((id) => foodMap.get(id)).filter(Boolean)
 
     return ok(ordered)
-  } catch (err) {
-    return handleApiError(err)
-  }
+  })
 }

@@ -68,6 +68,9 @@ export async function POST(request: Request) {
         .from('foods')
         .select('*')
         .eq('name', 'Water')
+        // Only the seeded row: a catalog product may also be named "Water"
+        .eq('source', 'manual')
+        .is('barcode', null)
         .is('user_id', null)
         .order('created_at', { ascending: true })
         .order('id', { ascending: true })

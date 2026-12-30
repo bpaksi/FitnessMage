@@ -1,19 +1,20 @@
-import { resolveUser } from '@/lib/auth/resolve-user'
-import { createAdminClient } from '@/lib/supabase/admin'
-import {
-  NotFoundError,
-  RateLimitError,
-  ValidationError,
-  mapPostgrestError,
-  parseJsonObject,
-} from '@/lib/api/errors'
-import { handleApiError, ok } from '@/lib/api/response'
+import { ok, error } from '@/lib/api/response'
+import { parseBody, withUser } from '@/lib/api/route-helpers'
 import { barcodeLimiter } from '@/lib/api/rate-limit'
 import { searchUSDA, transformUSDAFood } from '@/lib/external/usda'
 import { searchDSLD, fetchDSLDLabel, transformDSLDFood, pickBestDSLDMatch } from '@/lib/external/dsld'
-import type { Database } from '@/lib/supabase'
-
-type FoodInsert = Database['public']['Tables']['foods']['Insert']
+import { toFoodPreview, verifyFoodPreview } from '@/lib/foods/preview-token'
+import { saveSharedCatalogFood } from '@/lib/foods/shared-catalog'
+import {
+  barcodeSchema,
+  dsldIdSchema,
+  isFoodDataEmpty,
+  savedBarcodeSchema,
+  savePreviewSchema,
+  toCatalogFood,
+  validationMessage,
+} from '@/lib/foods/schema'
+import { mapPostgrestError } from '@/lib/api/errors'
 
 /** OpenFoodFacts nutriment key → DB column */
 const OFF_NUTRIENT_MAP: Record<string, string> = {
@@ -48,97 +49,8 @@ const OFF_NUTRIENT_MAP: Record<string, string> = {
   'alcohol_100g': 'alcohol',
 }
 
-const MICRO_FIELDS = [
-  'fiber', 'sugar', 'sodium', 'saturated_fat', 'trans_fat', 'cholesterol',
-  'potassium', 'vitamin_d', 'calcium', 'iron', 'vitamin_a', 'vitamin_c',
-  'vitamin_e', 'vitamin_k', 'thiamin', 'riboflavin', 'niacin', 'vitamin_b6',
-  'folate', 'vitamin_b12', 'choline', 'retinol', 'magnesium', 'phosphorus',
-  'zinc', 'copper', 'selenium', 'manganese', 'monounsaturated_fat',
-  'polyunsaturated_fat', 'caffeine', 'alcohol', 'water_content',
-]
-
 function round1(n: number): number {
   return Math.round(n * 10) / 10
-}
-
-function toNumber(v: unknown, fallback = 0): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : fallback
-}
-
-function toOptionalNumber(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null
-}
-
-function toOptionalString(v: unknown): string | null {
-  return typeof v === 'string' && v.trim() ? v.trim() : null
-}
-
-const ALLOWED_EXTERNAL_SOURCES = new Set(['openfoodfacts', 'usda', 'dsld'])
-
-function buildSharedExternalFoodPayload(body: Record<string, unknown>): FoodInsert {
-  const name = typeof body.name === 'string' ? body.name.trim() : ''
-  if (!name) {
-    throw new ValidationError('Name is required.')
-  }
-
-  const rawSource = typeof body.source === 'string' ? body.source : 'openfoodfacts'
-  const source = ALLOWED_EXTERNAL_SOURCES.has(rawSource) ? rawSource : 'openfoodfacts'
-
-  return {
-    name,
-    brand: toOptionalString(body.brand),
-    serving_size: toOptionalString(body.serving_size) ?? '1 serving',
-    serving_size_grams: toOptionalNumber(body.serving_size_grams),
-    barcode: toOptionalString(body.barcode),
-    calories: toNumber(body.calories),
-    protein: toNumber(body.protein),
-    carbs: toNumber(body.carbs),
-    fat: toNumber(body.fat),
-    fiber: toOptionalNumber(body.fiber),
-    sugar: toOptionalNumber(body.sugar),
-    sodium: toOptionalNumber(body.sodium),
-    saturated_fat: toOptionalNumber(body.saturated_fat),
-    trans_fat: toOptionalNumber(body.trans_fat),
-    cholesterol: toOptionalNumber(body.cholesterol),
-    potassium: toOptionalNumber(body.potassium),
-    vitamin_d: toOptionalNumber(body.vitamin_d),
-    calcium: toOptionalNumber(body.calcium),
-    iron: toOptionalNumber(body.iron),
-    category: body.category === 'supplement' ? 'supplement' : 'food',
-    vitamin_a: toOptionalNumber(body.vitamin_a),
-    vitamin_c: toOptionalNumber(body.vitamin_c),
-    vitamin_e: toOptionalNumber(body.vitamin_e),
-    vitamin_k: toOptionalNumber(body.vitamin_k),
-    thiamin: toOptionalNumber(body.thiamin),
-    riboflavin: toOptionalNumber(body.riboflavin),
-    niacin: toOptionalNumber(body.niacin),
-    vitamin_b6: toOptionalNumber(body.vitamin_b6),
-    folate: toOptionalNumber(body.folate),
-    vitamin_b12: toOptionalNumber(body.vitamin_b12),
-    choline: toOptionalNumber(body.choline),
-    retinol: toOptionalNumber(body.retinol),
-    magnesium: toOptionalNumber(body.magnesium),
-    phosphorus: toOptionalNumber(body.phosphorus),
-    zinc: toOptionalNumber(body.zinc),
-    copper: toOptionalNumber(body.copper),
-    selenium: toOptionalNumber(body.selenium),
-    manganese: toOptionalNumber(body.manganese),
-    monounsaturated_fat: toOptionalNumber(body.monounsaturated_fat),
-    polyunsaturated_fat: toOptionalNumber(body.polyunsaturated_fat),
-    caffeine: toOptionalNumber(body.caffeine),
-    alcohol: toOptionalNumber(body.alcohol),
-    water_content: toOptionalNumber(body.water_content),
-    source,
-    user_id: null,
-  }
-}
-
-/** All macros are 0 and every micronutrient is null — data source had nothing */
-function isFoodDataEmpty(food: Record<string, unknown>): boolean {
-  if (food.calories !== 0 || food.protein !== 0 || food.carbs !== 0 || food.fat !== 0) {
-    return false
-  }
-  return MICRO_FIELDS.every((f) => food[f] == null)
 }
 
 /** Food keywords that override supplement classification from OFF categories */
@@ -150,6 +62,12 @@ function detectSupplement(categories?: string): boolean {
   if (!lower.includes('supplement') && !lower.includes('vitamin')) return false
   // Protein shakes, drinks, bars etc. are food even if OFF flags them as supplements
   return !FOOD_KEYWORDS.some((kw) => lower.includes(kw))
+}
+
+/** UPC and EAN forms of one code differ only by leading zeros. */
+function sameBarcode(gtin: string | undefined, code: string): boolean {
+  const strip = (v: string) => v.replace(/^0+/, '')
+  return !!gtin && strip(gtin) === strip(code)
 }
 
 /** Build a food row from OpenFoodFacts data including micronutrients.
@@ -201,49 +119,66 @@ function buildOFFFood(
 }
 
 export async function GET(request: Request) {
-  try {
-    const { userId, supabase } = await resolveUser(request)
+  return withUser(request, async ({ userId, supabase }) => {
     const { searchParams } = new URL(request.url)
-    const code = searchParams.get('code')
+    const rawCode = searchParams.get('code')
 
-    if (!code) throw new ValidationError('Barcode is required.')
+    if (!rawCode) return error('Barcode is required')
+    const parsedCode = savedBarcodeSchema.safeParse(rawCode)
+    if (!parsedCode.success) return error(validationMessage(parsedCode.error))
+    const code = parsedCode.data
 
-    const rateResult = await barcodeLimiter(userId)
-    if (!rateResult.success) {
-      throw new RateLimitError('Too many barcode lookups. Please wait a moment and try again.')
+    const forcedDsldId = searchParams.get('dsld_id')
+    if (forcedDsldId && !dsldIdSchema.safeParse(forcedDsldId).success) {
+      return error('Invalid supplement id')
     }
 
+    const rateResult = await barcodeLimiter(userId)
+    if (!rateResult.success) return error('Too many requests', 429)
+
     // Check local DB first (user client sees own + shared foods via RLS)
-    const { data: existingRows, error: existingError } = await supabase
+    const { data: matches, error: dbError } = await supabase
       .from('foods')
       .select('*')
       .eq('barcode', code)
-      .order('created_at', { ascending: true })
-      .order('id', { ascending: true })
-      .limit(1)
-
-    if (existingError) {
-      throw mapPostgrestError(existingError, {
+    if (dbError) {
+      throw mapPostgrestError(dbError, {
         fallbackMessage: 'Unable to look up barcode right now. Please try again.',
       })
     }
 
-    const existing = existingRows?.[0] ?? null
-    // Return cached food only if it has real nutritional data
-    if (existing && !isFoodDataEmpty(existing)) return ok(existing)
+    // The user's own food wins; a catalog row only counts if it has real data
+    const cached =
+      matches?.find((food) => food.user_id === userId) ??
+      matches?.find((food) => !isFoodDataEmpty(food))
+    if (cached) return ok(cached)
+
+    // Saved foods may carry any code, but only retail codes go to providers
+    if (!barcodeSchema.safeParse(code).success) return error('Product not found', 404)
+
+    // Set when a provider fails, so an outage is not reported as "not found"
+    let providerFailed = false
+    const notFound = () =>
+      providerFailed
+        ? error('Food databases are unavailable. Try again later.', 503)
+        : error('Product not found', 404)
 
     // Try OpenFoodFacts
     let offProduct: Record<string, unknown> | null = null
     try {
       const offRes = await fetch(
         `https://world.openfoodfacts.org/api/v0/product/${code}.json`,
+        // A stalled provider must end as "unavailable", not hang the lookup
+        { signal: AbortSignal.timeout(5000) },
       )
       if (offRes.ok) {
         const offData = await offRes.json()
         if (offData.status === 1) offProduct = offData.product
+      } else if (offRes.status !== 404) {
+        providerFailed = true
       }
     } catch {
-      // OFF lookup failed — continue to USDA
+      providerFailed = true // continue to USDA
     }
 
     const nutriments = (offProduct?.nutriments ?? {}) as Record<string, unknown>
@@ -255,36 +190,39 @@ export async function GET(request: Request) {
     let dsldFood: ReturnType<typeof transformDSLDFood> | null = null
     let dsldCandidates: Awaited<ReturnType<typeof searchDSLD>> | null = null
     let dsldExact = false
-    const forcedDsldId = searchParams.get('dsld_id')
 
     if (supplement && offProduct) {
+      const unavailable = () =>
+        error('Supplement database is unavailable. Try again later.', 503)
       try {
         const productName = offProduct.product_name as string
         const brand = offProduct.brands as string | undefined
+        const results = await searchDSLD(productName, brand)
+        const { match, exact } = pickBestDSLDMatch(results, productName)
+        dsldExact = exact
 
         if (forcedDsldId) {
-          // User selected a specific DSLD candidate
-          const label = await fetchDSLDLabel(forcedDsldId)
-          if (label) {
-            dsldFood = transformDSLDFood(label)
-            dsldExact = true
+          // Only a candidate for this product can be chosen
+          if (!results.some((c) => String(c.id) === forcedDsldId)) {
+            return error('That supplement does not match this product')
           }
-        } else {
-          const results = await searchDSLD(productName, brand)
-          const { match, exact } = pickBestDSLDMatch(results, productName)
-          dsldExact = exact
-          if (match) {
-            if (exact) {
-              const label = await fetchDSLDLabel(match.id)
-              if (label) dsldFood = transformDSLDFood(label)
-            } else {
-              // No exact match — return candidates for user selection
-              dsldCandidates = results
-            }
+          const label = await fetchDSLDLabel(forcedDsldId)
+          // Falling back to another source would not be what the user picked
+          if (!label) return unavailable()
+          dsldFood = transformDSLDFood(label)
+        } else if (match) {
+          if (exact) {
+            const label = await fetchDSLDLabel(match.id)
+            if (label) dsldFood = transformDSLDFood(label)
+            else providerFailed = true
+          } else {
+            // No exact match — return candidates for user selection
+            dsldCandidates = results
           }
         }
       } catch {
-        // DSLD lookup failed — fall through to USDA
+        if (forcedDsldId) return unavailable()
+        providerFailed = true // fall through to USDA
       }
     }
 
@@ -303,6 +241,8 @@ export async function GET(request: Request) {
 
     // Fall back to USDA when OFF has no nutritional data and DSLD didn't match
     let usdaFood: ReturnType<typeof transformUSDAFood> = null
+    // False when the USDA hit came from a name search or lists another barcode
+    let usdaMatchesBarcode = false
     const apiKey = process.env.USDA_API_KEY
     if (offEmpty && !dsldFood && apiKey) {
       try {
@@ -314,20 +254,25 @@ export async function GET(request: Request) {
             (a.dataType === 'Branded' ? 0 : 1) - (b.dataType === 'Branded' ? 0 : 1),
           )
         }
+        // An entry listing the scanned barcode beats any other
+        results.sort(
+          (a, b) => Number(sameBarcode(b.gtinUpc, code)) - Number(sameBarcode(a.gtinUpc, code)),
+        )
         for (const r of results) {
           const t = transformUSDAFood(r, { allowEmptyMacros: supplement })
           if (t) {
             usdaFood = t
+            usdaMatchesBarcode = sameBarcode(r.gtinUpc, code)
             break
           }
         }
       } catch {
-        // USDA lookup failed — continue with OFF data
+        providerFailed = true // continue with OFF data
       }
     }
 
     // Pick best available data
-    let foodData: FoodInsert
+    let foodData: Record<string, unknown>
     if (dsldFood) {
       foodData = {
         ...dsldFood,
@@ -349,192 +294,57 @@ export async function GET(request: Request) {
     } else if (offFood) {
       foodData = offFood
     } else {
-      throw new NotFoundError('Product not found.')
+      return notFound()
     }
 
     // Don't return regular foods with no nutrition data — let user enter manually.
     // Supplements are still useful for their identity (name/brand/barcode) even
     // when micronutrient mapping yields no data.
-    if (!supplement && isFoodDataEmpty(foodData as Record<string, unknown>)) {
-      throw new NotFoundError('Product not found.')
-    }
+    const food = toCatalogFood(foodData)
+    if (!food || (!supplement && isFoodDataEmpty(food))) return notFound()
 
     // Return preview without saving — food is persisted only when user logs it
-    const now = new Date().toISOString()
-    return ok({ ...foodData, id: '', created_at: now, updated_at: now })
-  } catch (err) {
-    return handleApiError(err, 'Unable to look up barcode right now. Please try again.')
-  }
+    // The shared catalog only takes data a provider ties to this barcode. Labels
+    // matched by name, and results degraded by an outage, stay with the user.
+    const guessed = dsldFood !== null || (usdaFood !== null && !usdaMatchesBarcode)
+    return ok(await toFoodPreview(food, guessed || providerFailed ? 'personal' : 'shared'))
+  })
 }
 
-/** Persist an external shared food (barcode or search) when the user logs it */
+/** Persist an external food (barcode or search) when the user logs it */
 export async function POST(request: Request) {
-  try {
-    const { userId } = await resolveUser(request)
-    const body = await parseJsonObject(request)
-    const foodFields = buildSharedExternalFoodPayload(body)
+  return withUser(request, async ({ userId, supabase }) => {
+    const body = await parseBody(request, savePreviewSchema)
 
-    const admin = createAdminClient()
+    // Only the signed server copy is written; client-sent values are ignored
+    const preview = await verifyFoodPreview(body.catalog_token)
+    if (!preview) return error('This food preview has expired. Search or scan again.', 400)
+    const { food, scope } = preview
 
-    const findSharedByNameBrandSource = async () => {
-      const query = admin
-        .from('foods')
-        .select('*')
-        .eq('name', foodFields.name)
-        .eq('source', foodFields.source!)
-        .is('user_id', null)
-
-      if (foodFields.brand) query.eq('brand', foodFields.brand)
-      else query.is('brand', null)
-
-      const { data: existingRows, error: existingError } = await query
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .limit(1)
-
-      if (existingError) {
-        throw mapPostgrestError(existingError, {
-          fallbackMessage: 'Unable to save food right now. Please try again.',
-        })
-      }
-      return existingRows?.[0] ?? null
+    if (scope === 'shared') {
+      const saved = await saveSharedCatalogFood(food)
+      return ok(saved.food, saved.created ? 201 : 200)
     }
 
-    // Dedup by barcode if present:
-    // 1. Check shared catalog (user_id IS NULL)
-    // 2. Check caller's own private row (user_id = userId) — never read/return another user's private row
-    if (foodFields.barcode) {
-      const { data: sharedRows, error: sharedError } = await admin
-        .from('foods')
-        .select('*')
-        .eq('barcode', foodFields.barcode)
-        .is('user_id', null)
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .limit(1)
-
-      if (sharedError) {
-        throw mapPostgrestError(sharedError, {
-          fallbackMessage: 'Unable to save food right now. Please try again.',
-        })
-      }
-
-      const sharedExisting = sharedRows?.[0] ?? null
-      if (sharedExisting && !isFoodDataEmpty(sharedExisting)) {
-        return ok(sharedExisting)
-      }
-
-      if (sharedExisting) {
-        const { data: updated, error: updateError } = await admin
-          .from('foods')
-          .update(foodFields)
-          .eq('id', sharedExisting.id)
-          .is('user_id', null)
-          .select()
-          .single()
-        if (updateError) {
-          throw mapPostgrestError(updateError, {
-            fallbackMessage: 'Unable to save food right now. Please try again.',
-          })
-        }
-        return ok(updated)
-      }
-
-      // Check caller's own private row holding this barcode
-      const { data: ownRows, error: ownError } = await admin
-        .from('foods')
-        .select('*')
-        .eq('barcode', foodFields.barcode)
-        .eq('user_id', userId)
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .limit(1)
-
-      if (ownError) {
-        throw mapPostgrestError(ownError, {
-          fallbackMessage: 'Unable to save food right now. Please try again.',
-        })
-      }
-
-      const ownExisting = ownRows?.[0] ?? null
-      if (ownExisting && !isFoodDataEmpty(ownExisting)) {
-        return ok(ownExisting)
-      }
-
-      if (ownExisting) {
-        const { data: updatedOwn, error: updateOwnError } = await admin
-          .from('foods')
-          .update({ ...foodFields, user_id: userId })
-          .eq('id', ownExisting.id)
-          .eq('user_id', userId)
-          .select()
-          .single()
-        if (updateOwnError) {
-          throw mapPostgrestError(updateOwnError, {
-            fallbackMessage: 'Unable to save food right now. Please try again.',
-          })
-        }
-        return ok(updatedOwn)
-      }
-    }
-
-    // Dedup by name+brand+source for non-barcode shared foods
-    if (!foodFields.barcode && foodFields.source) {
-      const existing = await findSharedByNameBrandSource()
-      if (existing) return ok(existing)
-    }
-
-    const { data: newFood, error: insertError } = await admin
+    const { data, error: dbError } = await supabase
       .from('foods')
-      .insert(foodFields)
+      .insert({ ...food, user_id: userId })
       .select()
       .single()
+    if (!dbError) return ok(data, 201)
 
-    if (insertError) {
-      // Handle global UNIQUE(barcode) collisions without exposing another user's private row:
-      // - If a concurrent request just created the shared row, return it.
-      // - If another user's private row holds the barcode, reuse or insert a shared
-      //   copy with barcode: null so the caller is never permanently blocked with 409.
-      if (insertError.code === '23505' && foodFields.barcode) {
-        const { data: raceShared } = await admin
-          .from('foods')
-          .select('*')
-          .eq('barcode', foodFields.barcode)
-          .is('user_id', null)
-          .order('created_at', { ascending: true })
-          .order('id', { ascending: true })
-          .limit(1)
-
-        if (raceShared?.[0]) {
-          return ok(raceShared[0])
-        }
-
-        const existingByMeta = await findSharedByNameBrandSource()
-        if (existingByMeta) {
-          return ok(existingByMeta)
-        }
-
-        const { data: fallbackFood, error: fallbackError } = await admin
-          .from('foods')
-          .insert({ ...foodFields, barcode: null })
-          .select()
-          .single()
-
-        if (fallbackError) {
-          throw mapPostgrestError(fallbackError, {
-            fallbackMessage: 'Unable to save food right now. Please try again.',
-          })
-        }
-        return ok(fallbackFood, 201)
-      }
-
-      throw mapPostgrestError(insertError, {
-        conflictMessage: 'This food already exists.',
-        fallbackMessage: 'Unable to save food right now. Please try again.',
-      })
+    // They already have a food for this barcode: keep it
+    if (dbError.code === '23505' && food.barcode) {
+      const { data: own } = await supabase
+        .from('foods')
+        .select('*')
+        .eq('barcode', food.barcode)
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (own) return ok(own)
     }
-    return ok(newFood, 201)
-  } catch (err) {
-    return handleApiError(err, 'Unable to save food right now. Please try again.')
-  }
+    throw mapPostgrestError(dbError, {
+      fallbackMessage: 'Unable to save food right now. Please try again.',
+    })
+  })
 }

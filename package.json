@@ -57,6 +57,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.66.1",
     "@storybook/addon-a11y": "^11.1.2",
     "@storybook/addon-docs": "^11.1.2",

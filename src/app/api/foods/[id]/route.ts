@@ -1,30 +1,30 @@
-import { resolveUser } from '@/lib/auth/resolve-user'
-import {
-  NotFoundError,
-  ValidationError,
-  mapPostgrestError,
-  parseJsonObject,
-} from '@/lib/api/errors'
-import { handleApiError, ok } from '@/lib/api/response'
-import type { Database } from '@/lib/supabase'
+import { ok, error } from '@/lib/api/response'
+import { parseBody, withUser } from '@/lib/api/route-helpers'
+import { foodIdSchema, updateFoodSchema } from '@/lib/foods/schema'
+import type { AuthResult } from '@/lib/auth/types'
+import { mapPostgrestError } from '@/lib/api/errors'
 
-type FoodUpdate = Database['public']['Tables']['foods']['Update']
+type Context = { params: Promise<{ id: string }> }
 
-function toOptionalNumber(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null
+/** The response to send when the food is not the caller's to change. */
+async function ownershipError({ supabase, userId }: AuthResult, id: string) {
+  const { data, error: dbError } = await supabase
+    .from('foods')
+    .select('user_id')
+    .eq('id', id)
+    .maybeSingle()
+
+  if (dbError) throw mapPostgrestError(dbError, { fallbackMessage: 'Failed to load food.' })
+  // Another user's food is hidden by RLS, so it looks the same as a missing one
+  if (!data) return error('Food not found', 404)
+  if (data.user_id !== userId) return error('Shared catalog foods are read-only', 403)
+  return null
 }
 
-function toOptionalString(v: unknown): string | null {
-  return typeof v === 'string' && v.trim() ? v.trim() : null
-}
-
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const { supabase } = await resolveUser(request)
+export async function GET(request: Request, { params }: Context) {
+  return withUser(request, async ({ supabase }) => {
     const { id } = await params
+    if (!foodIdSchema.safeParse(id).success) return error('Food not found', 404)
 
     const { data, error: dbError } = await supabase
       .from('foods')
@@ -32,122 +32,68 @@ export async function GET(
       .eq('id', id)
       .maybeSingle()
 
-    if (dbError) {
-      throw mapPostgrestError(dbError, {
-        notFoundMessage: 'Food not found.',
-        fallbackMessage: 'Unable to load food right now.',
-      })
-    }
-    if (!data) {
-      throw new NotFoundError('Food not found.')
-    }
+    if (dbError) throw mapPostgrestError(dbError, { fallbackMessage: 'Failed to load food.' })
+    if (!data) return error('Food not found', 404)
     return ok(data)
-  } catch (err) {
-    return handleApiError(err)
-  }
+  })
 }
 
-export async function PUT(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const { supabase } = await resolveUser(request)
+export async function PUT(request: Request, { params }: Context) {
+  return withUser(request, async (auth) => {
     const { id } = await params
-    const body = await parseJsonObject(request)
+    if (!foodIdSchema.safeParse(id).success) return error('Food not found', 404)
 
-    const name = typeof body.name === 'string' ? body.name.trim() : ''
-    const servingSize = typeof body.serving_size === 'string' ? body.serving_size.trim() : ''
-    if (!name || !servingSize) {
-      throw new ValidationError('Name and serving size are required.')
-    }
+    const updates = await parseBody(request, updateFoodSchema)
 
-    const updates: FoodUpdate = {
-      name,
-      brand: toOptionalString(body.brand),
-      serving_size: servingSize,
-      barcode: toOptionalString(body.barcode),
-      calories: typeof body.calories === 'number' && Number.isFinite(body.calories) ? body.calories : 0,
-      protein: typeof body.protein === 'number' && Number.isFinite(body.protein) ? body.protein : 0,
-      carbs: typeof body.carbs === 'number' && Number.isFinite(body.carbs) ? body.carbs : 0,
-      fat: typeof body.fat === 'number' && Number.isFinite(body.fat) ? body.fat : 0,
-      fiber: toOptionalNumber(body.fiber),
-      sugar: toOptionalNumber(body.sugar),
-      sodium: toOptionalNumber(body.sodium),
-      saturated_fat: toOptionalNumber(body.saturated_fat),
-      trans_fat: toOptionalNumber(body.trans_fat),
-      cholesterol: toOptionalNumber(body.cholesterol),
-      potassium: toOptionalNumber(body.potassium),
-      vitamin_d: toOptionalNumber(body.vitamin_d),
-      calcium: toOptionalNumber(body.calcium),
-      iron: toOptionalNumber(body.iron),
-      category: typeof body.category === 'string' && body.category ? body.category : 'food',
-      vitamin_a: toOptionalNumber(body.vitamin_a),
-      vitamin_c: toOptionalNumber(body.vitamin_c),
-      vitamin_e: toOptionalNumber(body.vitamin_e),
-      vitamin_k: toOptionalNumber(body.vitamin_k),
-      thiamin: toOptionalNumber(body.thiamin),
-      riboflavin: toOptionalNumber(body.riboflavin),
-      niacin: toOptionalNumber(body.niacin),
-      vitamin_b6: toOptionalNumber(body.vitamin_b6),
-      folate: toOptionalNumber(body.folate),
-      vitamin_b12: toOptionalNumber(body.vitamin_b12),
-      choline: toOptionalNumber(body.choline),
-      retinol: toOptionalNumber(body.retinol),
-      magnesium: toOptionalNumber(body.magnesium),
-      phosphorus: toOptionalNumber(body.phosphorus),
-      zinc: toOptionalNumber(body.zinc),
-      copper: toOptionalNumber(body.copper),
-      selenium: toOptionalNumber(body.selenium),
-      manganese: toOptionalNumber(body.manganese),
-      monounsaturated_fat: toOptionalNumber(body.monounsaturated_fat),
-      polyunsaturated_fat: toOptionalNumber(body.polyunsaturated_fat),
-      caffeine: toOptionalNumber(body.caffeine),
-      alcohol: toOptionalNumber(body.alcohol),
-      water_content: toOptionalNumber(body.water_content),
-    }
+    const denied = await ownershipError(auth, id)
+    if (denied) return denied
 
-    const { data, error: dbError } = await supabase
+    const { data, error: dbError } = await auth.supabase
       .from('foods')
       .update(updates)
       .eq('id', id)
+      .eq('user_id', auth.userId)
       .select()
-      .maybeSingle()
+      .single()
 
     if (dbError) {
       throw mapPostgrestError(dbError, {
         notFoundMessage: 'Food not found.',
-        conflictMessage: 'A food with this barcode already exists.',
+        conflictMessage: 'You already have a food with this barcode.',
         fallbackMessage: 'Unable to update food right now. Please try again.',
       })
     }
-    if (!data) {
-      throw new NotFoundError('Food not found.')
-    }
     return ok(data)
-  } catch (err) {
-    return handleApiError(err, 'Unable to update food right now. Please try again.')
-  }
+  })
 }
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  try {
-    const { supabase } = await resolveUser(request)
+export async function DELETE(request: Request, { params }: Context) {
+  return withUser(request, async (auth) => {
     const { id } = await params
+    if (!foodIdSchema.safeParse(id).success) return error('Food not found', 404)
 
-    const { error: dbError } = await supabase.from('foods').delete().eq('id', id)
+    const denied = await ownershipError(auth, id)
+    if (denied) return denied
+
+    const { error: dbError } = await auth.supabase
+      .from('foods')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', auth.userId)
 
     if (dbError) {
+      // Raised by the database for a food in a saved meal (reports read its foods)
+      if (dbError.code === '23503') {
+        return error('This food is used in a saved meal. Remove it from the meal first.', 409)
+      }
+      // daily_log requires a food or a meal, so a logged food cannot be removed
+      if (dbError.code === '23514') {
+        return error('This food is in your log and cannot be deleted', 409)
+      }
       throw mapPostgrestError(dbError, {
-        notFoundMessage: 'Food not found.',
         fallbackMessage: 'Unable to delete food right now. Please try again.',
       })
     }
     return ok({ success: true })
-  } catch (err) {
-    return handleApiError(err, 'Unable to delete food right now. Please try again.')
-  }
+  })
 }

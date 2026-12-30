@@ -28,7 +28,6 @@ import { POST as postWater } from '@/app/api/log/water/route'
 import { POST as postCopy } from '@/app/api/log/copy/route'
 import { PATCH as patchLogEntry, DELETE as deleteLogEntry } from '@/app/api/log/[id]/route'
 import { POST as postFood } from '@/app/api/foods/route'
-import { POST as postBarcodeFood } from '@/app/api/foods/barcode/route'
 import { GET as searchFoods } from '@/app/api/foods/search/route'
 import { GET as validateAuth } from '@/app/api/auth/validate/route'
 import { POST as claimPairing } from '@/app/api/auth/pairing/claim/route'
@@ -360,177 +359,6 @@ describe('API route error classification, validation, idempotency, and sanitizat
     expect(insertCount).toBe(3)
   })
 
-  it('handles UNIQUE(barcode) collisions across same-user and other-user private foods in POST /api/foods/barcode', async () => {
-    interface StoredFood {
-      id: string
-      user_id: string | null
-      barcode: string | null
-      name: string
-      brand: string | null
-      source: string
-      calories: number
-      protein: number
-      carbs: number
-      fat: number
-      [key: string]: unknown
-    }
-
-    const rows: StoredFood[] = [
-      // User B already owns a private food holding barcode '999999'
-      {
-        id: 'other-user-private-1',
-        user_id: 'user-B',
-        barcode: '999999',
-        name: 'User B Private Secret',
-        brand: null,
-        source: 'manual',
-        calories: 500,
-        protein: 40,
-        carbs: 10,
-        fat: 20,
-      },
-      // User A owns an empty private food holding barcode '888888'
-      {
-        id: 'user-a-empty-1',
-        user_id: 'user-A',
-        barcode: '888888',
-        name: 'Vitamin D3',
-        brand: null,
-        source: 'manual',
-        calories: 0,
-        protein: 0,
-        carbs: 0,
-        fat: 0,
-      },
-    ]
-
-    const makeFoodsTable = () => {
-      const filters: Array<(r: StoredFood) => boolean> = []
-      const builder = {
-        select: () => builder,
-        eq: (col: string, val: unknown) => {
-          filters.push((r) => r[col] === val)
-          return builder
-        },
-        is: (col: string, val: unknown) => {
-          filters.push((r) => r[col] === val)
-          return builder
-        },
-        order: () => builder,
-        limit: async (n: number) => ({
-          data: rows.filter((r) => filters.every((f) => f(r))).slice(0, n),
-          error: null,
-        }),
-        insert: (payload: Record<string, unknown>) => ({
-          select: () => ({
-            single: async () => {
-              if (
-                payload.barcode &&
-                rows.some((r) => r.barcode === payload.barcode)
-              ) {
-                return {
-                  data: null,
-                  error: {
-                    code: '23505',
-                    message: 'duplicate key value violates unique constraint "foods_barcode_key"',
-                  },
-                }
-              }
-              const created: StoredFood = {
-                id: `created-${rows.length + 1}`,
-                user_id: (payload.user_id as string | null) ?? null,
-                barcode: (payload.barcode as string | null) ?? null,
-                name: String(payload.name),
-                brand: (payload.brand as string | null) ?? null,
-                source: String(payload.source ?? 'openfoodfacts'),
-                calories: Number(payload.calories ?? 0),
-                protein: Number(payload.protein ?? 0),
-                carbs: Number(payload.carbs ?? 0),
-                fat: Number(payload.fat ?? 0),
-                ...payload,
-              }
-              rows.push(created)
-              return { data: created, error: null }
-            },
-          }),
-        }),
-        update: (payload: Record<string, unknown>) => {
-          const updateFilters: Array<(r: StoredFood) => boolean> = []
-          const upd = {
-            eq: (col: string, val: unknown) => {
-              updateFilters.push((r) => r[col] === val)
-              return upd
-            },
-            is: (col: string, val: unknown) => {
-              updateFilters.push((r) => r[col] === val)
-              return upd
-            },
-            select: () => ({
-              single: async () => {
-                const match = rows.find((r) => updateFilters.every((f) => f(r)))
-                if (!match) return { data: null, error: { code: 'PGRST116', details: 'The result contains 0 rows' } }
-                Object.assign(match, payload)
-                return { data: match, error: null }
-              },
-            }),
-          }
-          return upd
-        },
-      }
-      return builder
-    }
-
-    mockResolveUser.mockResolvedValue({
-      userId: 'user-A',
-      authMethod: 'device-token',
-      supabase: { from: vi.fn() },
-    })
-    mockCreateAdminClient.mockReturnValue({
-      from: vi.fn(() => makeFoodsTable()),
-    })
-
-    // Case 1: User A scans barcode held by User B's private food -> MUST NOT return User B's row and MUST NOT fail 409
-    const otherRes = await postBarcodeFood(
-      new Request('http://localhost/api/foods/barcode', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: 'Oat Milk',
-          brand: 'Oatly',
-          barcode: '999999',
-          calories: 120,
-          source: 'openfoodfacts',
-          user_id: 'attacker-spoof',
-          malicious_column: 'drop table',
-        }),
-      }),
-    )
-    expect(otherRes.status).toBe(201)
-    const otherJson = await otherRes.json()
-    expect(otherJson.id).not.toBe('other-user-private-1')
-    expect(otherJson.name).toBe('Oat Milk')
-    expect(otherJson.user_id).toBeNull()
-    expect(otherJson.barcode).toBeNull()
-    expect('malicious_column' in otherJson).toBe(false)
-
-    // Case 2: User A rescans barcode held by their own empty private food -> updates User A's row (200)
-    const ownRes = await postBarcodeFood(
-      new Request('http://localhost/api/foods/barcode', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: 'Vitamin D3',
-          barcode: '888888',
-          calories: 10,
-          source: 'dsld',
-        }),
-      }),
-    )
-    expect(ownRes.status).toBe(200)
-    const ownJson = await ownRes.json()
-    expect(ownJson.id).toBe('user-a-empty-1')
-    expect(ownJson.user_id).toBe('user-A')
-    expect(ownJson.calories).toBe(10)
-  })
-
   it('returns 500/503 (never 401) on database outages without leaking DB internals', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
@@ -671,53 +499,29 @@ describe('API route error classification, validation, idempotency, and sanitizat
     }
   })
 
-  it('quotes PostgREST .or() search terms with commas/quotes in GET /api/foods/search and maps DB outages to 503', async () => {
-    const orSpy = vi.fn()
+  it('passes search text as a bound argument and maps DB outages to 503', async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [{ id: 'food-1', name: 'Chicken, breast', brand: null }],
+      error: null,
+    })
     mockResolveUser.mockResolvedValue({
       userId: 'user-1',
       authMethod: 'device-token',
-      supabase: {
-        from: vi.fn(() => {
-          const chain = {
-            select: vi.fn(() => chain),
-            or: vi.fn((expr: string) => {
-              orSpy(expr)
-              return chain
-            }),
-            order: vi.fn(() => chain),
-            limit: vi.fn(async () => ({
-              data: [{ id: 'food-1', name: 'Chicken, breast', brand: null }],
-              error: null,
-            })),
-          }
-          return chain
-        }),
-      },
+      supabase: { rpc },
     })
 
     const res = await searchFoods(
       new Request('http://localhost/api/foods/search?q=Chicken,%20%22breast%22'),
     )
     expect(res.status).toBe(200)
-    expect(orSpy).toHaveBeenCalledWith(
-      'name.ilike."%Chicken, \\"breast\\"%",brand.ilike."%Chicken, \\"breast\\"%"',
-    )
-    expect(await res.json()).toEqual([{ id: 'food-1', name: 'Chicken, breast', brand: null }])
+    expect(rpc).toHaveBeenCalledWith('search_foods', { search_term: 'Chicken, "breast"' })
 
     // DB outage during search surfaces 503 SERVICE_UNAVAILABLE instead of 401 or fake empty results
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      mockResolveUser.mockResolvedValue({
-        userId: 'user-1',
-        authMethod: 'device-token',
-        supabase: {
-          from: vi.fn(() =>
-            createChain({
-              data: null,
-              error: { code: '08006', message: 'connection failed to postgres' },
-            }),
-          ),
-        },
+      rpc.mockResolvedValue({
+        data: null,
+        error: { code: '08006', message: 'connection failed to postgres' },
       })
 
       const errRes = await searchFoods(

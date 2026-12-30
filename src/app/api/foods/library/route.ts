@@ -1,10 +1,9 @@
-import { resolveUser } from '@/lib/auth/resolve-user'
+import { ok } from '@/lib/api/response'
+import { withUser } from '@/lib/api/route-helpers'
 import { mapPostgrestError } from '@/lib/api/errors'
-import { handleApiError, ok } from '@/lib/api/response'
 
 export async function GET(request: Request) {
-  try {
-    const { userId, supabase } = await resolveUser(request)
+  return withUser(request, async ({ userId, supabase }) => {
 
     // 1. Get user's manual foods
     const { data: manualFoods, error: manualError } = await supabase
@@ -13,11 +12,7 @@ export async function GET(request: Request) {
       .eq('source', 'manual')
       .eq('user_id', userId)
 
-    if (manualError) {
-      throw mapPostgrestError(manualError, {
-        fallbackMessage: 'Unable to load food library right now.',
-      })
-    }
+    if (manualError) throw mapPostgrestError(manualError, { fallbackMessage: 'Failed to load food library.' })
 
     // 2. Get distinct food_ids from the user's daily log
     const { data: logEntries, error: logError } = await supabase
@@ -26,11 +21,7 @@ export async function GET(request: Request) {
       .eq('user_id', userId)
       .not('food_id', 'is', null)
 
-    if (logError) {
-      throw mapPostgrestError(logError, {
-        fallbackMessage: 'Unable to load food library right now.',
-      })
-    }
+    if (logError) throw mapPostgrestError(logError, { fallbackMessage: 'Failed to load food library.' })
 
     const manualIds = new Set((manualFoods || []).map((f) => f.id))
     const loggedFoodIds = [...new Set(
@@ -47,11 +38,7 @@ export async function GET(request: Request) {
         .select('*')
         .in('id', loggedFoodIds)
 
-      if (foodsError) {
-        throw mapPostgrestError(foodsError, {
-          fallbackMessage: 'Unable to load food library right now.',
-        })
-      }
+      if (foodsError) throw mapPostgrestError(foodsError, { fallbackMessage: 'Failed to load food library.' })
       loggedFoods = data || []
     }
 
@@ -60,7 +47,5 @@ export async function GET(request: Request) {
     allFoods.sort((a, b) => a.name.localeCompare(b.name))
 
     return ok(allFoods)
-  } catch (err) {
-    return handleApiError(err)
-  }
+  })
 }
