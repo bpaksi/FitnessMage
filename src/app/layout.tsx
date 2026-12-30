@@ -10,8 +10,10 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: 'Fitness Mage',
-  description: 'Track your macros with magic',
+  description: 'Track your food, water and macros',
   icons: {
+    // Setting `icons` drops the automatic `app/icon.svg` link, so list it here.
+    icon: { url: '/icon.svg', type: 'image/svg+xml' },
     apple: '/icons/apple-touch-icon.png',
   },
   appleWebApp: {
@@ -26,7 +28,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: 'cover',
-  themeColor: '#020817',
+  themeColor: '#0b1424',
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
