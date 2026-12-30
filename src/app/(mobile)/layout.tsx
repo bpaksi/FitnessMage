@@ -27,7 +27,7 @@ export default function MobileLayout({ children }: { children: React.ReactNode }
   }, [hasToken, isLinkPage, router])
 
   if (hasToken === null || (!hasToken && !isLinkPage)) {
-    return <div className="min-h-svh bg-[#020817]" />
+    return <div className="min-h-svh bg-[#0b1424]" />
   }
 
   return (
