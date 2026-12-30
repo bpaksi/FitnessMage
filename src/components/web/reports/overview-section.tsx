@@ -13,6 +13,11 @@ import {
   ResponsiveContainer,
   ReferenceLine,
 } from 'recharts'
+import {
+  getBrowserTimeZone,
+  TIMEZONE_HEADER,
+  type CalendarDate,
+} from '@/lib/utils/calendar-date'
 import type { ReportData, ReportRange } from '@/lib/types/report'
 
 const MACRO_LINES = [
@@ -24,17 +29,22 @@ const MACRO_LINES = [
 
 interface OverviewSectionProps {
   range: ReportRange
+  today: CalendarDate
 }
 
-export function OverviewSection({ range }: OverviewSectionProps) {
+export function OverviewSection({ range, today }: OverviewSectionProps) {
   const [data, setData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [visibleLines, setVisibleLines] = useState<Set<string>>(new Set(['calories']))
 
-  const fetchReport = useCallback(async (r: ReportRange) => {
+  const fetchReport = useCallback(async (r: ReportRange, referenceDate: CalendarDate) => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/log/report?range=${r}`)
+      const timeZone = getBrowserTimeZone()
+      const params = new URLSearchParams({ range: r, today: referenceDate })
+      const res = await fetch(`/api/log/report?${params.toString()}`, {
+        headers: timeZone ? { [TIMEZONE_HEADER]: timeZone } : undefined,
+      })
       if (res.ok) {
         const report: ReportData = await res.json()
         setData(report)
@@ -45,8 +55,8 @@ export function OverviewSection({ range }: OverviewSectionProps) {
   }, [])
 
   useEffect(() => {
-    fetchReport(range)
-  }, [range, fetchReport])
+    fetchReport(range, today)
+  }, [range, today, fetchReport])
 
   const chartData = useMemo(
     () =>

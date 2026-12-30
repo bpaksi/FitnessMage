@@ -1,6 +1,7 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
 import { ok, error, unauthorized } from '@/lib/api/response'
 import { getDateRange } from '@/lib/utils/date-range'
+import { resolveCalendarDateForRequest } from '@/lib/utils/calendar-date'
 import type { ReportRange } from '@/lib/types/report'
 
 export async function GET(request: Request) {
@@ -12,6 +13,13 @@ export async function GET(request: Request) {
     const validRanges: ReportRange[] = ['this_week', 'last_week', 'this_month', 'last_30_days']
     if (!validRanges.includes(range)) return error('Invalid range')
 
+    const resolvedToday = resolveCalendarDateForRequest({
+      date: searchParams.get('today'),
+      timeZone: searchParams.get('tz'),
+      request,
+    })
+    if (!resolvedToday.ok) return error(resolvedToday.error)
+
     // Get user settings
     const { data: settings } = await supabase
       .from('user_settings')
@@ -21,7 +29,7 @@ export async function GET(request: Request) {
 
     const weekStartDay = settings?.week_start_day || 'monday'
     const goals = settings?.goals || { calories: 2000, protein: 150, carbs: 200, fat: 65 }
-    const { start, end } = getDateRange(range, weekStartDay)
+    const { start, end } = getDateRange(range, weekStartDay, resolvedToday.date)
 
     // Query daily_log entries in range
     const { data: entries, error: dbError } = await supabase

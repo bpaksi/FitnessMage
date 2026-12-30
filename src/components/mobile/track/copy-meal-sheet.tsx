@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { addCalendarDays } from '@/lib/utils/calendar-date'
 import type { MealType } from '@/lib/types/log'
 
 interface CopyMealSheetProps {
@@ -22,10 +23,7 @@ interface CopyMealSheetProps {
 }
 
 export function CopyMealSheet({ targetDate, open, onClose, onCopy }: CopyMealSheetProps) {
-  const yesterday = new Date(targetDate + 'T12:00:00')
-  yesterday.setDate(yesterday.getDate() - 1)
-
-  const [sourceDate, setSourceDate] = useState(yesterday.toISOString().split('T')[0])
+  const [sourceDate, setSourceDate] = useState(() => addCalendarDays(targetDate, -1))
   const [sourceMealType, setSourceMealType] = useState<MealType>('breakfast')
   const [targetMealType, setTargetMealType] = useState<MealType>('breakfast')
 

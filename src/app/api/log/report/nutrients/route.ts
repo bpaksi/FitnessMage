@@ -1,6 +1,7 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
 import { ok, error, unauthorized } from '@/lib/api/response'
 import { getDateRange } from '@/lib/utils/date-range'
+import { resolveCalendarDateForRequest } from '@/lib/utils/calendar-date'
 import { NUTRIENT_INFO } from '@/lib/constants/nutrients'
 import type { ReportRange, NutrientReportEntry } from '@/lib/types/report'
 
@@ -17,6 +18,13 @@ export async function GET(request: Request) {
     const validRanges: ReportRange[] = ['this_week', 'last_week', 'this_month', 'last_30_days']
     if (!validRanges.includes(range)) return error('Invalid range')
 
+    const resolvedToday = resolveCalendarDateForRequest({
+      date: searchParams.get('today'),
+      timeZone: searchParams.get('tz'),
+      request,
+    })
+    if (!resolvedToday.ok) return error(resolvedToday.error)
+
     const { data: settings } = await supabase
       .from('user_settings')
       .select('week_start_day')
@@ -24,7 +32,7 @@ export async function GET(request: Request) {
       .single()
 
     const weekStartDay = settings?.week_start_day || 'monday'
-    const dateRange = getDateRange(range, weekStartDay)
+    const dateRange = getDateRange(range, weekStartDay, resolvedToday.date)
 
     // Get daily_log entries with food nutrient data
     const { data: entries, error: logError } = await supabase

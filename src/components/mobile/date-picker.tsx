@@ -1,20 +1,7 @@
 'use client'
 
 import { useMobileContext } from '@/contexts/mobile-context'
-
-function formatDate(dateStr: string): string {
-  const date = new Date(dateStr + 'T12:00:00')
-  const today = new Date()
-  today.setHours(12, 0, 0, 0)
-
-  const yesterday = new Date(today)
-  yesterday.setDate(today.getDate() - 1)
-
-  if (dateStr === today.toISOString().split('T')[0]) return 'Today'
-  if (dateStr === yesterday.toISOString().split('T')[0]) return 'Yesterday'
-
-  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-}
+import { addCalendarDays, formatRelativeCalendarDate } from '@/lib/utils/calendar-date'
 
 function vibrate() {
   if (typeof navigator !== 'undefined' && navigator.vibrate) {
@@ -23,19 +10,16 @@ function vibrate() {
 }
 
 export function DatePicker() {
-  const { selectedDate, setSelectedDate } = useMobileContext()
+  const { today, selectedDate, setSelectedDate } = useMobileContext()
 
   function navigate(offset: number) {
-    const date = new Date(selectedDate + 'T12:00:00')
-    date.setDate(date.getDate() + offset)
-    const today = new Date().toISOString().split('T')[0]
-    const newDate = date.toISOString().split('T')[0]
+    const newDate = addCalendarDays(selectedDate, offset)
     if (newDate > today) return
     setSelectedDate(newDate)
     vibrate()
   }
 
-  const isToday = selectedDate === new Date().toISOString().split('T')[0]
+  const isAtOrAfterToday = selectedDate >= today
 
   return (
     <div className="flex items-center justify-between">
@@ -49,11 +33,13 @@ export function DatePicker() {
         </svg>
       </button>
 
-      <span className="text-sm font-medium text-[#f8fafc]">{formatDate(selectedDate)}</span>
+      <span className="text-sm font-medium text-[#f8fafc]">
+        {formatRelativeCalendarDate(selectedDate, today)}
+      </span>
 
       <button
         onClick={() => navigate(1)}
-        disabled={isToday}
+        disabled={isAtOrAfterToday}
         className="flex h-9 w-9 items-center justify-center rounded-full text-[#94a3b8] transition-colors hover:bg-[#0f172a] disabled:opacity-30"
         aria-label="Next day"
       >

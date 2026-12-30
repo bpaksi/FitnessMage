@@ -3,10 +3,16 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Pill, AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  getBrowserTimeZone,
+  TIMEZONE_HEADER,
+  type CalendarDate,
+} from '@/lib/utils/calendar-date'
 import type { ReportRange, NutrientReportData, NutrientReportEntry } from '@/lib/types/report'
 
 interface NutrientsSectionProps {
   range: ReportRange
+  today: CalendarDate
 }
 
 function getStatusColor(percentDV: number): string {
@@ -16,14 +22,18 @@ function getStatusColor(percentDV: number): string {
   return '#3b82f6'
 }
 
-export function NutrientsSection({ range }: NutrientsSectionProps) {
+export function NutrientsSection({ range, today }: NutrientsSectionProps) {
   const [data, setData] = useState<NutrientReportData | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const fetchNutrients = useCallback(async (r: ReportRange) => {
+  const fetchNutrients = useCallback(async (r: ReportRange, referenceDate: CalendarDate) => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/log/report/nutrients?range=${r}`)
+      const timeZone = getBrowserTimeZone()
+      const params = new URLSearchParams({ range: r, today: referenceDate })
+      const res = await fetch(`/api/log/report/nutrients?${params.toString()}`, {
+        headers: timeZone ? { [TIMEZONE_HEADER]: timeZone } : undefined,
+      })
       if (res.ok) {
         const report: NutrientReportData = await res.json()
         setData(report)
@@ -34,8 +44,8 @@ export function NutrientsSection({ range }: NutrientsSectionProps) {
   }, [])
 
   useEffect(() => {
-    fetchNutrients(range)
-  }, [range, fetchNutrients])
+    fetchNutrients(range, today)
+  }, [range, today, fetchNutrients])
 
   const vitamins = useMemo(
     () => data?.nutrients.filter((n) => n.category === 'vitamin') ?? [],

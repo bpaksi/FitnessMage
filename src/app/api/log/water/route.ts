@@ -1,6 +1,7 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
 import { ok, error, unauthorized } from '@/lib/api/response'
 import { getMealTypeForTime } from '@/lib/utils/meal-time'
+import { resolveCalendarDateForRequest } from '@/lib/utils/calendar-date'
 import { ensureUserFood } from '@/lib/utils/ensure-user-food'
 import type { Food } from '@/lib/types/food'
 import type { MealTimeBoundaries } from '@/lib/types/settings'
@@ -29,8 +30,19 @@ export async function POST(request: Request) {
       .eq('user_id', userId)
       .single()
 
-    const date = body.date || new Date().toISOString().split('T')[0]
-    const mealType = body.meal_type || getMealTypeForTime(undefined, settings?.meal_time_boundaries as MealTimeBoundaries | undefined)
+    const resolvedDate = resolveCalendarDateForRequest({
+      date: body.date,
+      timeZone: body.timezone,
+      request,
+    })
+    if (!resolvedDate.ok) return error(resolvedDate.error)
+
+    const date = resolvedDate.date
+    const mealType =
+      body.meal_type ||
+      getMealTypeForTime(undefined, settings?.meal_time_boundaries as MealTimeBoundaries | undefined, {
+        timeZone: resolvedDate.timeZone,
+      })
     const servings = body.servings || 1
 
     const { data, error: dbError } = await supabase

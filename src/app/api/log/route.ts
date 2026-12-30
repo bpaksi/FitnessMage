@@ -2,6 +2,7 @@ import { resolveUser } from '@/lib/auth/resolve-user'
 import { ok, error, unauthorized } from '@/lib/api/response'
 import { calculateMacros } from '@/lib/utils/macro-calc'
 import { getMealTypeForTime } from '@/lib/utils/meal-time'
+import { isValidCalendarDate, resolveCalendarDateForRequest } from '@/lib/utils/calendar-date'
 import type { Food } from '@/lib/types/food'
 import type { MealTimeBoundaries } from '@/lib/types/settings'
 import { ensureUserFood } from '@/lib/utils/ensure-user-food'
@@ -13,6 +14,7 @@ export async function GET(request: Request) {
     const date = searchParams.get('date')
 
     if (!date) return error('Date is required')
+    if (!isValidCalendarDate(date)) return error('Invalid date format, expected YYYY-MM-DD')
 
     const { data, error: dbError } = await supabase
       .from('daily_log')
@@ -40,8 +42,19 @@ export async function POST(request: Request) {
       .eq('user_id', userId)
       .single()
 
-    const mealType = body.meal_type || getMealTypeForTime(undefined, settings?.meal_time_boundaries as MealTimeBoundaries | undefined)
-    const date = body.date || new Date().toISOString().split('T')[0]
+    const resolvedDate = resolveCalendarDateForRequest({
+      date: body.date,
+      timeZone: body.timezone,
+      request,
+    })
+    if (!resolvedDate.ok) return error(resolvedDate.error)
+
+    const mealType =
+      body.meal_type ||
+      getMealTypeForTime(undefined, settings?.meal_time_boundaries as MealTimeBoundaries | undefined, {
+        timeZone: resolvedDate.timeZone,
+      })
+    const date = resolvedDate.date
     const servings = body.servings || 1
 
     if (body.meal_id) {

@@ -1,6 +1,7 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
 import { ok, error, unauthorized } from '@/lib/api/response'
 import { calculateMacros } from '@/lib/utils/macro-calc'
+import { isValidCalendarDate } from '@/lib/utils/calendar-date'
 import type { Food } from '@/lib/types/food'
 import { ensureUserFood } from '@/lib/utils/ensure-user-food'
 
@@ -11,6 +12,9 @@ export async function POST(request: Request) {
 
     if (!sourceDate || !sourceMealType || !targetDate) {
       return error('sourceDate, sourceMealType, and targetDate are required')
+    }
+    if (!isValidCalendarDate(sourceDate) || !isValidCalendarDate(targetDate)) {
+      return error('Invalid date format, expected YYYY-MM-DD')
     }
 
     // Get source entries

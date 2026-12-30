@@ -2,15 +2,18 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
 import { apiClient } from '@/lib/mobile/api-client'
+import {
+  createCalendarSelectionState,
+  reconcileCalendarDateOnResume,
+  selectCalendarDate,
+  type CalendarDate,
+} from '@/lib/utils/calendar-date'
 import type { UserSettings } from '@/lib/types/settings'
 
-function getTodayString(): string {
-  return new Date().toISOString().split('T')[0]
-}
-
 interface MobileContextValue {
-  selectedDate: string
-  setSelectedDate: (date: string) => void
+  today: CalendarDate
+  selectedDate: CalendarDate
+  setSelectedDate: (date: CalendarDate) => void
   userSettings: UserSettings | null
   refreshSettings: () => Promise<void>
 }
@@ -18,8 +21,34 @@ interface MobileContextValue {
 const MobileContext = createContext<MobileContextValue | null>(null)
 
 export function MobileProvider({ children }: { children: ReactNode }) {
-  const [selectedDate, setSelectedDate] = useState(getTodayString)
+  const [calendarState, setCalendarState] = useState(() => createCalendarSelectionState())
   const [userSettings, setUserSettings] = useState<UserSettings | null>(null)
+
+  const setSelectedDate = useCallback((date: CalendarDate) => {
+    setCalendarState((prev) => selectCalendarDate(prev, date))
+  }, [])
+
+  const syncCalendarDate = useCallback(() => {
+    setCalendarState((prev) => reconcileCalendarDateOnResume(prev))
+  }, [])
+
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'visible') {
+        syncCalendarDate()
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('focus', syncCalendarDate)
+    window.addEventListener('pageshow', syncCalendarDate)
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('focus', syncCalendarDate)
+      window.removeEventListener('pageshow', syncCalendarDate)
+    }
+  }, [syncCalendarDate])
 
   const refreshSettings = useCallback(async () => {
     try {
@@ -43,7 +72,15 @@ export function MobileProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <MobileContext.Provider value={{ selectedDate, setSelectedDate, userSettings, refreshSettings }}>
+    <MobileContext.Provider
+      value={{
+        today: calendarState.today,
+        selectedDate: calendarState.selectedDate,
+        setSelectedDate,
+        userSettings,
+        refreshSettings,
+      }}
+    >
       {children}
     </MobileContext.Provider>
   )

@@ -127,3 +127,16 @@ supabase/
 - **Web:** Supabase session auth via cookies
 - **Mobile:** Device tokens stored in localStorage, linked via QR code scan
 - `resolveUser()` tries session auth first, then falls back to device token from the `Authorization` header
+
+## Calendar Dates & Timezones
+
+FitnessMage keeps **date-only calendar keys** (`YYYY-MM-DD`, stored in `daily_log.date`) strictly separate from **point-in-time instants** (`TIMESTAMPTZ`, such as `logged_at`, `created_at`, and `expires_at`). All calendar-date calculations live in `src/lib/utils/calendar-date.ts`.
+
+- **Explicit dates are authoritative:** When a client passes a `YYYY-MM-DD` date (`date`, `today`, `weekOf`, `sourceDate`, `targetDate`), API routes validate it as a civil calendar date and store/query that exact key without timezone conversion.
+- **When a client omits a date (or `meal_type`):**
+  - `POST /api/log` and `POST /api/log/water` resolve the date and default meal time in the client's timezone using the following precedence:
+    1. Explicit `timezone` field in the JSON body (valid IANA timezone, e.g. `America/New_York`)
+    2. `X-Timezone` request header (sent automatically by the mobile API client and web report fetches)
+    3. **UTC fallback** (`UTC`) when neither an explicit date nor a valid IANA timezone is provided — never the server's host OS timezone.
+  - `GET /api/log/report` and `GET /api/log/report/nutrients` resolve the reference "today" date using `today` query param → `tz` query param → `X-Timezone` header → `UTC` fallback.
+- **Foregrounding after midnight:** Mobile `MobileProvider` advances `selectedDate` to the new local calendar date on foreground (`visibilitychange`, `focus`, `pageshow`) only when the user was following Today; manually selected past dates are preserved.

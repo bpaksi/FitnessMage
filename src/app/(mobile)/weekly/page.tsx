@@ -6,6 +6,7 @@ import { useWeeklySummary } from '@/hooks/use-weekly-summary'
 import { BottomNav } from '@/components/mobile/bottom-nav'
 import { WeekGrid } from '@/components/mobile/weekly/week-grid'
 import { EmptyState } from '@/components/mobile/empty-state'
+import { addCalendarDays, formatCalendarDateLabel } from '@/lib/utils/calendar-date'
 import { BarChart3 } from 'lucide-react'
 
 function vibrate() {
@@ -13,15 +14,16 @@ function vibrate() {
 }
 
 export default function WeeklyPage() {
-  const { selectedDate } = useMobileContext()
+  const { today, selectedDate } = useMobileContext()
   const [weekOffset, setWeekOffset] = useState(0)
 
-  // Calculate the reference date for the week
-  const refDate = new Date(selectedDate + 'T12:00:00')
-  refDate.setDate(refDate.getDate() + weekOffset * 7)
-  const weekOf = refDate.toISOString().split('T')[0]
+  const weekOf = addCalendarDays(selectedDate, weekOffset * 7)
 
   const { weekly, isLoading } = useWeeklySummary(weekOf)
+
+  const isNextWeekDisabled = weekly?.dates
+    ? addCalendarDays(weekly.dates[6], 1) > today
+    : weekOffset >= 0
 
   function navigateWeek(offset: number) {
     vibrate()
@@ -58,7 +60,7 @@ export default function WeeklyPage() {
 
           <button
             onClick={() => navigateWeek(1)}
-            disabled={weekOffset >= 0}
+            disabled={isNextWeekDisabled}
             className="flex h-9 w-9 items-center justify-center rounded-full text-[#94a3b8] transition-colors hover:bg-[#0f172a] disabled:opacity-30"
             aria-label="Next week"
           >
@@ -94,6 +96,5 @@ export default function WeeklyPage() {
 }
 
 function formatShortDate(dateStr: string): string {
-  const date = new Date(dateStr + 'T12:00:00')
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return formatCalendarDateLabel(dateStr, { month: 'short', day: 'numeric' })
 }
