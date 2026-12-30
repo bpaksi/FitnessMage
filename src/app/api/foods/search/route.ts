@@ -17,11 +17,15 @@ export async function GET(request: Request) {
     // Check rate limit before firing USDA request
     const canCallUSDA = apiKey ? await usdaSearchLimiter(userId) : null
 
+    // Quote the search term so commas, parentheses, and quotes in `q` cannot
+    // break PostgREST's `.or()` logic tree parser (PGRST100).
+    const quotedTerm = `"%${q.replace(/[\\"]/g, '\\$&')}%"`
+
     const [localResult, usdaResult] = await Promise.allSettled([
       supabase
         .from('foods')
         .select('*')
-        .or(`name.ilike.%${q}%,brand.ilike.%${q}%`)
+        .or(`name.ilike.${quotedTerm},brand.ilike.${quotedTerm}`)
         .order('name')
         .limit(20),
       canCallUSDA?.success

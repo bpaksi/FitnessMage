@@ -20,6 +20,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 vi.mock('@/lib/api/rate-limit', () => ({
   pairingClaimLimiter: vi.fn().mockResolvedValue({ success: true }),
+  usdaSearchLimiter: vi.fn().mockResolvedValue({ success: false }),
 }))
 
 import { POST as postLog } from '@/app/api/log/route'
@@ -28,6 +29,7 @@ import { POST as postCopy } from '@/app/api/log/copy/route'
 import { PATCH as patchLogEntry, DELETE as deleteLogEntry } from '@/app/api/log/[id]/route'
 import { POST as postFood } from '@/app/api/foods/route'
 import { POST as postBarcodeFood } from '@/app/api/foods/barcode/route'
+import { GET as searchFoods } from '@/app/api/foods/search/route'
 import { GET as validateAuth } from '@/app/api/auth/validate/route'
 import { POST as claimPairing } from '@/app/api/auth/pairing/claim/route'
 import { POST as postLogin } from '@/app/api/auth/login/route'
@@ -664,6 +666,67 @@ describe('API route error classification, validation, idempotency, and sanitizat
       const badCredsJson = await badCredsRes.json()
       expect(badCredsJson.code).toBe('INVALID_CREDENTIALS')
       expect(badCredsJson.error).not.toContain('gotrue')
+    } finally {
+      consoleSpy.mockRestore()
+    }
+  })
+
+  it('quotes PostgREST .or() search terms with commas/quotes in GET /api/foods/search and maps DB outages to 503', async () => {
+    const orSpy = vi.fn()
+    mockResolveUser.mockResolvedValue({
+      userId: 'user-1',
+      authMethod: 'device-token',
+      supabase: {
+        from: vi.fn(() => {
+          const chain = {
+            select: vi.fn(() => chain),
+            or: vi.fn((expr: string) => {
+              orSpy(expr)
+              return chain
+            }),
+            order: vi.fn(() => chain),
+            limit: vi.fn(async () => ({
+              data: [{ id: 'food-1', name: 'Chicken, breast', brand: null }],
+              error: null,
+            })),
+          }
+          return chain
+        }),
+      },
+    })
+
+    const res = await searchFoods(
+      new Request('http://localhost/api/foods/search?q=Chicken,%20%22breast%22'),
+    )
+    expect(res.status).toBe(200)
+    expect(orSpy).toHaveBeenCalledWith(
+      'name.ilike."%Chicken, \\"breast\\"%",brand.ilike."%Chicken, \\"breast\\"%"',
+    )
+    expect(await res.json()).toEqual([{ id: 'food-1', name: 'Chicken, breast', brand: null }])
+
+    // DB outage during search surfaces 503 SERVICE_UNAVAILABLE instead of 401 or fake empty results
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      mockResolveUser.mockResolvedValue({
+        userId: 'user-1',
+        authMethod: 'device-token',
+        supabase: {
+          from: vi.fn(() =>
+            createChain({
+              data: null,
+              error: { code: '08006', message: 'connection failed to postgres' },
+            }),
+          ),
+        },
+      })
+
+      const errRes = await searchFoods(
+        new Request('http://localhost/api/foods/search?q=chicken'),
+      )
+      expect(errRes.status).toBe(503)
+      const errJson = await errRes.json()
+      expect(errJson.code).toBe('SERVICE_UNAVAILABLE')
+      expect(errJson.error).not.toContain('postgres')
     } finally {
       consoleSpy.mockRestore()
     }

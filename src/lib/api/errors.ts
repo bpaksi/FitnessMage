@@ -128,6 +128,7 @@ const VALIDATION_PG_CODES = new Set([
   '23502', // not_null_violation
   '23503', // foreign_key_violation
   '23514', // check_violation
+  'PGRST100', // failed to parse query/logic tree
   'PGRST102', // invalid request body
   'PGRST204', // unknown column in payload
 ])
