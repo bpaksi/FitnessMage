@@ -39,15 +39,17 @@ export default function DevicesPage() {
   }, [])
 
   async function revokeDevice(id: string) {
-    await fetch(`/api/devices/${id}`, { method: 'PATCH' })
+    const res = await fetch(`/api/devices/${id}`, { method: 'PATCH' }).catch(() => null)
     fetchDevices()
-    toast.success('Device revoked')
+    if (res?.ok) toast.success('Device revoked')
+    else toast.error('Could not revoke the device. Please try again.')
   }
 
   async function deleteDevice(id: string) {
-    await fetch(`/api/devices/${id}`, { method: 'DELETE' })
+    const res = await fetch(`/api/devices/${id}`, { method: 'DELETE' }).catch(() => null)
     fetchDevices()
-    toast.success('Device removed')
+    if (res?.ok) toast.success('Device removed')
+    else toast.error('Could not remove the device. Please try again.')
   }
 
   if (loading) {

@@ -96,7 +96,7 @@ function isValidDeviceTokenRow(row: unknown): row is DeviceTokenRow {
   )
 }
 
-export async function resolveDeviceToken(token: string): Promise<AuthResult> {
+async function resolveDeviceToken(token: string): Promise<AuthResult> {
   const trimmed = token.trim()
   if (!trimmed) {
     throw new AuthError('AUTH_REQUIRED')
@@ -204,27 +204,18 @@ export async function resolveDeviceToken(token: string): Promise<AuthResult> {
   return { userId: deviceToken.user_id, authMethod: 'device-token', supabase: userClient }
 }
 
-export interface ResolveUserOptions {
-  /**
-   * When true and an Authorization: Bearer header is supplied, validate the
-   * device token directly instead of letting a web session cookie mask a
-   * revoked/expired device token.
-   */
-  preferDeviceToken?: boolean
-}
-
-export async function resolveUser(
-  request: Request,
-  options: ResolveUserOptions = {},
-): Promise<AuthResult> {
+/**
+ * A paired phone identifies itself with `Authorization: Bearer <device token>`;
+ * the web app sends only its Supabase session cookies. A supplied token is
+ * authoritative, so a web session in the same browser cannot hide a revoked
+ * device or switch the phone to another account.
+ */
+export async function resolveUser(request: Request): Promise<AuthResult> {
   const authHeader = request.headers.get('authorization')
-  const hasBearerHeader = Boolean(authHeader?.startsWith('Bearer '))
-
-  if (options.preferDeviceToken && hasBearerHeader) {
-    return resolveDeviceToken(authHeader!.slice(7))
+  if (authHeader?.startsWith('Bearer ')) {
+    return resolveDeviceToken(authHeader.slice(7))
   }
 
-  // 1. Try session auth via cookies
   let sessionFailure: 'none' | 'missing' | 'expired' | 'service' = 'none'
   let sessionCause: unknown = undefined
 
@@ -236,8 +227,7 @@ export async function resolveUser(
     } = await supabase.auth.getUser()
 
     if (user) {
-      const userClient = await createUserClientOrThrow(user.id)
-      return { userId: user.id, authMethod: 'session', supabase: userClient }
+      return { userId: user.id, authMethod: 'session', supabase }
     }
 
     if (sessionError) {
@@ -250,21 +240,16 @@ export async function resolveUser(
     sessionCause = err
   }
 
-  // 2. Fallback: device token from Authorization header
-  if (!hasBearerHeader) {
-    if (sessionFailure === 'service') {
-      throw new ServiceError(
-        'Authentication service is temporarily unavailable. Please try again.',
-        503,
-        'SERVICE_UNAVAILABLE',
-        { cause: sessionCause },
-      )
-    }
-    if (sessionFailure === 'expired') {
-      throw new AuthError('SESSION_EXPIRED', undefined, { cause: sessionCause })
-    }
-    throw new AuthError('AUTH_REQUIRED')
+  if (sessionFailure === 'service') {
+    throw new ServiceError(
+      'Authentication service is temporarily unavailable. Please try again.',
+      503,
+      'SERVICE_UNAVAILABLE',
+      { cause: sessionCause },
+    )
   }
-
-  return resolveDeviceToken(authHeader!.slice(7))
+  if (sessionFailure === 'expired') {
+    throw new AuthError('SESSION_EXPIRED', undefined, { cause: sessionCause })
+  }
+  throw new AuthError('AUTH_REQUIRED')
 }

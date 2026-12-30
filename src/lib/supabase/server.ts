@@ -1,13 +1,14 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { Database } from '@/lib/supabase'
+import { requireEnv } from '@/lib/env'
 
 export async function createClient() {
   const cookieStore = await cookies()
 
   return createServerClient<Database>(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
+    requireEnv('SUPABASE_URL'),
+    requireEnv('SUPABASE_PUBLISHABLE_KEY'),
     {
       cookies: {
         getAll() {

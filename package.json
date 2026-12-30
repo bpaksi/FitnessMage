@@ -30,7 +30,6 @@
     "@hookform/resolvers": "^5.2.2",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.95.3",
-    "@upstash/ratelimit": "^2.0.8",
     "@use-gesture/react": "^10.3.1",
     "@zxing/browser": "^0.1.5",
     "@zxing/library": "^0.21.3",

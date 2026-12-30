@@ -1,10 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
 import { Database } from '@/lib/supabase'
+import { requireEnv } from '@/lib/env'
 
 export function createAdminClient() {
   return createClient<Database>(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    requireEnv('SUPABASE_URL'),
+    requireEnv('SUPABASE_SERVICE_ROLE_KEY'),
     {
       auth: {
         autoRefreshToken: false,

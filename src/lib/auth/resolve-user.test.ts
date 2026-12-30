@@ -90,9 +90,10 @@ describe('resolveUser', () => {
     expect(result).toEqual({
       userId: 'user-1',
       authMethod: 'session',
-      supabase: { __client: 'user' },
+      supabase: expect.objectContaining({ auth: expect.anything() }),
     })
-    expect(mockCreateUserClient).toHaveBeenCalledWith('user-1')
+    // The web session queries with itself: no JWT is signed for it
+    expect(mockCreateUserClient).not.toHaveBeenCalled()
   })
 
   it('authenticates via valid non-revoked device token and updates last_active_at', async () => {
@@ -119,7 +120,33 @@ describe('resolveUser', () => {
     expect(admin._spies.updateEq).toHaveBeenCalledWith('token', 'valid-device-token')
   })
 
-  it('validates supplied Bearer token directly when preferDeviceToken is true even if a web session cookie exists', async () => {
+  it('uses a supplied device token over another account’s web session', async () => {
+    mockCreateClient.mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'web-user-1' } }, error: null }),
+      },
+    })
+    mockCreateAdminClient.mockReturnValue(
+      makeAdminMock({
+        selectResult: {
+          data: [{ user_id: 'mobile-user', revoked: false, expires_at: null }],
+          error: null,
+          status: 200,
+        },
+      }),
+    )
+
+    const result = await resolveUser(
+      new Request('http://localhost/api/log', {
+        headers: { Authorization: 'Bearer mobile-token' },
+      }),
+    )
+
+    expect(result).toMatchObject({ userId: 'mobile-user', authMethod: 'device-token' })
+    expect(mockCreateClient).not.toHaveBeenCalled()
+  })
+
+  it('reports a revoked device even when a web session cookie exists', async () => {
     mockCreateClient.mockResolvedValue({
       auth: {
         getUser: vi.fn().mockResolvedValue({
@@ -143,7 +170,6 @@ describe('resolveUser', () => {
         new Request('http://localhost/api/auth/validate', {
           headers: { Authorization: 'Bearer revoked-mobile-token' },
         }),
-        { preferDeviceToken: true },
       ),
     ).rejects.toSatisfy(
       (err: unknown) =>
