@@ -84,8 +84,9 @@ function SearchPanel({ onSelect }: { onSelect: (food: Food) => void }) {
         {!searching && !searchError && query.length >= 2 && results.length === 0 && (
           <p className="py-4 text-center text-sm text-muted-foreground">No foods found</p>
         )}
-        {results.map((food) => (
-          <FoodResultItem key={food.id} food={food} onSelect={onSelect} />
+        {results.map((food, index) => (
+          // External results have no id yet
+          <FoodResultItem key={food.id || `preview-${index}`} food={food} onSelect={onSelect} />
         ))}
       </div>
     </div>

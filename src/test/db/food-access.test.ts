@@ -3,11 +3,10 @@
  * food access matrix under each database role, so RLS is tested, not mocked.
  */
 import { readFileSync, readdirSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { SUPABASE_STUB, migrationsDir } from './supabase-stub'
 
-const migrationsDir = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url))
 const OWNERSHIP = '20261230000000_food_catalog_ownership.sql'
 
 const ALICE = '00000000-0000-4000-8000-00000000000a'
@@ -15,19 +14,6 @@ const BOB = '00000000-0000-4000-8000-00000000000b'
 const SHARED = '10000000-0000-4000-8000-000000000001'
 const ALICE_FOOD = '10000000-0000-4000-8000-00000000000a'
 const BOB_FOOD = '10000000-0000-4000-8000-00000000000b'
-
-/** The parts of a Supabase database that the migrations assume already exist. */
-const SUPABASE_STUB = `
-  CREATE ROLE anon NOLOGIN;
-  CREATE ROLE authenticated NOLOGIN;
-  CREATE ROLE service_role NOLOGIN BYPASSRLS;
-  CREATE SCHEMA auth;
-  CREATE TABLE auth.users (id UUID PRIMARY KEY);
-  CREATE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE AS
-    $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
-  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-`
 
 let db: PGlite
 let beforeMigration: unknown[]

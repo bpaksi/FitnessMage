@@ -2,7 +2,7 @@
 
 import { Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,6 +16,8 @@ export interface SelectedFood {
 
 interface MealEditorProps {
   meal?: Meal | null
+  /** Id for a meal being created; kept across retries so none is saved twice. */
+  newMealId?: string
   name: string
   setName: (name: string) => void
   totalServings: number
@@ -29,6 +31,7 @@ interface MealEditorProps {
 
 export function MealEditor({
   meal,
+  newMealId,
   name,
   setName,
   totalServings,
@@ -40,6 +43,8 @@ export function MealEditor({
   onAddFood,
 }: MealEditorProps) {
   const [saving, setSaving] = useState(false)
+  // State updates too late to stop a second click in the same frame
+  const savingRef = useRef(false)
   const isEdit = !!meal
 
   function handleRemoveFood(index: number) {
@@ -68,78 +73,46 @@ export function MealEditor({
   }
 
   async function handleSave() {
+    if (savingRef.current) return
     if (!name.trim()) {
       toast.error('Meal name is required')
       return
     }
 
+    savingRef.current = true
     setSaving(true)
+    const failed = `Failed to ${isEdit ? 'update' : 'create'} meal`
     try {
-      if (isEdit) {
-        await fetch(`/api/meals/${meal.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: name.trim(), total_servings: totalServings }),
-        })
+      const res = await fetch(isEdit ? `/api/meals/${meal.id}` : '/api/meals', {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...(isEdit ? {} : { id: newMealId }),
+          name: name.trim(),
+          total_servings: totalServings,
+          foods: foods.map((f) => ({ food_id: f.food.id, servings: f.servings })),
+        }),
+      })
+      const body = await res.json().catch(() => null)
 
-        const existingIds = new Set(meal.foods.map((mf) => mf.food.id))
-        const currentFoodIds = new Set(foods.map((f) => f.food.id))
-
-        for (const mf of meal.foods) {
-          if (!currentFoodIds.has(mf.food.id)) {
-            await fetch(`/api/meals/${meal.id}/foods/${mf.id}`, { method: 'DELETE' })
-          }
-        }
-
-        for (const f of foods) {
-          if (!existingIds.has(f.food.id)) {
-            await fetch(`/api/meals/${meal.id}/foods`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ food_id: f.food.id, servings: f.servings }),
-            })
-          }
-        }
-
-        for (const f of foods) {
-          const existing = meal.foods.find((mf) => mf.food.id === f.food.id)
-          if (existing && existing.servings !== f.servings) {
-            await fetch(`/api/meals/${meal.id}/foods/${existing.id}`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ servings: f.servings }),
-            })
-          }
-        }
-
-        toast.success('Meal updated')
-      } else {
-        const res = await fetch('/api/meals', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: name.trim(),
-            total_servings: totalServings,
-            foods: foods.map((f) => ({ food_id: f.food.id, servings: f.servings })),
-          }),
-        })
-
-        if (!res.ok) {
-          const err = await res.json()
-          toast.error(err.error || 'Failed to create meal')
-          return
-        }
-        toast.success('Meal created')
+      // Success only when the server names the meal it committed
+      if (!res.ok || !body?.id) {
+        toast.error(body?.error || failed)
+        return
       }
-
+      toast.success(isEdit ? 'Meal updated' : 'Meal created')
       onSaved()
+    } catch {
+      toast.error(`${failed}. Check your connection and try again.`)
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
 
   return (
-    <div className="space-y-6">
+    // Nothing can be edited, added or submitted while a save is in flight
+    <fieldset disabled={saving} className="min-w-0 space-y-6">
       <div className="space-y-2">
         <Label htmlFor="meal-name" className="text-muted-foreground">Meal Name</Label>
         <Input
@@ -260,6 +233,6 @@ export function MealEditor({
           {saving ? 'Saving...' : isEdit ? 'Update' : 'Create'}
         </Button>
       </div>
-    </div>
+    </fieldset>
   )
 }

@@ -1,11 +1,10 @@
 import { resolveUser } from '@/lib/auth/resolve-user'
-import {
-  NotFoundError,
-  ValidationError,
-  mapPostgrestError,
-  parseJsonObject,
-} from '@/lib/api/errors'
+import { NotFoundError, mapPostgrestError } from '@/lib/api/errors'
 import { handleApiError, ok } from '@/lib/api/response'
+import { parseBody, withUser } from '@/lib/api/route-helpers'
+import { foodIdSchema } from '@/lib/foods/schema'
+import { saveMeal } from '@/lib/meals/save-meal'
+import { updateMealSchema } from '@/lib/meals/schema'
 
 export async function GET(
   request: Request,
@@ -37,49 +36,16 @@ export async function GET(
   }
 }
 
-export async function PATCH(
+export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  try {
-    const { supabase } = await resolveUser(request)
-    const { id } = await params
-    const body = await parseJsonObject(request)
-
-    const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() }
-    if (body.name !== undefined) {
-      if (typeof body.name !== 'string' || !body.name.trim()) {
-        throw new ValidationError('Meal name cannot be empty.')
-      }
-      updateData.name = body.name.trim()
-    }
-    if (body.total_servings !== undefined) {
-      if (typeof body.total_servings !== 'number' || !Number.isFinite(body.total_servings) || body.total_servings <= 0) {
-        throw new ValidationError('Total servings must be a positive number.')
-      }
-      updateData.total_servings = body.total_servings
-    }
-
-    const { data, error: dbError } = await supabase
-      .from('meals')
-      .update(updateData)
-      .eq('id', id)
-      .select('*, foods:meal_foods(*, food:foods(*))')
-      .maybeSingle()
-
-    if (dbError) {
-      throw mapPostgrestError(dbError, {
-        notFoundMessage: 'Meal not found.',
-        fallbackMessage: 'Unable to update meal right now.',
-      })
-    }
-    if (!data) {
-      throw new NotFoundError('Meal not found.')
-    }
-    return ok(data)
-  } catch (err) {
-    return handleApiError(err)
-  }
+  return withUser(request, async ({ supabase }) => {
+    const id = foodIdSchema.safeParse((await params).id)
+    if (!id.success) throw new NotFoundError('Meal not found.')
+    const meal = await parseBody(request, updateMealSchema)
+    return ok({ id: await saveMeal(supabase, meal, { id: id.data, isNew: false }) })
+  }, 'Unable to update meal right now. Please try again.')
 }
 
 export async function DELETE(
@@ -90,14 +56,7 @@ export async function DELETE(
     const { supabase } = await resolveUser(request)
     const { id } = await params
 
-    // Delete meal_foods first, then meal
-    const { error: foodsError } = await supabase.from('meal_foods').delete().eq('meal_id', id)
-    if (foodsError) {
-      throw mapPostgrestError(foodsError, {
-        fallbackMessage: 'Unable to delete meal right now.',
-      })
-    }
-
+    // Ingredients go with it (ON DELETE CASCADE), in the same transaction
     const { error: dbError } = await supabase.from('meals').delete().eq('id', id)
     if (dbError) {
       throw mapPostgrestError(dbError, {

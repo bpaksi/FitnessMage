@@ -158,6 +158,10 @@ supabase/
 - A food that a saved meal or the log uses cannot be deleted.
 - Search and barcode lookups answer `503` when the external database is unavailable and nothing local matches, so an outage is not shown as "no results".
 
+## Saving Meals
+
+A meal and its ingredient list are written by one database function, `save_meal`, so a save commits as a whole or not at all. `POST /api/meals` creates and `PUT /api/meals/[id]` replaces; both take the full ingredient list. The function runs as the caller, so row-level security applies.
+
 ## Calendar Dates & Timezones
 
 FitnessMage keeps **date-only calendar keys** (`YYYY-MM-DD`, stored in `daily_log.date`) strictly separate from **point-in-time instants** (`TIMESTAMPTZ`, such as `logged_at`, `created_at`, and `expires_at`). All calendar-date calculations live in `src/lib/utils/calendar-date.ts`.
