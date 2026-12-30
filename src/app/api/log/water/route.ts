@@ -11,6 +11,13 @@ export async function POST(request: Request) {
     const { userId, supabase } = await resolveUser(request)
     const body = await request.json()
 
+    const resolvedDate = resolveCalendarDateForRequest({
+      date: body.date,
+      timeZone: body.timezone,
+      request,
+    })
+    if (!resolvedDate.ok) return error(resolvedDate.error)
+
     // Find the system Water food
     const { data: waterFood, error: foodError } = await supabase
       .from('foods')
@@ -29,13 +36,6 @@ export async function POST(request: Request) {
       .select('meal_time_boundaries')
       .eq('user_id', userId)
       .single()
-
-    const resolvedDate = resolveCalendarDateForRequest({
-      date: body.date,
-      timeZone: body.timezone,
-      request,
-    })
-    if (!resolvedDate.ok) return error(resolvedDate.error)
 
     const date = resolvedDate.date
     const mealType =

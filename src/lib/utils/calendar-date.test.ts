@@ -18,6 +18,7 @@ import {
   resolveCalendarDateForRequest,
   resolveRequestTimeZone,
   selectCalendarDate,
+  stepReviewedWeekDate,
   TIMEZONE_HEADER,
 } from './calendar-date'
 
@@ -53,6 +54,10 @@ describe('calendar-date validation and civil arithmetic', () => {
     // Year rollover
     expect(addCalendarDays('2026-12-31', 1)).toBe('2027-01-01')
     expect(addCalendarDays('2027-01-01', -1)).toBe('2026-12-31')
+
+    // Early years (0099/0100) do not suffer from JS Date.UTC 1900-year mapping
+    expect(addCalendarDays('0100-01-01', -1)).toBe('0099-12-31')
+    expect(getWeekDates('0100-01-01', 'monday')).toHaveLength(7)
   })
 
   it('does not skip or repeat days across spring-forward and fall-back DST dates', () => {
@@ -195,6 +200,24 @@ describe('getLocalCalendarDate and getLocalTimeHHMM across zones and boundaries'
     expect(getLocalCalendarDate(new Date('2026-10-03T16:30:00Z'), 'Australia/Sydney')).toBe(
       '2026-10-04',
     )
+
+    // EU DST (Europe/London): spring forward 2026-03-29 00:59 GMT -> 02:00 BST, fall back 2026-10-25
+    expect(getLocalCalendarDate(new Date('2026-03-29T00:59:00Z'), 'Europe/London')).toBe(
+      '2026-03-29',
+    )
+    expect(getLocalTimeHHMM(new Date('2026-03-29T00:59:00Z'), 'Europe/London')).toBe('00:59')
+    expect(getLocalCalendarDate(new Date('2026-03-29T01:00:00Z'), 'Europe/London')).toBe(
+      '2026-03-29',
+    )
+    expect(getLocalTimeHHMM(new Date('2026-03-29T01:00:00Z'), 'Europe/London')).toBe('02:00')
+    expect(getLocalCalendarDate(new Date('2026-10-25T00:30:00Z'), 'Europe/London')).toBe(
+      '2026-10-25',
+    )
+    expect(getLocalTimeHHMM(new Date('2026-10-25T00:30:00Z'), 'Europe/London')).toBe('01:30')
+    expect(getLocalCalendarDate(new Date('2026-10-25T01:30:00Z'), 'Europe/London')).toBe(
+      '2026-10-25',
+    )
+    expect(getLocalTimeHHMM(new Date('2026-10-25T01:30:00Z'), 'Europe/London')).toBe('01:30')
   })
 
   it('matches the runtime local timezone when timeZone argument is omitted', () => {
@@ -374,6 +397,77 @@ describe('MobileContext foregrounding and manual date selection state machine', 
     const t2 = new Date('2026-03-15T20:00:00Z')
     const state = createCalendarSelectionState(t1, 'America/New_York')
     expect(reconcileCalendarDateOnResume(state, t2, 'America/New_York')).toBe(state)
+  })
+
+  it('keeps a manually reviewed past week anchored across a week-boundary midnight rollover', () => {
+    // Sunday 2026-03-15 23:55 EDT -> Monday 2026-03-16 00:05 EDT (Monday week start)
+    const beforeMidnight = new Date('2026-03-16T03:55:00Z')
+    const afterMidnight = new Date('2026-03-16T04:05:00Z')
+
+    const initial = createCalendarSelectionState(beforeMidnight, 'America/New_York')
+    expect(initial.selectedDate).toBe('2026-03-15')
+
+    // User taps "Previous week" -> reviews Mar 2..8
+    let reviewed = stepReviewedWeekDate(null, initial.selectedDate, -1, 'monday')
+    expect(reviewed).toBe('2026-03-08')
+    expect(getWeekDates(reviewed!, 'monday')).toEqual([
+      '2026-03-02',
+      '2026-03-03',
+      '2026-03-04',
+      '2026-03-05',
+      '2026-03-06',
+      '2026-03-07',
+      '2026-03-08',
+    ])
+
+    // App foregrounds after midnight on Monday -> selectedDate advances to 2026-03-16,
+    // but the reviewed past week stays anchored on Mar 2..8 instead of jumping to Mar 9..15
+    const resumed = reconcileCalendarDateOnResume(initial, afterMidnight, 'America/New_York')
+    expect(resumed.selectedDate).toBe('2026-03-16')
+    const weekAfterResume = reviewed ?? resumed.selectedDate
+    expect(getWeekDates(weekAfterResume, 'monday')).toEqual([
+      '2026-03-02',
+      '2026-03-03',
+      '2026-03-04',
+      '2026-03-05',
+      '2026-03-06',
+      '2026-03-07',
+      '2026-03-08',
+    ])
+
+    // Stepping forward once moves to Mar 9..15; stepping forward again lands in Today's week and resumes following Today
+    reviewed = stepReviewedWeekDate(reviewed, resumed.selectedDate, 1, 'monday')
+    expect(reviewed).toBe('2026-03-15')
+    expect(getWeekDates(reviewed!, 'monday')[0]).toBe('2026-03-09')
+
+    reviewed = stepReviewedWeekDate(reviewed, resumed.selectedDate, 1, 'monday')
+    expect(reviewed).toBeNull()
+  })
+
+  it('keeps a manually reviewed past week anchored across a Sunday-start week rollover', () => {
+    // Saturday 2026-03-14 23:55 EDT -> Sunday 2026-03-15 00:05 EDT (Sunday week start)
+    const beforeMidnight = new Date('2026-03-15T03:55:00Z')
+    const afterMidnight = new Date('2026-03-15T04:05:00Z')
+
+    const initial = createCalendarSelectionState(beforeMidnight, 'America/New_York')
+    expect(initial.selectedDate).toBe('2026-03-14')
+
+    // User taps "Previous week" -> reviews Mar 1..7
+    const reviewed = stepReviewedWeekDate(null, initial.selectedDate, -1, 'sunday')
+    expect(reviewed).toBe('2026-03-07')
+    expect(getWeekDates(reviewed!, 'sunday')).toEqual([
+      '2026-03-01',
+      '2026-03-02',
+      '2026-03-03',
+      '2026-03-04',
+      '2026-03-05',
+      '2026-03-06',
+      '2026-03-07',
+    ])
+
+    const resumed = reconcileCalendarDateOnResume(initial, afterMidnight, 'America/New_York')
+    expect(resumed.selectedDate).toBe('2026-03-15')
+    expect(getWeekDates(reviewed ?? resumed.selectedDate, 'sunday')[0]).toBe('2026-03-01')
   })
 })
 

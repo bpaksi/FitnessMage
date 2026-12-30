@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useMobileContext } from '@/contexts/mobile-context'
 import { useDailySummary } from '@/hooks/use-daily-summary'
 import { useDailyLog } from '@/hooks/use-daily-log'
 import { apiClient } from '@/lib/mobile/api-client'
+import { getLocalTimeHHMM } from '@/lib/utils/calendar-date'
 import { getMealTypeForTime } from '@/lib/utils/meal-time'
 import { toast } from 'sonner'
 import { showUndoToast } from '@/components/mobile/undo-toast'
@@ -41,9 +42,34 @@ export default function AddPage() {
   const { mutate } = useDailySummary(selectedDate)
   const { mutate: mutateLog } = useDailyLog(selectedDate)
   const [activeTab, setActiveTab] = useState('recent')
-  const [mealType, setMealType] = useState<MealType>(() =>
-    getMealTypeForTime(undefined, userSettings?.meal_time_boundaries),
-  )
+  const [localTimeHHMM, setLocalTimeHHMM] = useState(() => getLocalTimeHHMM())
+  const [manualMealType, setManualMealType] = useState<MealType | null>(null)
+
+  useEffect(() => {
+    function syncTime() {
+      const currentTime = getLocalTimeHHMM()
+      setLocalTimeHHMM((prev) => (prev === currentTime ? prev : currentTime))
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'visible') {
+        syncTime()
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('focus', syncTime)
+    window.addEventListener('pageshow', syncTime)
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('focus', syncTime)
+      window.removeEventListener('pageshow', syncTime)
+    }
+  }, [])
+
+  const mealType =
+    manualMealType ?? getMealTypeForTime(localTimeHHMM, userSettings?.meal_time_boundaries)
   const [quantityFood, setQuantityFood] = useState<Food | null>(null)
   const [selectedMeal, setSelectedMeal] = useState<Meal | null>(null)
   const [manualBarcode, setManualBarcode] = useState<string | undefined>()
@@ -229,7 +255,7 @@ export default function AddPage() {
           style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 16px)' }}
         >
           <h1 className="text-lg font-medium text-[#f8fafc]">Add Food</h1>
-          <Select value={mealType} onValueChange={(v) => setMealType(v as MealType)}>
+          <Select value={mealType} onValueChange={(v) => setManualMealType(v as MealType)}>
             <SelectTrigger className="w-full border-[#1e293b] bg-[#0f172a] text-[#f8fafc]">
               <SelectValue />
             </SelectTrigger>

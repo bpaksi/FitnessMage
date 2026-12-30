@@ -6,7 +6,13 @@ import { useWeeklySummary } from '@/hooks/use-weekly-summary'
 import { BottomNav } from '@/components/mobile/bottom-nav'
 import { WeekGrid } from '@/components/mobile/weekly/week-grid'
 import { EmptyState } from '@/components/mobile/empty-state'
-import { addCalendarDays, formatCalendarDateLabel } from '@/lib/utils/calendar-date'
+import {
+  addCalendarDays,
+  formatCalendarDateLabel,
+  getWeekDates,
+  stepReviewedWeekDate,
+  type CalendarDate,
+} from '@/lib/utils/calendar-date'
 import { BarChart3 } from 'lucide-react'
 
 function vibrate() {
@@ -14,20 +20,23 @@ function vibrate() {
 }
 
 export default function WeeklyPage() {
-  const { today, selectedDate } = useMobileContext()
-  const [weekOffset, setWeekOffset] = useState(0)
+  const { today, selectedDate, userSettings } = useMobileContext()
+  const [reviewedWeekDate, setReviewedWeekDate] = useState<CalendarDate | null>(null)
 
-  const weekOf = addCalendarDays(selectedDate, weekOffset * 7)
+  const weekStartDay = userSettings?.week_start_day || 'monday'
+  const weekOf = reviewedWeekDate ?? selectedDate
 
   const { weekly, isLoading } = useWeeklySummary(weekOf)
 
-  const isNextWeekDisabled = weekly?.dates
-    ? addCalendarDays(weekly.dates[6], 1) > today
-    : weekOffset >= 0
+  const displayedWeekDates =
+    weekly?.dates?.length === 7 ? weekly.dates : getWeekDates(weekOf, weekStartDay)
+  const isNextWeekDisabled = addCalendarDays(displayedWeekDates[6], 1) > today
 
   function navigateWeek(offset: number) {
     vibrate()
-    setWeekOffset((w) => w + offset)
+    setReviewedWeekDate((prev) =>
+      stepReviewedWeekDate(prev, selectedDate, offset, weekStartDay),
+    )
   }
 
   const hasAnyData = weekly?.days.some((d) => d.totals !== null)

@@ -165,7 +165,10 @@ export default function TrackPage() {
 
   const handleAddWater = useCallback(async () => {
     vibrate()
-    const mealType = getMealTypeForTime(undefined, userSettings?.meal_time_boundaries)
+    const resolvedMealType = userSettings
+      ? getMealTypeForTime(undefined, userSettings.meal_time_boundaries)
+      : undefined
+    const optimisticMealType = resolvedMealType ?? getMealTypeForTime()
 
     // Optimistic: add a placeholder water entry
     const optimisticEntry: DailyLogEntry = {
@@ -174,7 +177,7 @@ export default function TrackPage() {
       date: selectedDate,
       food_id: 'water',
       meal_id: null,
-      meal_type: mealType,
+      meal_type: optimisticMealType,
       servings: 1,
       calories: 0,
       protein: 0,
@@ -187,12 +190,14 @@ export default function TrackPage() {
 
     await apiClient('/api/log/water', {
       method: 'POST',
-      body: { date: selectedDate, meal_type: mealType },
+      body: resolvedMealType
+        ? { date: selectedDate, meal_type: resolvedMealType }
+        : { date: selectedDate },
     })
     mutateLog()
     mutateSummary()
     toast.success('Water logged')
-  }, [selectedDate, userSettings?.meal_time_boundaries, entries, mutateLog, mutateSummary])
+  }, [selectedDate, userSettings, entries, mutateLog, mutateSummary])
 
   return (
     <div className="flex min-h-svh flex-col pb-20">

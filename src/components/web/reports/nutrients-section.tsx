@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { Pill, AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -26,26 +26,36 @@ export function NutrientsSection({ range, today }: NutrientsSectionProps) {
   const [data, setData] = useState<NutrientReportData | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const fetchNutrients = useCallback(async (r: ReportRange, referenceDate: CalendarDate) => {
-    setLoading(true)
-    try {
-      const timeZone = getBrowserTimeZone()
-      const params = new URLSearchParams({ range: r, today: referenceDate })
-      const res = await fetch(`/api/log/report/nutrients?${params.toString()}`, {
-        headers: timeZone ? { [TIMEZONE_HEADER]: timeZone } : undefined,
-      })
-      if (res.ok) {
-        const report: NutrientReportData = await res.json()
-        setData(report)
-      }
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
   useEffect(() => {
-    fetchNutrients(range, today)
-  }, [range, today, fetchNutrients])
+    const controller = new AbortController()
+    let active = true
+
+    async function fetchNutrients() {
+      setLoading(true)
+      try {
+        const timeZone = getBrowserTimeZone()
+        const params = new URLSearchParams({ range, today })
+        const res = await fetch(`/api/log/report/nutrients?${params.toString()}`, {
+          headers: timeZone ? { [TIMEZONE_HEADER]: timeZone } : undefined,
+          signal: controller.signal,
+        })
+        if (active && res.ok) {
+          const report: NutrientReportData = await res.json()
+          if (active) setData(report)
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    fetchNutrients()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [range, today])
 
   const vitamins = useMemo(
     () => data?.nutrients.filter((n) => n.category === 'vitamin') ?? [],

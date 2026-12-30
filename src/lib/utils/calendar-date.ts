@@ -35,6 +35,13 @@ function pad4(value: number): string {
   return String(value).padStart(4, '0')
 }
 
+function createUtcCalendarDate(year: number, month: number, day: number): Date {
+  const utc = new Date(0)
+  utc.setUTCFullYear(year, month - 1, day)
+  utc.setUTCHours(0, 0, 0, 0)
+  return utc
+}
+
 export function formatCalendarDateFromParts(year: number, month: number, day: number): CalendarDate {
   return `${pad4(year)}-${pad2(month)}-${pad2(day)}`
 }
@@ -49,7 +56,7 @@ export function parseCalendarDateParts(value: string): CalendarDateParts | null 
 
   if (month < 1 || month > 12 || day < 1 || day > 31) return null
 
-  const utc = new Date(Date.UTC(year, month - 1, day))
+  const utc = createUtcCalendarDate(year, month, day)
   if (
     utc.getUTCFullYear() !== year ||
     utc.getUTCMonth() + 1 !== month ||
@@ -156,7 +163,7 @@ export function getLocalTimeHHMM(now: Date = new Date(), timeZone?: string): str
  */
 export function addCalendarDays(dateStr: CalendarDate, offsetDays: number): CalendarDate {
   const { year, month, day } = requireCalendarDateParts(dateStr)
-  const utc = new Date(Date.UTC(year, month - 1, day + offsetDays))
+  const utc = createUtcCalendarDate(year, month, day + offsetDays)
   return formatCalendarDateFromParts(
     utc.getUTCFullYear(),
     utc.getUTCMonth() + 1,
@@ -166,7 +173,7 @@ export function addCalendarDays(dateStr: CalendarDate, offsetDays: number): Cale
 
 export function getDayOfWeek(dateStr: CalendarDate): number {
   const { year, month, day } = requireCalendarDateParts(dateStr)
-  return new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+  return createUtcCalendarDate(year, month, day).getUTCDay()
 }
 
 export function getDayOfMonth(dateStr: CalendarDate): number {
@@ -204,8 +211,29 @@ export function formatCalendarDateLabel(
   locale = 'en-US',
 ): string {
   const { year, month, day } = requireCalendarDateParts(dateStr)
-  const utc = new Date(Date.UTC(year, month - 1, day))
+  const utc = createUtcCalendarDate(year, month, day)
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(utc)
+}
+
+/**
+ * Steps the Weekly view by a number of weeks using an absolute anchor date so
+ * foregrounding across a week-boundary midnight rollover never shifts a past
+ * week the user is reviewing. Returns null once the user steps back into
+ * selectedDate's week so the view resumes following Today.
+ */
+export function stepReviewedWeekDate(
+  reviewedWeekDate: CalendarDate | null,
+  selectedDate: CalendarDate,
+  offsetWeeks: number,
+  weekStartDay: string = 'monday',
+): CalendarDate | null {
+  const currentRef = reviewedWeekDate ?? selectedDate
+  const nextRef = addCalendarDays(currentRef, offsetWeeks * 7)
+  const selectedWeek = getWeekDates(selectedDate, weekStartDay)
+  if (nextRef >= selectedWeek[0] && nextRef <= selectedWeek[6]) {
+    return null
+  }
+  return nextRef
 }
 
 export function formatRelativeCalendarDate(
