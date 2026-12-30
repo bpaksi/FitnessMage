@@ -32,18 +32,18 @@ export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
     : []
 
   return (
-    <div className="rounded-lg border border-[#1e293b] bg-[#0f172a] p-4">
+    <div className="rounded-lg border border-border bg-card p-4">
       {/* Name + supplement badge */}
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-medium text-[#f8fafc]">{food.name}</h3>
-          {food.brand && <p className="mt-0.5 text-xs text-[#64748b]">{food.brand}</p>}
+          <h3 className="text-sm font-medium text-foreground">{food.name}</h3>
+          {food.brand && <p className="mt-0.5 text-xs text-muted-foreground">{food.brand}</p>}
           {food.barcode && (
-            <p className="mt-0.5 text-xs text-[#64748b] tabular-nums">{food.barcode}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{food.barcode}</p>
           )}
         </div>
         {isSupplement && (
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#a78bfa]/15 px-2 py-0.5 text-xs font-medium text-[#a78bfa]">
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-supplement/15 px-2 py-0.5 text-xs font-medium text-supplement">
             <Pill size={12} />
             Supplement
           </span>
@@ -51,9 +51,9 @@ export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
       </div>
 
       {/* Serving size callout */}
-      <div className="mt-3 rounded-md bg-[#020817] px-3 py-2 text-center">
-        <p className="text-xs text-[#64748b]">Serving size</p>
-        <p className="text-sm font-medium text-[#f8fafc]">{food.serving_size || '1 serving'}</p>
+      <div className="mt-3 rounded-md bg-background px-3 py-2 text-center">
+        <p className="text-xs text-muted-foreground">Serving size</p>
+        <p className="text-sm font-medium text-foreground">{food.serving_size || '1 serving'}</p>
       </div>
 
       {/* Amount input */}
@@ -71,34 +71,34 @@ export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
           <div className="mt-3 grid grid-cols-4 gap-2">
             {visibleNutrients.map((n) => (
               <div key={n.key} className="text-center">
-                <p className="text-xs text-[#64748b]">{n.label}</p>
-                <p className="text-sm font-medium text-[#a78bfa]">
+                <p className="text-xs text-muted-foreground">{n.label}</p>
+                <p className="text-sm font-medium text-supplement">
                   {Math.round(food[n.key]! * servings)}
-                  <span className="text-xs font-normal text-[#64748b]"> {n.unit}</span>
+                  <span className="text-xs font-normal text-muted-foreground"> {n.unit}</span>
                 </p>
               </div>
             ))}
           </div>
         ) : (
-          <p className="mt-3 text-center text-xs text-[#64748b]">No nutrient data available</p>
+          <p className="mt-3 text-center text-xs text-muted-foreground">No nutrient data available</p>
         )
       ) : (
         <div className="mt-3 grid grid-cols-4 gap-2">
           <div className="text-center">
-            <p className="text-xs text-[#64748b]">Cal</p>
-            <p className="text-sm font-medium text-[#22c55e]">{Math.round(food.calories * servings)}</p>
+            <p className="text-xs text-muted-foreground">Cal</p>
+            <p className="text-sm font-medium text-calories">{Math.round(food.calories * servings)}</p>
           </div>
           <div className="text-center">
-            <p className="text-xs text-[#64748b]">Protein</p>
-            <p className="text-sm font-medium text-[#ef4444]">{Math.round(food.protein * servings)}g</p>
+            <p className="text-xs text-muted-foreground">Protein</p>
+            <p className="text-sm font-medium text-protein">{Math.round(food.protein * servings)}g</p>
           </div>
           <div className="text-center">
-            <p className="text-xs text-[#64748b]">Carbs</p>
-            <p className="text-sm font-medium text-[#3b82f6]">{Math.round(food.carbs * servings)}g</p>
+            <p className="text-xs text-muted-foreground">Carbs</p>
+            <p className="text-sm font-medium text-carbs">{Math.round(food.carbs * servings)}g</p>
           </div>
           <div className="text-center">
-            <p className="text-xs text-[#64748b]">Fat</p>
-            <p className="text-sm font-medium text-[#eab308]">{Math.round(food.fat * servings)}g</p>
+            <p className="text-xs text-muted-foreground">Fat</p>
+            <p className="text-sm font-medium text-fat">{Math.round(food.fat * servings)}g</p>
           </div>
         </div>
       )}
@@ -108,13 +108,13 @@ export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
         <Button
           variant="outline"
           onClick={onCancel}
-          className="flex-1 border-[#1e293b] text-[#94a3b8]"
+          className="flex-1 border-border text-muted-foreground"
         >
           Wrong item
         </Button>
         <Button
           onClick={() => onAdd(food, servings)}
-          className="flex-1 bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+          className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90"
         >
           Add to Log
         </Button>

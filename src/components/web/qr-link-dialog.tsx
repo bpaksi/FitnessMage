@@ -113,24 +113,24 @@ export function QrLinkDialog({
       {trigger !== null && (
         <DialogTrigger asChild>
           {trigger ?? (
-            <Button className="bg-[#3b82f6] text-white hover:bg-[#2563eb]">Link New Device</Button>
+            <Button className="bg-primary text-primary-foreground hover:bg-primary/90">Link New Device</Button>
           )}
         </DialogTrigger>
       )}
       <DialogContent
-        className="border-[#1e293b] bg-[#0f172a] sm:max-w-md"
+        className="border-border bg-card sm:max-w-md"
         showCloseButton={false}
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle className="text-[#f8fafc]">Link Mobile Device</DialogTitle>
+          <DialogTitle className="text-foreground">Link Mobile Device</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col items-center gap-4 py-4">
           {linked ? (
             <>
-              <CheckCircle2 className="h-16 w-16 text-[#22c55e]" />
-              <p className="text-center text-sm text-[#f8fafc]">
+              <CheckCircle2 className="h-16 w-16 text-success" />
+              <p className="text-center text-sm text-foreground">
                 {linkedName} linked successfully!
               </p>
             </>
@@ -140,15 +140,15 @@ export function QrLinkDialog({
               <div className="rounded-xl bg-white p-4">
                 <QRCodeSVG value={linkUrl} size={160} />
               </div>
-              <p className="text-center text-sm text-[#64748b]">
+              <p className="text-center text-sm text-muted-foreground">
                 Scan with your phone to install the app
               </p>
 
-              <Separator className="bg-[#1e293b]" />
+              <Separator className="bg-secondary" />
 
               {/* Code input */}
               <div className="w-full space-y-3">
-                <p className="text-center text-sm text-[#94a3b8]">
+                <p className="text-center text-sm text-muted-foreground">
                   Then enter the code from your phone
                 </p>
                 <Input
@@ -157,21 +157,21 @@ export function QrLinkDialog({
                   onChange={(e) => handleCodeChange(e.target.value.replace(/\s/g, ''))}
                   placeholder="ABC 123"
                   maxLength={7}
-                  className="border-[#1e293b] bg-[#020817] text-center font-mono text-lg tracking-[0.2em] text-[#f8fafc] uppercase placeholder:text-[#334155] placeholder:tracking-[0.2em]"
+                  className="border-border bg-background text-center font-mono text-lg tracking-[0.2em] text-foreground uppercase placeholder:text-muted-foreground placeholder:tracking-[0.2em]"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && codeInput.length === 6) handleSubmit()
                   }}
                 />
                 {errorMsg && (
                   <div className="flex items-center justify-center gap-2">
-                    <XCircle className="h-4 w-4 text-red-400" />
-                    <p className="text-sm text-red-400">{errorMsg}</p>
+                    <XCircle className="h-4 w-4 text-destructive" />
+                    <p className="text-sm text-destructive">{errorMsg}</p>
                   </div>
                 )}
                 <Button
                   onClick={handleSubmit}
                   disabled={codeInput.length !== 6 || submitting}
-                  className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb] disabled:opacity-50"
+                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                 >
                   {submitting ? 'Linking...' : 'Link Device'}
                 </Button>
@@ -183,7 +183,7 @@ export function QrLinkDialog({
           <DialogFooter>
             <Button
               variant="outline"
-              className="w-full border-[#1e293b] text-[#f8fafc] hover:bg-[#1e293b]"
+              className="w-full border-border text-foreground hover:bg-secondary"
               onClick={handleClose}
             >
               Close

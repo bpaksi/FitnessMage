@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Track your macros with magic',
     start_url: '/home',
     display: 'standalone',
-    background_color: '#020817',
-    theme_color: '#020817',
+    background_color: '#0b1424',
+    theme_color: '#0b1424',
     icons: [
       {
         src: '/icon-192.png',

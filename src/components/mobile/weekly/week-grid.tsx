@@ -16,11 +16,11 @@ interface WeekGridProps {
 }
 
 const MACRO_ROWS = [
-  { key: 'calories' as const, label: 'Cal', color: '#22c55e' },
-  { key: 'protein' as const, label: 'Pro', color: '#ef4444' },
-  { key: 'carbs' as const, label: 'Carb', color: '#3b82f6' },
-  { key: 'fat' as const, label: 'Fat', color: '#eab308' },
-  { key: 'water' as const, label: 'Water', color: '#38bdf8' },
+  { key: 'calories' as const, label: 'Cal', color: 'var(--calories)' },
+  { key: 'protein' as const, label: 'Pro', color: 'var(--protein)' },
+  { key: 'carbs' as const, label: 'Carb', color: 'var(--carbs)' },
+  { key: 'fat' as const, label: 'Fat', color: 'var(--fat)' },
+  { key: 'water' as const, label: 'Water', color: 'var(--water)' },
 ]
 
 function getDayLabel(dateStr: string): string {
@@ -42,7 +42,9 @@ export function WeekGrid({ days, goals }: WeekGridProps) {
       <table className="w-full">
         <thead>
           <tr>
-            <th className="w-12 py-2 text-left text-[10px] font-normal text-[#475569]" />
+            <th className="w-12 py-2 text-left text-[10px] font-normal text-muted-foreground">
+              <span className="sr-only">Nutrient</span>
+            </th>
             {days.map((day) => {
               const isToday = day.date === today
               return (
@@ -52,11 +54,13 @@ export function WeekGrid({ days, goals }: WeekGridProps) {
                 >
                   <button
                     onClick={() => handleDayTap(day.date)}
-                    className={`inline-flex flex-col items-center gap-0.5 rounded-md px-2 py-1 transition-colors ${
+                    disabled={day.date > today}
+                    // Seven days cannot each be 44px wide on a 320px screen; they are 44px tall.
+                    className={`inline-flex min-h-11 w-full flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1 transition-colors ${
                       isToday
-                        ? 'bg-[#3b82f6]/20 text-[#3b82f6]'
-                        : 'text-[#94a3b8] hover:bg-[#0f172a]'
-                    } ${day.date > today ? 'pointer-events-none opacity-40' : ''}`}
+                        ? 'bg-primary/20 text-primary'
+                        : 'text-muted-foreground hover:bg-card'
+                    } disabled:pointer-events-none disabled:opacity-40`}
                   >
                     <span className="text-[10px] font-medium">{getDayLabel(day.date)}</span>
                     <span className="text-[10px]">{getDayOfMonth(day.date)}</span>
@@ -69,7 +73,7 @@ export function WeekGrid({ days, goals }: WeekGridProps) {
         <tbody>
           {MACRO_ROWS.map((macro) => (
             <tr key={macro.key}>
-              <td className="py-2 text-[10px] font-medium text-[#64748b]">{macro.label}</td>
+              <td className="py-2 text-[10px] font-medium text-muted-foreground">{macro.label}</td>
               {days.map((day) => (
                 <td key={day.date} className="py-2 text-center">
                   <StatusCell

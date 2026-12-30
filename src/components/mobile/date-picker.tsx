@@ -25,7 +25,7 @@ export function DatePicker() {
     <div className="flex items-center justify-between">
       <button
         onClick={() => navigate(-1)}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-[#94a3b8] transition-colors hover:bg-[#0f172a]"
+        className="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-card"
         aria-label="Previous day"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -33,14 +33,14 @@ export function DatePicker() {
         </svg>
       </button>
 
-      <span className="text-sm font-medium text-[#f8fafc]">
+      <span className="text-sm font-medium text-foreground">
         {formatRelativeCalendarDate(selectedDate, today)}
       </span>
 
       <button
         onClick={() => navigate(1)}
         disabled={isAtOrAfterToday}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-[#94a3b8] transition-colors hover:bg-[#0f172a] disabled:opacity-30"
+        className="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-card disabled:opacity-30"
         aria-label="Next day"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none">

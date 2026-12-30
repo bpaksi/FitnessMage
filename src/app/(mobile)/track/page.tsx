@@ -205,19 +205,19 @@ export default function TrackPage() {
         className="space-y-3 px-4 pt-4"
         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 16px)' }}
       >
-        <div className="flex items-center justify-between">
-          <h1 className="text-lg font-medium text-[#f8fafc]">Track</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-lg font-medium text-foreground">Track</h1>
           <div className="flex items-center gap-2">
             <button
               onClick={handleAddWater}
-              className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-[#38bdf8] transition-colors active:bg-[#0f172a]"
+              className="flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-water transition-colors active:bg-card"
             >
               <Droplets size={14} />
               <span>+ Water</span>
             </button>
             <button
               onClick={() => setCopyOpen(true)}
-              className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-[#3b82f6] transition-colors active:bg-[#0f172a]"
+              className="flex min-h-11 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-primary transition-colors active:bg-card"
             >
               <Copy size={14} />
               <span>Copy from</span>
@@ -231,7 +231,7 @@ export default function TrackPage() {
         {isLoading ? (
           <div className="space-y-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-16 animate-pulse rounded-lg bg-[#0f172a]" />
+              <div key={i} className="h-16 animate-pulse rounded-lg bg-card" />
             ))}
           </div>
         ) : (
@@ -284,18 +284,18 @@ export default function TrackPage() {
 
       {/* Delete confirmation */}
       <AlertDialog open={!!deletingEntry} onOpenChange={(o) => !o && setDeletingEntry(null)}>
-        <AlertDialogContent className="border-[#1e293b] bg-[#0f172a]">
+        <AlertDialogContent className="border-border bg-card">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-[#f8fafc]">Delete entry?</AlertDialogTitle>
-            <AlertDialogDescription className="text-[#64748b]">
+            <AlertDialogTitle className="text-foreground">Delete entry?</AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
               Remove {deletingEntry?.food?.name || 'this entry'} from your log.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="border-[#1e293b] text-[#94a3b8]">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="border-border text-muted-foreground">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => deletingEntry && handleDelete(deletingEntry)}
-              className="bg-red-600 text-white hover:bg-red-700"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Delete
             </AlertDialogAction>

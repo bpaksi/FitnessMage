@@ -141,35 +141,35 @@ export function MealEditor({
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Label className="text-[#94a3b8]">Meal Name</Label>
+        <Label className="text-muted-foreground">Meal Name</Label>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+          className="border-border bg-background text-foreground"
           placeholder="e.g. Chicken & Rice Bowl"
         />
       </div>
 
       <div className="space-y-2">
-        <Label className="text-[#94a3b8]">Makes __ servings</Label>
+        <Label className="text-muted-foreground">Makes __ servings</Label>
         <Input
           type="number"
           min={1}
           step={1}
           value={totalServings}
           onChange={(e) => setTotalServings(Math.max(1, +e.target.value || 1))}
-          className="w-24 border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+          className="w-24 border-border bg-background text-foreground"
         />
       </div>
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label className="text-[#94a3b8]">Foods</Label>
+          <Label className="text-muted-foreground">Foods</Label>
           <Button
             variant="outline"
             size="sm"
             onClick={onAddFood}
-            className="border-[#1e293b] text-[#94a3b8] hover:bg-[#1e293b]"
+            className="border-border text-muted-foreground hover:bg-secondary"
           >
             <Plus className="mr-1 h-3 w-3" />
             Add Food
@@ -177,7 +177,7 @@ export function MealEditor({
         </div>
 
         {foods.length === 0 ? (
-          <p className="py-4 text-center text-sm text-[#64748b]">
+          <p className="py-4 text-center text-sm text-muted-foreground">
             No foods added yet
           </p>
         ) : (
@@ -185,13 +185,13 @@ export function MealEditor({
             {foods.map((item, index) => (
               <div
                 key={`${item.food.id}-${index}`}
-                className="flex items-center gap-3 rounded-md border border-[#1e293b] p-2"
+                className="flex items-center gap-3 rounded-md border border-border p-2"
               >
                 <div className="flex-1 min-w-0">
-                  <p className="truncate text-sm text-[#f8fafc]">
+                  <p className="truncate text-sm text-foreground">
                     {item.food.name} ({item.food.serving_size})
                   </p>
-                  <p className="text-xs text-[#64748b]">
+                  <p className="text-xs text-muted-foreground">
                     {Math.round(item.food.calories * item.servings)} cal
                   </p>
                 </div>
@@ -201,13 +201,13 @@ export function MealEditor({
                   step={0.5}
                   value={item.servings}
                   onChange={(e) => handleServingsChange(index, +e.target.value || 1)}
-                  className="w-20 border-[#1e293b] bg-[#020817] text-center text-[#f8fafc]"
+                  className="w-20 border-border bg-background text-center text-foreground"
                 />
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => handleRemoveFood(index)}
-                  className="text-red-400 hover:bg-red-500/10 hover:text-red-400"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -218,22 +218,22 @@ export function MealEditor({
       </div>
 
       {foods.length > 0 && (
-        <div className="rounded-md border border-[#1e293b] p-3">
-          <p className="mb-1 text-xs font-medium text-[#64748b]">Meal Totals</p>
+        <div className="rounded-md border border-border p-3">
+          <p className="mb-1 text-xs font-medium text-muted-foreground">Meal Totals</p>
           <div className="flex gap-4 text-sm">
-            <span className="text-[#22c55e]">{totals.calories} cal</span>
-            <span className="text-[#ef4444]">{totals.protein}g P</span>
-            <span className="text-[#3b82f6]">{totals.carbs}g C</span>
-            <span className="text-[#eab308]">{totals.fat}g F</span>
+            <span className="text-calories">{totals.calories} cal</span>
+            <span className="text-protein">{totals.protein}g P</span>
+            <span className="text-carbs">{totals.carbs}g C</span>
+            <span className="text-fat">{totals.fat}g F</span>
           </div>
           {totalServings > 1 && (
             <>
-              <p className="mb-1 mt-2 text-xs font-medium text-[#64748b]">Per Serving</p>
+              <p className="mb-1 mt-2 text-xs font-medium text-muted-foreground">Per Serving</p>
               <div className="flex gap-4 text-sm">
-                <span className="text-[#22c55e]">{perServing.calories} cal</span>
-                <span className="text-[#ef4444]">{perServing.protein}g P</span>
-                <span className="text-[#3b82f6]">{perServing.carbs}g C</span>
-                <span className="text-[#eab308]">{perServing.fat}g F</span>
+                <span className="text-calories">{perServing.calories} cal</span>
+                <span className="text-protein">{perServing.protein}g P</span>
+                <span className="text-carbs">{perServing.carbs}g C</span>
+                <span className="text-fat">{perServing.fat}g F</span>
               </div>
             </>
           )}
@@ -244,14 +244,14 @@ export function MealEditor({
         <Button
           variant="outline"
           onClick={onBack}
-          className="border-[#1e293b] text-[#94a3b8]"
+          className="border-border text-muted-foreground"
         >
           Cancel
         </Button>
         <Button
           onClick={handleSave}
           disabled={saving}
-          className="bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+          className="bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {saving ? 'Saving...' : isEdit ? 'Update' : 'Create'}
         </Button>

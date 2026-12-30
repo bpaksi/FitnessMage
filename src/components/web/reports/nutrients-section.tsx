@@ -16,10 +16,10 @@ interface NutrientsSectionProps {
 }
 
 function getStatusColor(percentDV: number): string {
-  if (percentDV < 50) return '#ef4444'
-  if (percentDV < 80) return '#f59e0b'
-  if (percentDV <= 150) return '#22c55e'
-  return '#3b82f6'
+  if (percentDV < 50) return 'var(--destructive)'
+  if (percentDV < 80) return 'var(--above-target)'
+  if (percentDV <= 150) return 'var(--success)'
+  return 'var(--carbs)'
 }
 
 export function NutrientsSection({ range, today }: NutrientsSectionProps) {
@@ -75,18 +75,18 @@ export function NutrientsSection({ range, today }: NutrientsSectionProps) {
   if (loading && !data) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#3b82f6] border-t-transparent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     )
   }
 
   if (!data || data.days_with_data === 0) {
     return (
-      <Card className="border-[#1e293b] bg-[#0f172a]">
+      <Card className="border-border bg-card">
         <CardContent className="flex flex-col items-center justify-center py-16">
-          <Pill className="mb-3 h-10 w-10 text-[#64748b]" />
-          <p className="text-sm font-medium text-[#f8fafc]">No nutrient data for this period</p>
-          <p className="mt-1 text-xs text-[#64748b]">Log foods with detailed nutrition to see your micronutrient intake</p>
+          <Pill className="mb-3 h-10 w-10 text-muted-foreground" />
+          <p className="text-sm font-medium text-foreground">No nutrient data for this period</p>
+          <p className="mt-1 text-xs text-muted-foreground">Log foods with detailed nutrition to see your micronutrient intake</p>
         </CardContent>
       </Card>
     )
@@ -95,15 +95,15 @@ export function NutrientsSection({ range, today }: NutrientsSectionProps) {
   return (
     <div className="space-y-6">
       {deficiencyCount > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-[#ef4444]/30 bg-[#ef4444]/10 px-4 py-3">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-[#ef4444]" />
-          <p className="text-sm text-[#ef4444]">
+        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+          <p className="text-sm text-destructive">
             {deficiencyCount} nutrient{deficiencyCount === 1 ? '' : 's'} below 50% of daily value
           </p>
         </div>
       )}
 
-      <p className="text-xs text-[#64748b]">
+      <p className="text-xs text-muted-foreground">
         Daily averages based on {data.days_with_data} day{data.days_with_data === 1 ? '' : 's'} with data
       </p>
 
@@ -117,9 +117,9 @@ function NutrientGroup({ title, nutrients }: { title: string; nutrients: Nutrien
   if (nutrients.length === 0) return null
 
   return (
-    <Card className="border-[#1e293b] bg-[#0f172a]">
+    <Card className="border-border bg-card">
       <CardHeader>
-        <CardTitle className="text-base text-[#f8fafc]">{title}</CardTitle>
+        <CardTitle className="text-base text-foreground">{title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {nutrients.map((n) => (
@@ -137,13 +137,13 @@ function NutrientBar({ nutrient }: { nutrient: NutrientReportEntry }) {
   return (
     <div>
       <div className="mb-1 flex justify-between text-sm">
-        <span className="text-[#94a3b8]">{nutrient.label}</span>
-        <span className="text-[#f8fafc]">
+        <span className="text-muted-foreground">{nutrient.label}</span>
+        <span className="text-foreground">
           {nutrient.dailyAverage}{nutrient.unit}
-          <span className="ml-1 text-[#64748b]">({nutrient.percentDV}% DV)</span>
+          <span className="ml-1 text-muted-foreground">({nutrient.percentDV}% DV)</span>
         </span>
       </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#020817]">
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-background">
         <div
           role="progressbar"
           aria-valuenow={nutrient.dailyAverage}

@@ -139,9 +139,9 @@ export default function LinkPage() {
   // Splash while validating token
   if (state === 'checking') {
     return (
-      <main className="flex min-h-svh items-center justify-center bg-[#020817]">
-        <h1 className="text-xl font-light text-[#f8fafc]">
-          Fitness<span className="font-medium text-[#3b82f6]"> Mage</span>
+      <main className="flex min-h-svh items-center justify-center bg-background">
+        <h1 className="text-xl font-light text-foreground">
+          Fitness<span className="font-medium text-primary"> Mage</span>
         </h1>
       </main>
     )
@@ -150,16 +150,16 @@ export default function LinkPage() {
   // State 3 — Success
   if (state === 'success') {
     return (
-      <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[#020817] px-6">
+      <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background px-6">
         <GlowOrb />
         <div className="relative z-10 flex flex-col items-center gap-6">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#22c55e]/20">
-            <svg className="h-8 w-8 text-[#22c55e]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-success/20">
+            <svg className="h-8 w-8 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <p className="text-lg font-medium text-[#f8fafc]">Device Linked!</p>
-          <p className="text-sm text-[#64748b]">Redirecting...</p>
+          <p className="text-lg font-medium text-foreground">Device Linked!</p>
+          <p className="text-sm text-muted-foreground">Redirecting...</p>
         </div>
       </main>
     )
@@ -169,40 +169,40 @@ export default function LinkPage() {
   if (state === 'code') {
     const isExpired = remaining === 'Expired'
     return (
-      <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-[#020817] px-6">
+      <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background px-6">
         <GlowOrb />
         <div className="relative z-10 flex flex-col items-center gap-6">
-          <h1 className="text-xl font-light text-[#f8fafc]">
-            Fitness<span className="font-medium text-[#3b82f6]"> Mage</span>
+          <h1 className="text-xl font-light text-foreground">
+            Fitness<span className="font-medium text-primary"> Mage</span>
           </h1>
 
           {isExpired ? (
             <>
-              <p className="text-sm text-[#64748b]">Code expired</p>
+              <p className="text-sm text-muted-foreground">Code expired</p>
               <Button
                 onClick={requestCode}
                 disabled={loading}
-                className="min-w-[200px] rounded-full bg-[#3b82f6] px-8 text-[13px] font-medium text-white hover:bg-[#2563eb]"
+                className="min-w-[200px] rounded-full bg-primary px-8 text-[13px] font-medium text-primary-foreground hover:bg-primary/90"
               >
                 {loading ? 'Generating...' : 'Generate New Code'}
               </Button>
             </>
           ) : (
             <>
-              <p className="text-center text-sm text-[#64748b]">
-                Enter this code at <span className="font-medium text-[#f8fafc]">fitnessmage.com</span>
+              <p className="text-center text-sm text-muted-foreground">
+                Enter this code at <span className="font-medium text-foreground">fitnessmage.com</span>
               </p>
-              <p className="font-mono text-4xl font-bold tracking-[0.3em] text-[#f8fafc]">
+              <p className="font-mono text-4xl font-bold tracking-[0.3em] text-foreground">
                 {formatCode(code)}
               </p>
-              <p className="text-xs text-[#64748b]">Expires in {remaining}</p>
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#3b82f6] border-t-transparent" />
-              <p className="text-xs text-[#64748b]">Waiting for link...</p>
+              <p className="text-xs text-muted-foreground">Expires in {remaining}</p>
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              <p className="text-xs text-muted-foreground">Waiting for link...</p>
             </>
           )}
 
           {error && (
-            <p className="rounded-md bg-red-500/10 px-4 py-2 text-center text-sm text-red-400">
+            <p className="rounded-md bg-destructive/10 px-4 py-2 text-center text-sm text-destructive">
               {error}
             </p>
           )}
@@ -213,7 +213,7 @@ export default function LinkPage() {
 
   // State 1 — Landing (default)
   return (
-    <main className="relative flex min-h-svh flex-col overflow-hidden bg-[#020817] px-6 pb-[env(safe-area-inset-bottom,0px)]">
+    <main className="relative flex min-h-svh flex-col overflow-hidden bg-background px-6 pb-[env(safe-area-inset-bottom,0px)]">
       {/* Logo — in normal flow so it doesn't overlap content when browser controls shrink viewport */}
       <div className="z-10 flex shrink-0 justify-center pt-12">
         <Image src="/logo-white.png" alt="Fitness Mage" width={180} height={60} priority />
@@ -223,32 +223,32 @@ export default function LinkPage() {
       <MacroDots />
 
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
-        <h1 className="text-[clamp(2.5rem,8vw,4.5rem)] leading-[1.05] font-[275] tracking-[-0.04em] text-[#f8fafc]">
+        <h1 className="text-[clamp(2.5rem,8vw,4.5rem)] leading-[1.05] font-[275] tracking-[-0.04em] text-foreground">
           Fitness
-          <span className="font-[450] text-[#3b82f6]"> Mage</span>
+          <span className="font-[450] text-primary"> Mage</span>
         </h1>
 
         {/* PWA install guidance — only when not installed */}
         {!effectiveStandalone && (
           <div className="mt-6 max-w-xs space-y-3">
             {platform === 'ios' ? (
-              <p className="text-[13px] leading-relaxed text-[#64748b]">
-                Tap <span className="inline-flex items-center align-middle -translate-y-px text-[#f8fafc]">
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
+                Tap <span className="inline-flex items-center align-middle -translate-y-px text-foreground">
                   <svg className="mx-0.5 inline h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15m0-3-3-3m0 0-3 3m3-3V15" />
                   </svg>
                   Share
-                </span> then <span className="font-medium text-[#f8fafc]">Add to Home Screen</span> for the best experience.
+                </span> then <span className="font-medium text-foreground">Add to Home Screen</span> for the best experience.
               </p>
             ) : canInstall ? (
               <Button
                 onClick={triggerInstall}
-                className="w-full rounded-full bg-[#0f172a] border border-[#1e293b] px-8 text-[13px] font-medium text-[#f8fafc] hover:bg-[#1e293b]"
+                className="w-full rounded-full bg-card border border-border px-8 text-[13px] font-medium text-foreground hover:bg-secondary"
               >
                 Install App
               </Button>
             ) : (
-              <p className="text-[13px] leading-relaxed text-[#64748b]">
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
                 For the best experience, add this page to your home screen.
               </p>
             )}
@@ -260,14 +260,14 @@ export default function LinkPage() {
           <Button
             onClick={requestCode}
             disabled={loading}
-            className="mt-8 min-w-[200px] rounded-full bg-[#3b82f6] px-8 text-[13px] font-medium text-white hover:bg-[#2563eb] hover:shadow-[0_0_24px_rgba(59,130,246,0.25)]"
+            className="mt-8 min-w-[200px] rounded-full bg-primary px-8 text-[13px] font-medium text-primary-foreground hover:bg-primary/90 hover:shadow-[0_0_24px_rgba(240,196,108,0.25)]"
           >
             {loading ? 'Linking...' : 'Link Device'}
           </Button>
         )}
 
         {error && (
-          <p className="mt-4 rounded-md bg-red-500/10 px-4 py-2 text-center text-sm text-red-400">
+          <p className="mt-4 rounded-md bg-destructive/10 px-4 py-2 text-center text-sm text-destructive">
             {error}
           </p>
         )}
@@ -282,7 +282,7 @@ function GlowOrb() {
       aria-hidden="true"
       className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
     >
-      <div className="h-[480px] w-[480px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.12)_0%,rgba(59,130,246,0.04)_40%,transparent_70%)] blur-[1px]" />
+      <div className="h-[480px] w-[480px] rounded-full bg-[radial-gradient(circle,rgba(240,196,108,0.12)_0%,rgba(240,196,108,0.04)_40%,transparent_70%)] blur-[1px]" />
     </div>
   )
 }
@@ -291,10 +291,10 @@ function MacroDots() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[calc(50%+100px)]">
       <div className="flex items-center gap-2">
-        <span className="block h-1 w-1 rounded-full bg-[#22c55e] opacity-60" />
-        <span className="block h-1 w-1 rounded-full bg-[#ef4444] opacity-60" />
-        <span className="block h-1 w-1 rounded-full bg-[#3b82f6] opacity-60" />
-        <span className="block h-1 w-1 rounded-full bg-[#eab308] opacity-60" />
+        <span className="block h-1 w-1 rounded-full bg-calories opacity-60" />
+        <span className="block h-1 w-1 rounded-full bg-protein opacity-60" />
+        <span className="block h-1 w-1 rounded-full bg-carbs opacity-60" />
+        <span className="block h-1 w-1 rounded-full bg-fat opacity-60" />
       </div>
     </div>
   )

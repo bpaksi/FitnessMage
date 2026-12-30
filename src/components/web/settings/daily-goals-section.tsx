@@ -26,56 +26,56 @@ export function DailyGoalsSection({ goals, savedGoals, onGoalsChange, onSave }: 
     goals.water !== savedGoals.water
 
   return (
-    <Card className="border-[#1e293b] bg-[#0f172a]">
+    <Card className="border-border bg-card">
       <CardHeader>
-        <CardTitle className="text-base text-[#f8fafc]">Daily Goals</CardTitle>
+        <CardTitle className="text-base text-foreground">Daily Goals</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         {/* Macro Inputs */}
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label className="text-[#94a3b8]">Calories</Label>
+            <Label className="text-muted-foreground">Calories</Label>
             <Input
               type="number"
               value={goals.calories}
               onChange={(e) => handleInputChange('calories', +e.target.value)}
-              className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+              className="border-border bg-background text-foreground"
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-[#94a3b8]">Protein (g)</Label>
+            <Label className="text-muted-foreground">Protein (g)</Label>
             <Input
               type="number"
               value={goals.protein}
               onChange={(e) => handleInputChange('protein', +e.target.value)}
-              className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+              className="border-border bg-background text-foreground"
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-[#94a3b8]">Carbs (g)</Label>
+            <Label className="text-muted-foreground">Carbs (g)</Label>
             <Input
               type="number"
               value={goals.carbs}
               onChange={(e) => handleInputChange('carbs', +e.target.value)}
-              className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+              className="border-border bg-background text-foreground"
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-[#94a3b8]">Fat (g)</Label>
+            <Label className="text-muted-foreground">Fat (g)</Label>
             <Input
               type="number"
               value={goals.fat}
               onChange={(e) => handleInputChange('fat', +e.target.value)}
-              className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+              className="border-border bg-background text-foreground"
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-[#94a3b8]">Water (glasses)</Label>
+            <Label className="text-muted-foreground">Water (glasses)</Label>
             <Input
               type="number"
               value={goals.water}
               onChange={(e) => handleInputChange('water', +e.target.value)}
-              className="border-[#1e293b] bg-[#020817] text-[#f8fafc]"
+              className="border-border bg-background text-foreground"
             />
           </div>
         </div>
@@ -83,7 +83,7 @@ export function DailyGoalsSection({ goals, savedGoals, onGoalsChange, onSave }: 
         <div className="flex gap-3">
           <Button
             onClick={onSave}
-            className="bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
           >
             Save Goals
           </Button>
@@ -91,7 +91,7 @@ export function DailyGoalsSection({ goals, savedGoals, onGoalsChange, onSave }: 
             variant="outline"
             disabled={!hasChanges}
             onClick={() => onGoalsChange(savedGoals)}
-            className="border-[#1e293b] text-[#94a3b8] hover:bg-[#1e293b] hover:text-[#f8fafc] disabled:opacity-40"
+            className="border-border text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40"
           >
             Cancel
           </Button>

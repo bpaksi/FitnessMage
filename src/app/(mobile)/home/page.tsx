@@ -19,8 +19,8 @@ export default function HomePage() {
     <div className="flex min-h-svh flex-col pb-20">
       {/* Header */}
       <header className="px-4 pt-4" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 16px)' }}>
-        <h1 className="mb-4 text-lg font-light text-[#f8fafc]">
-          Fitness<span className="font-medium text-[#3b82f6]"> Mage</span>
+        <h1 className="mb-4 text-lg font-light text-foreground">
+          Fitness<span className="font-medium text-primary"> Mage</span>
         </h1>
         <DatePicker />
       </header>
@@ -31,8 +31,8 @@ export default function HomePage() {
           <div className="space-y-6">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="space-y-2">
-                <div className="h-3 w-20 animate-pulse rounded bg-[#1e293b]" />
-                <div className="h-2.5 w-full animate-pulse rounded-full bg-[#1e293b]" />
+                <div className="h-3 w-20 animate-pulse rounded bg-secondary" />
+                <div className="h-2.5 w-full animate-pulse rounded-full bg-secondary" />
               </div>
             ))}
           </div>
@@ -42,35 +42,35 @@ export default function HomePage() {
               label="Calories"
               current={summary.totals.calories}
               goal={summary.goals.calories}
-              color="#22c55e"
+              color="var(--calories)"
               unit=" cal"
             />
             <MacroProgressBar
               label="Protein"
               current={summary.totals.protein}
               goal={summary.goals.protein}
-              color="#ef4444"
+              color="var(--protein)"
               unit="g"
             />
             <MacroProgressBar
               label="Carbs"
               current={summary.totals.carbs}
               goal={summary.goals.carbs}
-              color="#3b82f6"
+              color="var(--carbs)"
               unit="g"
             />
             <MacroProgressBar
               label="Fat"
               current={summary.totals.fat}
               goal={summary.goals.fat}
-              color="#eab308"
+              color="var(--fat)"
               unit="g"
             />
             <MacroProgressBar
               label="Water"
               current={summary.totals.water}
               goal={summary.goals.water}
-              color="#38bdf8"
+              color="var(--water)"
               unit=" glasses"
             />
 

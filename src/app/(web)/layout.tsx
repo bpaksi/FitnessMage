@@ -24,9 +24,9 @@ export default async function WebLayout({ children }: { children: React.ReactNod
   const hasDevices = (count ?? 0) > 0
 
   return (
-    <div className="flex min-h-svh bg-[#020817]">
+    <div className="flex min-h-svh bg-background">
       <Suspense
-        fallback={<div className="w-56 shrink-0 border-r border-[#1e293b] bg-[#020817]" />}
+        fallback={<div className="w-56 shrink-0 border-r border-border bg-background" />}
       >
         <SideNav />
       </Suspense>

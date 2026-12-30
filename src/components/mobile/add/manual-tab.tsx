@@ -1,5 +1,6 @@
 'use client'
 
+import { scrollBehavior } from '@/lib/utils/motion'
 import { useRef, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { ChevronDown, Pill } from 'lucide-react'
@@ -61,12 +62,12 @@ interface ManualTabProps {
   loading?: boolean
 }
 
-const INPUT_CLASS = 'border-[#1e293b] bg-[#020817] text-[#f8fafc]'
+const INPUT_CLASS = 'border-border bg-background text-foreground'
 
 function NutrientInput({ label, name, step = '0.1', register }: { label: string; name: keyof ManualFoodValues; step?: string; register: ReturnType<typeof useForm<ManualFoodValues>>['register'] }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-[#94a3b8] text-xs">{label}</Label>
+      <Label className="text-muted-foreground text-xs">{label}</Label>
       <Input type="number" step={step} {...register(name, { valueAsNumber: true })} placeholder="0" className={INPUT_CLASS} />
     </div>
   )
@@ -96,12 +97,12 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
     onSubmit(values)
   }
 
-  const errorClass = 'text-xs text-red-400 mt-1'
+  const errorClass = 'text-xs text-destructive mt-1'
   const isSupplement = category === 'supplement'
 
   return (
     <form onSubmit={handleSubmit(onValid)} className="space-y-4">
-      <div className="flex gap-1 rounded-lg border border-[#1e293b] bg-[#0f172a] p-1">
+      <div className="flex gap-1 rounded-lg border border-border bg-card p-1">
         <button
           type="button"
           onClick={() => {
@@ -111,8 +112,8 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
           }}
           className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-all ${
             category === 'food'
-              ? 'bg-[#3b82f6] text-white shadow-sm'
-              : 'text-[#64748b]'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground'
           }`}
         >
           Food
@@ -127,8 +128,8 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
           }}
           className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-all ${
             category === 'supplement'
-              ? 'bg-[#a78bfa] text-white shadow-sm'
-              : 'text-[#64748b]'
+              ? 'bg-supplement text-primary-foreground shadow-sm'
+              : 'text-muted-foreground'
           }`}
         >
           <Pill size={14} className="mr-1 inline" />
@@ -137,18 +138,18 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-[#94a3b8]">Name</Label>
+        <Label className="text-muted-foreground">Name</Label>
         <Input {...register('name')} placeholder={isSupplement ? 'e.g., Daily Multivitamin' : 'e.g., My Smoothie'} className={INPUT_CLASS} />
         {errors.name && <p className={errorClass}>{errors.name.message}</p>}
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-[#94a3b8]">Brand (optional)</Label>
+        <Label className="text-muted-foreground">Brand (optional)</Label>
         <Input {...register('brand')} placeholder={isSupplement ? 'e.g., Nature Made' : 'e.g., Homemade'} className={INPUT_CLASS} />
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-[#94a3b8]">Serving Size</Label>
+        <Label className="text-muted-foreground">Serving Size</Label>
         <Controller
           control={control}
           name="serving_size"
@@ -174,19 +175,19 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
       ) : (
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label className="text-[#94a3b8]">Calories</Label>
+            <Label className="text-muted-foreground">Calories</Label>
             <Input type="number" {...register('calories', { valueAsNumber: true })} placeholder="0" className={INPUT_CLASS} />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[#94a3b8]">Protein (g)</Label>
+            <Label className="text-muted-foreground">Protein (g)</Label>
             <Input type="number" step="0.1" {...register('protein', { valueAsNumber: true })} placeholder="0" className={INPUT_CLASS} />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[#94a3b8]">Carbs (g)</Label>
+            <Label className="text-muted-foreground">Carbs (g)</Label>
             <Input type="number" step="0.1" {...register('carbs', { valueAsNumber: true })} placeholder="0" className={INPUT_CLASS} />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[#94a3b8]">Fat (g)</Label>
+            <Label className="text-muted-foreground">Fat (g)</Label>
             <Input type="number" step="0.1" {...register('fat', { valueAsNumber: true })} placeholder="0" className={INPUT_CLASS} />
           </div>
         </div>
@@ -198,10 +199,10 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
           <Collapsible open={moreOpen} onOpenChange={(open) => {
             setMoreOpen(open)
             if (open) {
-              setTimeout(() => moreRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
+              setTimeout(() => moreRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 100)
             }
           }}>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-[#94a3b8] transition-colors hover:text-[#f8fafc]">
+            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
               <ChevronDown size={16} className={`transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
               More Vitamins & Minerals
             </CollapsibleTrigger>
@@ -237,10 +238,10 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
           <Collapsible open={extendedOpen} onOpenChange={(open) => {
             setExtendedOpen(open)
             if (open) {
-              setTimeout(() => extendedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
+              setTimeout(() => extendedRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 100)
             }
           }}>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-[#94a3b8] transition-colors hover:text-[#f8fafc]">
+            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
               <ChevronDown size={16} className={`transition-transform ${extendedOpen ? 'rotate-180' : ''}`} />
               Macros & Other
             </CollapsibleTrigger>
@@ -265,10 +266,10 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
           <Collapsible open={moreOpen} onOpenChange={(open) => {
             setMoreOpen(open)
             if (open) {
-              setTimeout(() => moreRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
+              setTimeout(() => moreRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 100)
             }
           }}>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-[#94a3b8] transition-colors hover:text-[#f8fafc]">
+            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
               <ChevronDown size={16} className={`transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
               More Nutrition
             </CollapsibleTrigger>
@@ -299,15 +300,15 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
           <Collapsible open={extendedOpen} onOpenChange={(open) => {
             setExtendedOpen(open)
             if (open) {
-              setTimeout(() => extendedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
+              setTimeout(() => extendedRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 100)
             }
           }}>
-            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-[#94a3b8] transition-colors hover:text-[#f8fafc]">
+            <CollapsibleTrigger className="flex w-full items-center gap-2 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
               <ChevronDown size={16} className={`transition-transform ${extendedOpen ? 'rotate-180' : ''}`} />
               Extended Nutrition
             </CollapsibleTrigger>
             <CollapsibleContent ref={extendedRef} className="space-y-4 pt-2">
-              <p className="text-xs font-medium text-[#64748b] uppercase tracking-wider">Vitamins</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Vitamins</p>
               <div className="grid grid-cols-3 gap-3">
                 <NutrientInput register={register} label="Vitamin A (mcg)" name="vitamin_a" />
                 <NutrientInput register={register} label="Vitamin C (mg)" name="vitamin_c" />
@@ -329,7 +330,7 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
                 <div />
               </div>
 
-              <p className="text-xs font-medium text-[#64748b] uppercase tracking-wider">Minerals</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Minerals</p>
               <div className="grid grid-cols-3 gap-3">
                 <NutrientInput register={register} label="Magnesium (mg)" name="magnesium" step="1" />
                 <NutrientInput register={register} label="Zinc (mg)" name="zinc" />
@@ -341,7 +342,7 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
                 <NutrientInput register={register} label="Manganese (mg)" name="manganese" step="0.01" />
               </div>
 
-              <p className="text-xs font-medium text-[#64748b] uppercase tracking-wider">Other</p>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Other</p>
               <div className="grid grid-cols-3 gap-3">
                 <NutrientInput register={register} label="Caffeine (mg)" name="caffeine" step="1" />
                 <NutrientInput register={register} label="Mono. Fat (g)" name="monounsaturated_fat" />
@@ -354,7 +355,7 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
 
       {initialBarcode && (
         <div className="space-y-1.5">
-          <Label className="text-[#94a3b8]">Barcode</Label>
+          <Label className="text-muted-foreground">Barcode</Label>
           <Input {...register('barcode')} readOnly className={`${INPUT_CLASS} opacity-60`} />
         </div>
       )}
@@ -362,7 +363,7 @@ export function ManualTab({ initialBarcode, onSubmit, loading }: ManualTabProps)
       <Button
         type="submit"
         disabled={loading}
-        className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+        className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
       >
         {loading ? 'Creating...' : 'Create & Log'}
       </Button>

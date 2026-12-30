@@ -31,24 +31,24 @@ export function SearchTab({ active, onSelectFood, onQuickAddFood }: SearchTabPro
         placeholder="Search foods..."
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className="border-[#1e293b] bg-[#0f172a] text-[#f8fafc] placeholder:text-[#475569]"
+        className="border-border bg-card text-foreground placeholder:text-muted-foreground"
       />
 
       {isLoading && (
         <div className="space-y-2">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-12 animate-pulse rounded-lg bg-[#0f172a]" />
+            <div key={i} className="h-12 animate-pulse rounded-lg bg-card" />
           ))}
         </div>
       )}
 
       {!isLoading && query.length >= 2 && foods.length === 0 && (
-        <p className="py-6 text-center text-sm text-[#64748b]">
+        <p className="py-6 text-center text-sm text-muted-foreground">
           No results for &ldquo;{query}&rdquo;
         </p>
       )}
 
-      <div className="divide-y divide-[#1e293b]">
+      <div className="divide-y divide-border">
         {foods.map((food, i) => (
           <FoodListItem
             key={food.id || `search-${i}`}

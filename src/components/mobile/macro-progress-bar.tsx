@@ -14,24 +14,31 @@ export function MacroProgressBar({ label, current, goal, color, unit = '' }: Mac
   const isOver = current > goal
   const isNearGoal = percentage >= 90
 
-  const barColor = isOver ? '#f59e0b' : color
-  const glowStyle = isNearGoal && !isOver ? { boxShadow: `0 0 12px ${color}40` } : {}
+  const barColor = isOver ? 'var(--above-target)' : color
+  const aboveBy = Math.round(current - goal)
+  const glowStyle = isNearGoal && !isOver ? { boxShadow: `0 0 12px color-mix(in srgb, ${color} 25%, transparent)` } : {}
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between">
-        <span className="text-xs font-medium uppercase tracking-wider text-[#94a3b8]">{label}</span>
-        <span className="text-xs tabular-nums text-[#64748b]">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
+        <span className="text-xs tabular-nums text-muted-foreground">
           {Math.round(current)}{unit} / {Math.round(goal)}{unit}
-          <span className="ml-1 text-[#475569]">&middot; {Math.round(remaining)} left</span>
+          {isOver && aboveBy > 0 ? (
+            <span className="ml-1 text-above-target">&middot; <span aria-hidden="true">▲ </span>{aboveBy}{unit} above target</span>
+          ) : (
+            <span className="ml-1">&middot; {Math.round(remaining)} left</span>
+          )}
         </span>
       </div>
       <div
-        className="relative h-2.5 overflow-hidden rounded-full bg-[#1e293b]"
+        className="relative h-2.5 overflow-hidden rounded-full bg-secondary"
         role="progressbar"
         aria-valuenow={Math.round(current)}
+        aria-valuemin={0}
         aria-valuemax={goal}
-        aria-label={`${label}: ${Math.round(current)} of ${goal}${unit}`}
+        aria-valuetext={`${Math.round(current)} of ${goal}${unit}${isOver && aboveBy > 0 ? `, ${aboveBy}${unit} above target` : ''}`}
+        aria-label={label}
       >
         <div
           className="absolute inset-y-0 left-0 rounded-full transition-all duration-500 ease-out motion-reduce:transition-none"

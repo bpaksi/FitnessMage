@@ -40,23 +40,23 @@ export function DeleteConfirmationDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-[#1e293b] bg-[#0f172a]">
+      <DialogContent className="border-border bg-card">
         <DialogHeader>
-          <DialogTitle className="text-[#f8fafc]">{title}</DialogTitle>
-          <DialogDescription className="text-[#64748b]">
+          <DialogTitle className="text-foreground">{title}</DialogTitle>
+          <DialogDescription className="text-muted-foreground">
             {description}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2 py-2">
-          <Label className="text-[#94a3b8]">
+          <Label className="text-muted-foreground">
             Type &quot;DELETE&quot; to confirm
           </Label>
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="DELETE"
-            className="border-[#1e293b] bg-[#020817] text-[#f8fafc] placeholder:text-[#334155]"
+            className="border-border bg-background text-foreground placeholder:text-muted-foreground"
             autoComplete="off"
           />
         </div>
@@ -65,7 +65,7 @@ export function DeleteConfirmationDialog({
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="border-[#1e293b] text-[#94a3b8]"
+            className="border-border text-muted-foreground"
           >
             Cancel
           </Button>
@@ -75,7 +75,7 @@ export function DeleteConfirmationDialog({
               onConfirm()
               onOpenChange(false)
             }}
-            className="bg-red-600 text-white hover:bg-red-700 disabled:opacity-40"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:opacity-40"
           >
             {confirmButtonText}
           </Button>

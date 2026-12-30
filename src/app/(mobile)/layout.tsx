@@ -27,13 +27,13 @@ export default function MobileLayout({ children }: { children: React.ReactNode }
   }, [hasToken, isLinkPage, router])
 
   if (hasToken === null || (!hasToken && !isLinkPage)) {
-    return <div className="min-h-svh bg-[#020817]" />
+    return <div className="min-h-svh bg-background" />
   }
 
   return (
     <MobileProvider>
       <VersionCheck />
-      <div className="mx-auto min-h-svh max-w-md bg-[#020817]">
+      <div className="mx-auto min-h-svh max-w-md bg-background">
         <Suspense>{children}</Suspense>
       </div>
     </MobileProvider>

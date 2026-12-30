@@ -14,10 +14,10 @@ const MEAL_LABELS: Record<MealType, string> = {
 }
 
 const MEAL_ICONS: Record<MealType, React.ReactNode> = {
-  breakfast: <Sun size={18} className="text-amber-400" />,
-  lunch: <CloudSun size={18} className="text-sky-400" />,
-  dinner: <Moon size={18} className="text-indigo-400" />,
-  snack: <Apple size={18} className="text-emerald-400" />,
+  breakfast: <Sun size={18} className="text-primary" />,
+  lunch: <CloudSun size={18} className="text-carbs" />,
+  dinner: <Moon size={18} className="text-supplement" />,
+  snack: <Apple size={18} className="text-success" />,
 }
 
 interface MoveMealSheetProps {
@@ -38,22 +38,22 @@ export function MoveMealSheet({ entry, open, onClose, onMove }: MoveMealSheetPro
 
   return (
     <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
-      <DrawerContent className="border-[#1e293b] bg-[#0f172a]">
+      <DrawerContent className="border-border bg-card">
         <DrawerHeader>
-          <DrawerTitle className="text-[#f8fafc]">Move to...</DrawerTitle>
+          <DrawerTitle className="text-foreground">Move to...</DrawerTitle>
         </DrawerHeader>
         <div className="space-y-2 px-4 pb-8">
-          <p className="pb-1 text-xs text-[#64748b]">
+          <p className="pb-1 text-xs text-muted-foreground">
             Move {foodName} to another meal
           </p>
           {MEAL_ORDER.filter((m) => m !== entry.meal_type).map((meal) => (
             <button
               key={meal}
               onClick={() => onMove(entry.id, meal)}
-              className="flex w-full items-center gap-3 rounded-lg bg-[#020817] px-4 py-3 text-left transition-colors active:bg-[#1e293b]"
+              className="flex w-full items-center gap-3 rounded-lg bg-background px-4 py-3 text-left transition-colors active:bg-secondary"
             >
               {MEAL_ICONS[meal]}
-              <span className="text-sm text-[#f8fafc]">{MEAL_LABELS[meal]}</span>
+              <span className="text-sm text-foreground">{MEAL_LABELS[meal]}</span>
             </button>
           ))}
         </div>

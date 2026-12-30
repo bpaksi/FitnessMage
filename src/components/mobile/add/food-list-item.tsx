@@ -26,7 +26,7 @@ export function FoodListItem({
     <div
       role="button"
       tabIndex={0}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors active:bg-[#0f172a]"
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors active:bg-card"
       onClick={() => onSelect(food)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -40,11 +40,11 @@ export function FoodListItem({
       }}
     >
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm text-[#f8fafc]">
-          {food.category === 'supplement' && <Pill size={14} className="mr-1 inline text-[#a78bfa]" />}
+        <p className="truncate text-sm text-foreground">
+          {food.category === 'supplement' && <Pill size={14} className="mr-1 inline text-supplement" />}
           {displayName}
         </p>
-        <p className="text-xs text-[#64748b]">
+        <p className="text-xs text-muted-foreground">
           {Math.round(food.calories)} cal
           {food.brand && <span className="ml-1">&middot; {food.brand}</span>}
         </p>
@@ -55,10 +55,10 @@ export function FoodListItem({
             e.stopPropagation()
             onToggleFavorite(food.id, isFavorite)
           }}
-          className="shrink-0 p-1"
+          className="flex size-11 shrink-0 items-center justify-center"
           aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
         >
-          <Star size={18} className={isFavorite ? 'fill-amber-400 text-amber-400' : 'text-[#64748b]'} />
+          <Star size={18} className={isFavorite ? 'fill-primary text-primary' : 'text-muted-foreground'} />
         </button>
       )}
     </div>

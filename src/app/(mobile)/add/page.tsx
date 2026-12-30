@@ -254,16 +254,16 @@ export default function AddPage() {
           className="shrink-0 space-y-3 px-4 pt-4"
           style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 16px)' }}
         >
-          <h1 className="text-lg font-medium text-[#f8fafc]">Add Food</h1>
+          <h1 className="text-lg font-medium text-foreground">Add Food</h1>
           <Select value={mealType} onValueChange={(v) => setManualMealType(v as MealType)}>
-            <SelectTrigger className="w-full border-[#1e293b] bg-[#0f172a] text-[#f8fafc]">
+            <SelectTrigger aria-label="Meal" className="w-full border-border bg-card text-foreground">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent position="popper" side="bottom" className="border-[#1e293b] bg-[#0f172a]">
-              <SelectItem value="breakfast" className="text-[#f8fafc]">Breakfast</SelectItem>
-              <SelectItem value="lunch" className="text-[#f8fafc]">Lunch</SelectItem>
-              <SelectItem value="dinner" className="text-[#f8fafc]">Dinner</SelectItem>
-              <SelectItem value="snack" className="text-[#f8fafc]">Snack</SelectItem>
+            <SelectContent position="popper" side="bottom" className="border-border bg-card">
+              <SelectItem value="breakfast" className="text-foreground">Breakfast</SelectItem>
+              <SelectItem value="lunch" className="text-foreground">Lunch</SelectItem>
+              <SelectItem value="dinner" className="text-foreground">Dinner</SelectItem>
+              <SelectItem value="snack" className="text-foreground">Snack</SelectItem>
             </SelectContent>
           </Select>
         </header>
@@ -272,20 +272,20 @@ export default function AddPage() {
       <main className="flex-1 overflow-y-auto px-4 pb-20 pt-4" style={activeTab === 'scan' ? { paddingTop: 'calc(env(safe-area-inset-top, 0px) + 16px)' } : undefined}>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           {activeTab !== 'scan' && (
-            <TabsList className="grid w-full grid-cols-5 bg-[#0f172a]">
-              <TabsTrigger value="saved" className="text-xs data-[state=active]:bg-[#1e293b]">
+            <TabsList className="flex w-full bg-card">
+              <TabsTrigger value="saved" className="text-xs data-[state=active]:bg-secondary">
                 Saved
               </TabsTrigger>
-              <TabsTrigger value="recent" className="text-xs data-[state=active]:bg-[#1e293b]">
+              <TabsTrigger value="recent" className="text-xs data-[state=active]:bg-secondary">
                 Recent
               </TabsTrigger>
-              <TabsTrigger value="search" className="text-xs data-[state=active]:bg-[#1e293b]">
+              <TabsTrigger value="search" className="text-xs data-[state=active]:bg-secondary">
                 Search
               </TabsTrigger>
-              <TabsTrigger value="scan" className="text-xs data-[state=active]:bg-[#1e293b]">
+              <TabsTrigger value="scan" className="text-xs data-[state=active]:bg-secondary">
                 Scan
               </TabsTrigger>
-              <TabsTrigger value="manual" className="text-xs data-[state=active]:bg-[#1e293b]">
+              <TabsTrigger value="manual" className="text-xs data-[state=active]:bg-secondary">
                 Manual
               </TabsTrigger>
             </TabsList>

@@ -43,9 +43,9 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
 
   return (
     <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
-      <DrawerContent className="border-[#1e293b] bg-[#0f172a]">
+      <DrawerContent className="border-border bg-card">
         <DrawerHeader>
-          <DrawerTitle className="text-[#f8fafc]">Edit Entry</DrawerTitle>
+          <DrawerTitle className="text-foreground">Edit Entry</DrawerTitle>
         </DrawerHeader>
         <div className="space-y-4 px-4 pb-8">
           {/* Amount / servings */}
@@ -55,24 +55,24 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
             onServingsChange={setServings}
           />
 
-          <p className="text-center text-sm text-[#64748b]">{previewCals} cal</p>
+          <p className="text-center text-sm text-muted-foreground">{previewCals} cal</p>
 
           {/* Meal type */}
           <Select value={mealType} onValueChange={(v) => setMealType(v as MealType)}>
-            <SelectTrigger className="border-[#1e293b] bg-[#020817] text-[#f8fafc]">
+            <SelectTrigger aria-label="Meal" className="border-border bg-background text-foreground">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className="border-[#1e293b] bg-[#0f172a]">
-              <SelectItem value="breakfast" className="text-[#f8fafc]">Breakfast</SelectItem>
-              <SelectItem value="lunch" className="text-[#f8fafc]">Lunch</SelectItem>
-              <SelectItem value="dinner" className="text-[#f8fafc]">Dinner</SelectItem>
-              <SelectItem value="snack" className="text-[#f8fafc]">Snack</SelectItem>
+            <SelectContent className="border-border bg-card">
+              <SelectItem value="breakfast" className="text-foreground">Breakfast</SelectItem>
+              <SelectItem value="lunch" className="text-foreground">Lunch</SelectItem>
+              <SelectItem value="dinner" className="text-foreground">Dinner</SelectItem>
+              <SelectItem value="snack" className="text-foreground">Snack</SelectItem>
             </SelectContent>
           </Select>
 
           <Button
             onClick={() => onSave(entry.id, servings, mealType)}
-            className="w-full bg-[#3b82f6] text-white hover:bg-[#2563eb]"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             Save Changes
           </Button>
