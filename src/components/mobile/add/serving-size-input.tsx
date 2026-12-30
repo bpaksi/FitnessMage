@@ -67,6 +67,7 @@ export function ServingSizeInput({ value, onChange }: ServingSizeInputProps) {
           value={quantity}
           onChange={(e) => update(e.target.value, unit)}
           placeholder="1"
+          aria-label="Quantity"
           className="flex-1 bg-background text-foreground"
           inputMode="decimal"
         />

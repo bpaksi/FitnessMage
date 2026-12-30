@@ -62,29 +62,29 @@ export function EditFoodSheet({ entry, open, onClose, onSaved }: EditFoodSheetPr
         </DrawerHeader>
         <div className="space-y-3 px-4 pb-8">
           <div className="space-y-1.5">
-            <Label className="text-muted-foreground">Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+            <Label htmlFor="edit-food-name" className="text-muted-foreground">Name</Label>
+            <Input id="edit-food-name" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-muted-foreground">Serving Size</Label>
-            <Input value={servingSize} onChange={(e) => setServingSize(e.target.value)} className={inputClass} />
+            <Label htmlFor="edit-food-serving-size" className="text-muted-foreground">Serving Size</Label>
+            <Input id="edit-food-serving-size" value={servingSize} onChange={(e) => setServingSize(e.target.value)} className={inputClass} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Calories</Label>
-              <Input type="number" value={calories} onChange={(e) => setCalories(+e.target.value)} className={inputClass} />
+              <Label htmlFor="edit-food-calories" className="text-muted-foreground">Calories</Label>
+              <Input id="edit-food-calories" type="number" value={calories} onChange={(e) => setCalories(+e.target.value)} className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Protein (g)</Label>
-              <Input type="number" step="0.1" value={protein} onChange={(e) => setProtein(+e.target.value)} className={inputClass} />
+              <Label htmlFor="edit-food-protein-g" className="text-muted-foreground">Protein (g)</Label>
+              <Input id="edit-food-protein-g" type="number" step="0.1" value={protein} onChange={(e) => setProtein(+e.target.value)} className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Carbs (g)</Label>
-              <Input type="number" step="0.1" value={carbs} onChange={(e) => setCarbs(+e.target.value)} className={inputClass} />
+              <Label htmlFor="edit-food-carbs-g" className="text-muted-foreground">Carbs (g)</Label>
+              <Input id="edit-food-carbs-g" type="number" step="0.1" value={carbs} onChange={(e) => setCarbs(+e.target.value)} className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-muted-foreground">Fat (g)</Label>
-              <Input type="number" step="0.1" value={fat} onChange={(e) => setFat(+e.target.value)} className={inputClass} />
+              <Label htmlFor="edit-food-fat-g" className="text-muted-foreground">Fat (g)</Label>
+              <Input id="edit-food-fat-g" type="number" step="0.1" value={fat} onChange={(e) => setFat(+e.target.value)} className={inputClass} />
             </div>
           </div>
           <Button

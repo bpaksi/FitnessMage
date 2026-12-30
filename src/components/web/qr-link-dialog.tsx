@@ -157,7 +157,7 @@ export function QrLinkDialog({
                   onChange={(e) => handleCodeChange(e.target.value.replace(/\s/g, ''))}
                   placeholder="ABC 123"
                   maxLength={7}
-                  className="bg-background text-center font-mono text-lg tracking-[0.2em] text-foreground uppercase placeholder:text-muted-foreground placeholder:tracking-[0.2em]"
+                  className="bg-background text-center font-mono text-lg md:text-lg tracking-[0.2em] text-foreground uppercase placeholder:text-muted-foreground placeholder:tracking-[0.2em]"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && codeInput.length === 6) handleSubmit()
                   }}

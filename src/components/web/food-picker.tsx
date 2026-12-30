@@ -200,8 +200,8 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
     <form onSubmit={handleSubmit} className="space-y-3 pr-1">
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
-          <Label className="text-xs text-muted-foreground">Name</Label>
-          <Input
+          <Label htmlFor="picker-food-name" className="text-xs text-muted-foreground">Name</Label>
+          <Input id="picker-food-name"
             value={form.name}
             onChange={(e) => updateField('name', e.target.value)}
             className="bg-background text-foreground"
@@ -209,8 +209,8 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
           />
         </div>
         <div>
-          <Label className="text-xs text-muted-foreground">Brand</Label>
-          <Input
+          <Label htmlFor="picker-food-brand" className="text-xs text-muted-foreground">Brand</Label>
+          <Input id="picker-food-brand"
             value={form.brand}
             onChange={(e) => updateField('brand', e.target.value)}
             className="bg-background text-foreground"
@@ -218,8 +218,8 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
           />
         </div>
         <div>
-          <Label className="text-xs text-muted-foreground">Serving Size</Label>
-          <Input
+          <Label htmlFor="picker-food-serving-size" className="text-xs text-muted-foreground">Serving Size</Label>
+          <Input id="picker-food-serving-size"
             value={form.serving_size}
             onChange={(e) => updateField('serving_size', e.target.value)}
             className="bg-background text-foreground"
@@ -229,8 +229,8 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
       </div>
       <div className="grid grid-cols-4 gap-2">
         <div>
-          <Label className="text-xs text-muted-foreground">Calories</Label>
-          <Input
+          <Label htmlFor="picker-food-calories" className="text-xs text-muted-foreground">Calories</Label>
+          <Input id="picker-food-calories"
             type="number"
             value={form.calories}
             onChange={(e) => updateField('calories', e.target.value)}
@@ -238,8 +238,8 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
           />
         </div>
         <div>
-          <Label className="text-xs text-muted-foreground">Protein</Label>
-          <Input
+          <Label htmlFor="picker-food-protein" className="text-xs text-muted-foreground">Protein</Label>
+          <Input id="picker-food-protein"
             type="number"
             value={form.protein}
             onChange={(e) => updateField('protein', e.target.value)}
@@ -247,8 +247,8 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
           />
         </div>
         <div>
-          <Label className="text-xs text-muted-foreground">Carbs</Label>
-          <Input
+          <Label htmlFor="picker-food-carbs" className="text-xs text-muted-foreground">Carbs</Label>
+          <Input id="picker-food-carbs"
             type="number"
             value={form.carbs}
             onChange={(e) => updateField('carbs', e.target.value)}
@@ -256,8 +256,8 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
           />
         </div>
         <div>
-          <Label className="text-xs text-muted-foreground">Fat</Label>
-          <Input
+          <Label htmlFor="picker-food-fat" className="text-xs text-muted-foreground">Fat</Label>
+          <Input id="picker-food-fat"
             type="number"
             value={form.fat}
             onChange={(e) => updateField('fat', e.target.value)}

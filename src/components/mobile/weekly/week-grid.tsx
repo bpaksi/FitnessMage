@@ -89,6 +89,9 @@ export function WeekGrid({ days, goals }: WeekGridProps) {
           ))}
         </tbody>
       </table>
+      <p className="pt-3 text-xs text-muted-foreground">
+        ✓ target met · ✕ not met · <span className="text-above-target">▲ above target</span>
+      </p>
     </div>
   )
 }

@@ -336,7 +336,7 @@ export default function FoodsPage() {
                             <td className="px-4 py-3 text-right text-sm text-carbs">{food.carbs}g</td>
                             <td className="px-4 py-3 text-right text-sm text-fat">{food.fat}g</td>
                             <td className="px-4 py-3 text-right text-xs text-muted-foreground">{formatRelativeTime(food.created_at)}</td>
-                            <td className="px-4 py-3 text-right">
+                            <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                               <div className="flex items-center justify-end gap-1">
                                 {food.source !== 'manual' && (
                                   <span className="mr-1 text-xs text-muted-foreground">
@@ -365,7 +365,7 @@ export default function FoodsPage() {
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>
                                   </AlertDialogTrigger>
-                                  <AlertDialogContent className="border-border bg-card" onClick={(e) => e.stopPropagation()}>
+                                  <AlertDialogContent className="border-border bg-card">
                                     <AlertDialogHeader>
                                       <AlertDialogTitle className="text-foreground">Delete Food?</AlertDialogTitle>
                                       <AlertDialogDescription className="text-muted-foreground">

@@ -66,6 +66,7 @@ export function MacroCalculatorSection({ units, onApply }: MacroCalculatorSectio
               type="number"
               min={1}
               value={weight}
+              aria-label={`Weight (${units === 'imperial' ? 'lbs' : 'kg'})`}
               onChange={(e) => setWeight(Math.max(1, +e.target.value))}
               className="bg-background text-foreground"
             />
@@ -81,7 +82,8 @@ export function MacroCalculatorSection({ units, onApply }: MacroCalculatorSectio
                 key={p.id}
                 type="button"
                 onClick={() => setActivePreset(p.id)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                aria-pressed={activePreset === p.id}
+                className={`min-h-11 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                   activePreset === p.id
                     ? 'border-primary bg-primary/10 text-primary underline underline-offset-4'
                     : 'border-input text-muted-foreground hover:border-primary/50'

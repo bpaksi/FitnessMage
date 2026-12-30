@@ -228,7 +228,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
           </div>
           <button
             onClick={onCancel}
-            className="mt-3 text-sm text-muted-foreground hover:text-foreground"
+            className="mt-3 min-h-11 px-4 text-sm text-muted-foreground hover:text-foreground"
           >
             Cancel
           </button>
@@ -242,7 +242,7 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
           />
           <button
             onClick={onCancel}
-            className="block w-full text-center text-sm text-muted-foreground hover:text-foreground"
+            className="block min-h-11 w-full text-center text-sm text-muted-foreground hover:text-foreground"
           >
             Cancel
           </button>
