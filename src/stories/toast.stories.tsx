@@ -51,7 +51,10 @@ export const Focus: Story = {
   play: async ({ canvasElement }) => {
     await open(canvasElement, /Added Overnight oats/)
     const undo = within(document.body).getByRole('button', { name: 'Undo' })
-    undo.focus()
+    // Keyboard only: Sonner's Alt+T moves to the toast list, then Tab reaches the action.
+    await userEvent.keyboard('{Alt>}[KeyT]{/Alt}')
+    await userEvent.tab()
+    await userEvent.tab()
     await expect(undo).toHaveFocus()
   },
 }

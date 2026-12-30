@@ -17,6 +17,12 @@ describe('non-colour status cues', () => {
     )
   })
 
+  it('says so when the overage is under one unit', () => {
+    render(<MacroProgressBar label="Fat" current={70.4} goal={70} color="var(--fat)" unit="g" />)
+    expect(screen.getByText(/0\.4g above target/)).toBeTruthy()
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('70')
+  })
+
   it('shows what is left when under target', () => {
     render(<MacroProgressBar label="Fat" current={32} goal={70} color="var(--fat)" unit="g" />)
     expect(screen.getByText(/38 left/)).toBeTruthy()

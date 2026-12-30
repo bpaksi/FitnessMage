@@ -11,11 +11,12 @@ interface MacroProgressBarProps {
 export function MacroProgressBar({ label, current, goal, color, unit = '' }: MacroProgressBarProps) {
   const percentage = goal > 0 ? Math.min((current / goal) * 100, 100) : 0
   const remaining = Math.max(goal - current, 0)
-  const isOver = current > goal
+  // Totals keep tenths, so an overage under 1 must still be said.
+  const aboveBy = Math.round((current - goal) * 10) / 10
+  const isOver = aboveBy > 0
   const isNearGoal = percentage >= 90
 
   const barColor = isOver ? 'var(--above-target)' : color
-  const aboveBy = Math.round(current - goal)
   const glowStyle = isNearGoal && !isOver ? { boxShadow: `0 0 12px color-mix(in srgb, ${color} 25%, transparent)` } : {}
 
   return (
@@ -24,7 +25,7 @@ export function MacroProgressBar({ label, current, goal, color, unit = '' }: Mac
         <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
         <span className="text-xs tabular-nums text-muted-foreground">
           {Math.round(current)}{unit} / {Math.round(goal)}{unit}
-          {isOver && aboveBy > 0 ? (
+          {isOver ? (
             <span className="ml-1 text-above-target">&middot; <span aria-hidden="true">▲ </span>{aboveBy}{unit} above target</span>
           ) : (
             <span className="ml-1">&middot; {Math.round(remaining)} left</span>
@@ -34,10 +35,10 @@ export function MacroProgressBar({ label, current, goal, color, unit = '' }: Mac
       <div
         className="relative h-2.5 overflow-hidden rounded-full bg-secondary"
         role="progressbar"
-        aria-valuenow={Math.round(current)}
+        aria-valuenow={Math.max(0, Math.min(Math.round(current), goal))}
         aria-valuemin={0}
         aria-valuemax={goal}
-        aria-valuetext={`${Math.round(current)} of ${goal}${unit}${isOver && aboveBy > 0 ? `, ${aboveBy}${unit} above target` : ''}`}
+        aria-valuetext={`${Math.round(current)} of ${goal}${unit}${isOver ? `, ${aboveBy}${unit} above target` : ''}`}
         aria-label={label}
       >
         <div

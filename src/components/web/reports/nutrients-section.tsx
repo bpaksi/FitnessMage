@@ -19,7 +19,7 @@ function getStatusColor(percentDV: number): string {
   if (percentDV < 50) return 'var(--destructive)'
   if (percentDV < 80) return 'var(--warning)'
   if (percentDV <= 150) return 'var(--success)'
-  return 'var(--carbs)'
+  return 'var(--above-target)'
 }
 
 export function NutrientsSection({ range, today }: NutrientsSectionProps) {

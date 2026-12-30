@@ -188,9 +188,9 @@
 }
 
 /* Sonner's own focus shadow is invisible on a dark toast. */
-[data-sonner-toast]:focus-visible,
-[data-sonner-toast] [data-button]:focus-visible {
-  outline: 2px solid var(--ring);
+[data-sonner-toast][data-sonner-toast]:focus-visible,
+[data-sonner-toast][data-sonner-toast] [data-button]:focus-visible {
+  outline: 2px solid var(--ring) !important;
   outline-offset: 2px;
 }
 
