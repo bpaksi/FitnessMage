@@ -1,0 +1,45 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Shared/Overview and states" />
+
+# Shared navigation and nutrition components
+
+In `src/components/shared/`. They take data and callbacks as props and do no fetching.
+
+| Component | Use | Used by a page today |
+|---|---|---|
+| `AppShell` | Skip link, bottom navigation on phones, sidebar from 768px, safe areas | Not yet (#24) |
+| `DayPicker` | Step through calendar days | Home and Track |
+| `MacroSummary` | Current, target, percentage and amount left or above | Not yet (#25) |
+| `Timeline` | Entry rows with time, serving, nutrients, tag and source | Not yet (#25) |
+| `PortionControl` | Choose a portion and preview the day total | Not yet (#26) |
+| `ResponsivePanel` | Bottom sheet on phones, side panel from 768px | Not yet (#26) |
+| `WaterAction` | One-tap water | Not yet (#25) |
+| `Usuals` | One-tap repeat logging | Not yet (#27) |
+| `SourceBadge` | Where a food's values came from | Not yet |
+| `TargetBarChart`, `ChartFigure` | Values against a target, with a text summary and table | Not yet (#32) |
+| `OfflineNotice` | Say that data may be out of date | Not yet (#40) |
+| `showUndoableToast` | Act first, then offer Undo | The add toast on phone pages |
+
+Pages also use `MacroProgressBar`, `EmptyState`, `RequestErrorBanner` and `AmountInput`, which the
+components above reuse.
+
+## States
+
+| State | Rule | Story |
+|---|---|---|
+| Loading | Skeleton with a `status` name. No zeros while waiting. | Macro display, Timeline, Usuals, Chart: Loading |
+| Empty | Icon, message and a next step. A day with no entries is "Not logged" in charts, never zero. | Timeline, Usuals, Chart: Empty |
+| Partial | Name the nutrients whose totals leave entries out. | Macro display: Partial |
+| Offline | Say so, keep what was loaded, and ignore writes that cannot be saved. Mark unconfirmed entries "Not saved yet". | Offline and retry: Offline; Usuals: Offline, Water offline; Timeline: Unconfirmed |
+| Unavailable nutrient | `null` shows "Not available". It is not zero and gets no progress bar. | Macro display, Portion control: Unavailable nutrient |
+| Long name | Wraps; never truncated, and keeps its serving. | Timeline, Usuals, Portion control: Long name |
+| Retry | `RequestErrorBanner` with a Retry button. | Offline and retry: Retry after failure |
+
+Components show what they are given. Detecting that the device is offline, and queuing writes,
+belong to #40 and #42.
+
+## Wording
+
+Above target is information, not failure: amber, `▲` and the words "above target". Values are
+shown as they are, never capped at the target; only the bar stops at 100%.

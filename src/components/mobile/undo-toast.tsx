@@ -2,6 +2,7 @@
 
 import { toast } from 'sonner'
 import { apiClient, getUserErrorMessage, isAuthLossError } from '@/lib/mobile/api-client'
+import { showUndoableToast } from '@/components/shared/undo-toast'
 
 export function showUndoToast(entryId: string, foodName: string, onUndo: () => void) {
   const performUndo = async () => {
@@ -21,13 +22,7 @@ export function showUndoToast(entryId: string, foodName: string, onUndo: () => v
     }
   }
 
-  toast(`Added ${foodName}`, {
-    duration: 5000,
-    action: {
-      label: 'Undo',
-      onClick: () => {
-        void performUndo()
-      },
-    },
+  showUndoableToast(`Added ${foodName}`, () => {
+    void performUndo()
   })
 }
