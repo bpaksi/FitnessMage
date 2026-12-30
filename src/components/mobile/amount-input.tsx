@@ -127,7 +127,7 @@ function AmountStepper({ baseQuantity, unit, servings, onServingsChange }: Amoun
               e.currentTarget.blur()
             }
           }}
-          className="min-h-11 w-16 bg-transparent text-center text-2xl font-light tabular-nums text-foreground outline-none focus:border-b focus:border-primary"
+          className="min-h-11 w-16 bg-transparent text-center text-2xl font-light tabular-nums text-foreground focus:border-b focus:border-primary"
           aria-label={`Amount in ${unit}`}
         />
         <span className="text-sm text-muted-foreground">{unit}</span>

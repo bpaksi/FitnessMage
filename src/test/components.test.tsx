@@ -13,7 +13,7 @@ describe('non-colour status cues', () => {
     render(<MacroProgressBar label="Fat" current={95} goal={70} color="var(--fat)" unit="g" />)
     expect(screen.getByText(/25g above target/).textContent).toContain('▲')
     expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe(
-      '95 of 70g, 25g above target'
+      '95 of 70g, 136%, 25g above target'
     )
   })
 
