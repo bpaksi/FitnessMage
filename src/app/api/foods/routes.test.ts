@@ -304,6 +304,47 @@ describe('GET /api/foods/barcode', () => {
     expect(res.status).toBe(200)
   })
 
+  it('prefers the caller’s own food over the catalog row', async () => {
+    const row = { calories: 1, protein: 0, carbs: 0, fat: 0 }
+    signIn([{ data: [{ ...row, user_id: null }, { ...row, user_id: USER }] }])
+    const res = await lookupBarcode(req('/x?code=012345678905'))
+
+    expect((await res.json()).user_id).toBe(USER)
+  })
+
+  it('says not found when every provider answers with nothing', async () => {
+    signIn([{ data: [] }])
+    stubProviders({ off: json({ status: 0 }), usda: json({ foods: [] }) })
+    expect((await lookupBarcode(req('/x?code=012345678905'))).status).toBe(404)
+  })
+
+  it.each([
+    ['both providers are down', {}],
+    ['only the fallback is down', { off: json({ status: 0 }) }],
+  ])('says unavailable when %s', async (_label, providers) => {
+    signIn([{ data: [] }])
+    stubProviders(providers)
+    expect((await lookupBarcode(req('/x?code=012345678905'))).status).toBe(503)
+  })
+
+  it('gives OpenFoodFacts a time limit', async () => {
+    signIn([{ data: [] }])
+    const fetchMock = stubProviders({ off: json({ status: 0 }), usda: json({ foods: [] }) })
+    await lookupBarcode(req('/x?code=012345678905'))
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('prefers the USDA entry that lists the scanned barcode', async () => {
+    signIn([{ data: [] }])
+    const other = { ...usdaHit, description: 'OTHER', gtinUpc: '999999999999' }
+    stubProviders({ off: json({ status: 0 }), usda: json({ foods: [other, usdaHit] }) })
+    const body = await (await lookupBarcode(req('/x?code=012345678905'))).json()
+
+    expect(body.name).toBe('Peanut Butter')
+  })
+
   const offProduct = json({
     status: 1,
     product: { product_name: 'Peanut Butter', nutriments: { 'energy-kcal_100g': 600, proteins_100g: 25 } },
@@ -396,7 +437,7 @@ describe('POST /api/foods/barcode', () => {
     user_id: null,
     created_at: 'now',
     updated_at: 'now',
-    catalog_token: await signFoodPreview(catalogFood),
+    catalog_token: await signFoodPreview(catalogFood, 'shared'),
     ...extra,
   })
 

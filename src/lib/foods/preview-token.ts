@@ -24,7 +24,7 @@ function signingKey(): Uint8Array {
  */
 export type PreviewScope = 'shared' | 'personal'
 
-export function signFoodPreview(food: CatalogFood, scope: PreviewScope = 'shared'): Promise<string> {
+export function signFoodPreview(food: CatalogFood, scope: PreviewScope): Promise<string> {
   return new SignJWT({ food, scope })
     .setProtectedHeader({ alg: 'HS256' })
     .setAudience(AUDIENCE)
@@ -52,7 +52,7 @@ export async function verifyFoodPreview(
 }
 
 /** Client-facing preview: no id until saved, plus the proof needed to save it. */
-export async function toFoodPreview(food: CatalogFood, scope: PreviewScope = 'shared') {
+export async function toFoodPreview(food: CatalogFood, scope: PreviewScope) {
   const now = new Date().toISOString()
   return {
     ...food,

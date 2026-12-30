@@ -231,17 +231,17 @@ describe('deleting a food that a saved meal uses', () => {
   })
 
   it('is refused by the database, even without the API', async () => {
-    await db.exec('BEGIN')
-    await db.query(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [USER])
-    await db.exec('SET LOCAL ROLE authenticated')
-    await db.query('DELETE FROM foods WHERE id = $1', [FOOD])
-    // The constraint is deferred, so it fails at commit
-    await expect(db.exec('COMMIT')).rejects.toThrow(/meal_foods_food_id_fkey/)
-    await db.exec('ROLLBACK')
-    expect((await db.query('SELECT 1 FROM meal_foods WHERE food_id = $1', [FOOD])).rows).toHaveLength(1)
+    await expect(run({ user: USER }, 'DELETE FROM foods WHERE id = $1', [FOOD])).rejects.toThrow(
+      /used in a saved meal/,
+    )
   })
 
-  it('does not stop the account from being deleted', async () => {
+  it('does not stop the account from being deleted, even with an older cross-account reference', async () => {
+    // Written before the ownership migration could refuse it
+    const meal = '20000000-0000-4000-8000-00000000000e'
+    await db.query(`INSERT INTO meals (id, user_id, name) VALUES ($1, $2, 'Old meal')`, [meal, BOB])
+    await db.query('INSERT INTO meal_foods (meal_id, food_id) VALUES ($1, $2)', [meal, FOOD])
+
     await db.query('DELETE FROM auth.users WHERE id = $1', [USER])
     expect((await db.query('SELECT 1 FROM foods WHERE id = $1', [FOOD])).rows).toHaveLength(0)
   })

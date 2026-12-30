@@ -66,6 +66,7 @@ export async function GET(request: Request) {
     try {
       const offRes = await fetch(
         `https://world.openfoodfacts.org/api/v0/product/${code}.json`,
+        { signal: AbortSignal.timeout(5000) },
       )
       offStatus = offRes.status
       if (offRes.ok) {

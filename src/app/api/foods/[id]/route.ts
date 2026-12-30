@@ -79,7 +79,7 @@ export async function DELETE(request: Request, { params }: Context) {
       .eq('user_id', auth.userId)
 
     if (dbError) {
-      // meal_foods keeps its food: reports read a logged meal's current foods
+      // Raised by the database for a food in a saved meal (reports read its foods)
       if (dbError.code === '23503') {
         return error('This food is used in a saved meal. Remove it from the meal first.', 409)
       }

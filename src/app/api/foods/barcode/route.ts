@@ -163,6 +163,8 @@ export async function GET(request: Request) {
     try {
       const offRes = await fetch(
         `https://world.openfoodfacts.org/api/v0/product/${code}.json`,
+        // A stalled provider must end as "unavailable", not hang the lookup
+        { signal: AbortSignal.timeout(5000) },
       )
       if (offRes.ok) {
         const offData = await offRes.json()
@@ -247,6 +249,10 @@ export async function GET(request: Request) {
             (a.dataType === 'Branded' ? 0 : 1) - (b.dataType === 'Branded' ? 0 : 1),
           )
         }
+        // An entry listing the scanned barcode beats any other
+        results.sort(
+          (a, b) => Number(sameBarcode(b.gtinUpc, code)) - Number(sameBarcode(a.gtinUpc, code)),
+        )
         for (const r of results) {
           const t = transformUSDAFood(r, { allowEmptyMacros: supplement })
           if (t) {

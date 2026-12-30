@@ -59,6 +59,6 @@ export async function GET(request: Request) {
       .slice(0, Math.max(0, 25 - localFoods.length))
 
     // Merge: local first (real ids), then previews (saved only when logged)
-    return ok([...localFoods, ...(await Promise.all(usdaFoods.map((f) => toFoodPreview(f))))])
+    return ok([...localFoods, ...(await Promise.all(usdaFoods.map((f) => toFoodPreview(f, 'shared'))))])
   })
 }

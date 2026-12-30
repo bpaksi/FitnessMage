@@ -4,7 +4,7 @@
 -- Shared catalog rows (user_id IS NULL) are read-only to app users; only the
 -- service role (which bypasses RLS) writes them, from server-authored data.
 --
--- Changes policies, indexes, one foreign key and adds one function. No rows are
+-- Changes policies and indexes and adds a function and a trigger. No rows are
 -- modified.
 
 -- ── foods policies ───────────────────────────────────────────
@@ -79,14 +79,35 @@ CREATE POLICY "Favorites stay on visible foods" ON food_favorites
       AND (foods.user_id IS NULL OR foods.user_id = auth.uid()))
   );
 
--- ── a food in a saved meal cannot be deleted ─────────────────
+-- ── a food in your saved meal cannot be deleted ──────────────
 -- Reports read a logged meal's current foods, so cascading would rewrite
--- history. Checked at commit (not RESTRICT) so that deleting an account, which
--- removes the meals and the foods together, still works.
-ALTER TABLE meal_foods
-  DROP CONSTRAINT meal_foods_food_id_fkey,
-  ADD CONSTRAINT meal_foods_food_id_fkey FOREIGN KEY (food_id)
-    REFERENCES foods(id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;
+-- history. A trigger rather than a stricter foreign key, so that deleting an
+-- account is never blocked, including by another account's older reference.
+CREATE FUNCTION keep_saved_meal_ingredients()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.meal_foods mf
+    JOIN public.meals m ON m.id = mf.meal_id
+    WHERE mf.food_id = OLD.id AND m.user_id = OLD.user_id
+  )
+  -- Already gone when this delete is part of deleting the account
+  AND EXISTS (SELECT 1 FROM auth.users u WHERE u.id = OLD.user_id)
+  THEN
+    RAISE EXCEPTION 'food is used in a saved meal' USING ERRCODE = 'foreign_key_violation';
+  END IF;
+  RETURN OLD;
+END;
+$$;
+
+CREATE TRIGGER foods_keep_saved_meal_ingredients
+  BEFORE DELETE ON foods
+  FOR EACH ROW WHEN (OLD.user_id IS NOT NULL)
+  EXECUTE FUNCTION keep_saved_meal_ingredients();
 
 -- ── barcode uniqueness is per owner ──────────────────────────
 -- A global UNIQUE let one user's private food claim a barcode for everyone.
