@@ -319,6 +319,8 @@ export default function AddPage() {
     const outcome = await submitManualFoodDraft({
       state: manualSubmitStateRef.current,
       values,
+      targetDate: selectedDate,
+      targetMealType: mealType,
       createFood: (payload, idempotencyKey) =>
         apiClient<Food>('/api/foods', {
           method: 'POST',
@@ -329,6 +331,8 @@ export default function AddPage() {
         addFoodToLog(food, 1, {
           showErrorToast: false,
           idempotencyKey,
+          targetDate: selectedDate,
+          targetMealType: mealType,
         }),
     })
 
@@ -413,6 +417,8 @@ export default function AddPage() {
 
           <TabsContent value="scan" className="mt-3">
             <ScanTab
+              targetDate={selectedDate}
+              mealType={mealType}
               onAddFood={(food, servings, idempotencyKey) =>
                 addFoodToLog(food, servings, { showErrorToast: false, idempotencyKey })
               }
@@ -437,6 +443,8 @@ export default function AddPage() {
 
       <QuantityPicker
         food={quantityFood}
+        targetDate={selectedDate}
+        mealType={mealType}
         open={!!quantityFood}
         onClose={() => setQuantityFood(null)}
         onConfirm={(food, servings, idempotencyKey) =>
@@ -446,6 +454,8 @@ export default function AddPage() {
 
       <MealServingsPicker
         meal={selectedMeal}
+        targetDate={selectedDate}
+        mealType={mealType}
         open={!!selectedMeal}
         onClose={() => setSelectedMeal(null)}
         onConfirm={(meal, servings, idempotencyKey) =>

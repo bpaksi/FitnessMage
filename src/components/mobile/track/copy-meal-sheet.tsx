@@ -65,6 +65,7 @@ export function CopyMealSheet({ targetDate, open, onClose, onCopy }: CopyMealShe
       open={open}
       onOpenChange={(o) => {
         if (!o && !copying) {
+          operationRef.current = null
           setError(null)
           onClose()
         }

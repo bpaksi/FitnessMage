@@ -8,15 +8,25 @@ import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import { createIdempotencyKey } from '@/lib/mobile/api-client'
 import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import type { Food } from '@/lib/types/food'
+import type { MealType } from '@/lib/types/log'
 
 interface QuantityPickerProps {
   food: Food | null
+  targetDate: string
+  mealType: MealType
   open: boolean
   onClose: () => void
   onConfirm: (food: Food, servings: number, idempotencyKey?: string) => Promise<SheetActionResult>
 }
 
-export function QuantityPicker({ food, open, onClose, onConfirm }: QuantityPickerProps) {
+export function QuantityPicker({
+  food,
+  targetDate,
+  mealType,
+  open,
+  onClose,
+  onConfirm,
+}: QuantityPickerProps) {
   const [servings, setServings] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -41,7 +51,7 @@ export function QuantityPicker({ food, open, onClose, onConfirm }: QuantityPicke
 
   async function handleConfirm() {
     if (!food || submitting) return
-    const signature = `${food.id}|${food.name}|${servings}`
+    const signature = `${food.id}|${food.name}|${servings}|${targetDate}|${mealType}`
     if (!operationRef.current || operationRef.current.signature !== signature) {
       operationRef.current = { signature, key: createIdempotencyKey() }
     }
@@ -59,7 +69,16 @@ export function QuantityPicker({ food, open, onClose, onConfirm }: QuantityPicke
   }
 
   return (
-    <Drawer open={open} onOpenChange={(o) => !o && !submitting && onClose()}>
+    <Drawer
+      open={open}
+      onOpenChange={(o) => {
+        if (!o && !submitting) {
+          operationRef.current = null
+          setError(null)
+          onClose()
+        }
+      }}
+    >
       <DrawerContent className="border-[#1e293b] bg-[#0f172a]">
         <DrawerHeader>
           <DrawerTitle className="text-[#f8fafc]">

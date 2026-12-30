@@ -8,9 +8,12 @@ import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import { createIdempotencyKey } from '@/lib/mobile/api-client'
 import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import type { Food } from '@/lib/types/food'
+import type { MealType } from '@/lib/types/log'
 
 interface FoodDetailCardProps {
   food: Food
+  targetDate: string
+  mealType: MealType
   onAdd: (food: Food, servings: number, idempotencyKey?: string) => Promise<SheetActionResult>
   onCancel: () => void
 }
@@ -26,7 +29,13 @@ const SUPPLEMENT_NUTRIENTS = [
   { key: 'folate', label: 'Folate', unit: 'mcg' },
 ] as const
 
-export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
+export function FoodDetailCard({
+  food,
+  targetDate,
+  mealType,
+  onAdd,
+  onCancel,
+}: FoodDetailCardProps) {
   const [servings, setServings] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -39,7 +48,7 @@ export function FoodDetailCard({ food, onAdd, onCancel }: FoodDetailCardProps) {
 
   async function handleAdd() {
     if (submitting) return
-    const signature = `${food.id}|${food.barcode ?? ''}|${food.name}|${servings}`
+    const signature = `${food.id}|${food.barcode ?? ''}|${food.name}|${servings}|${targetDate}|${mealType}`
     if (!operationRef.current || operationRef.current.signature !== signature) {
       operationRef.current = { signature, key: createIdempotencyKey() }
     }

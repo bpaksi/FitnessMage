@@ -15,6 +15,7 @@ import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import { FoodDetailCard } from './food-detail-card'
 import type { Food } from '@/lib/types/food'
+import type { MealType } from '@/lib/types/log'
 
 const QrScanner = dynamic(
   () =>
@@ -47,6 +48,8 @@ function isDSLDSelection(data: unknown): data is DSLDSelectionResponse {
 }
 
 interface ScanTabProps {
+  targetDate: string
+  mealType: MealType
   onAddFood: (
     food: Food,
     servings?: number,
@@ -56,7 +59,7 @@ interface ScanTabProps {
   onCancel: () => void
 }
 
-export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
+export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCancel }: ScanTabProps) {
   const [scannedFood, setScannedFood] = useState<Food | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<{ message: string; isNotFound: boolean } | null>(null)
@@ -130,6 +133,8 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
     return (
       <FoodDetailCard
         food={scannedFood}
+        targetDate={targetDate}
+        mealType={mealType}
         onAdd={(food, servings, idempotencyKey) => onAddFood(food, servings, idempotencyKey)}
         onCancel={() => {
           setScannedFood(null)

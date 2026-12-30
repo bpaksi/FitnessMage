@@ -94,7 +94,20 @@ export async function POST(request: Request) {
       throw new ValidationError('Either food_id or meal_id is required.')
     }
 
-    return await withIdempotency(request, userId, 'POST:/api/log', async () => {
+    const idempotencyPayload = {
+      date: resolvedDate.date,
+      meal_type: explicitMealType ?? null,
+      servings,
+      meal_id: mealId,
+      food_id: foodId,
+    }
+
+    return await withIdempotency(
+      request,
+      userId,
+      'POST:/api/log',
+      idempotencyPayload,
+      async () => {
       // Get user settings for meal time boundaries when meal_type isn't explicit
       let mealType: MealType
       if (explicitMealType) {

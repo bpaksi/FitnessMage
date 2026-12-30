@@ -40,7 +40,19 @@ export async function POST(request: Request) {
       throw new ValidationError('Invalid meal type.')
     }
 
-    return await withIdempotency(request, userId, 'POST:/api/log/copy', async () => {
+    const idempotencyPayload = {
+      sourceDate,
+      sourceMealType,
+      targetDate,
+      targetMealType: targetMealType ?? null,
+    }
+
+    return await withIdempotency(
+      request,
+      userId,
+      'POST:/api/log/copy',
+      idempotencyPayload,
+      async () => {
       // Get source entries
       const { data: sourceEntries, error: sourceError } = await supabase
         .from('daily_log')

@@ -107,12 +107,14 @@ export async function resolveDeviceToken(token: string): Promise<AuthResult> {
 
   try {
     admin = createAdminClient()
-    // Use an array query (.limit(1)) instead of .maybeSingle() so empty
-    // upstream 404/204 responses (which postgrest-js converts to data: null,
-    // error: null, status: 204/404) are never mistaken for a confirmed revocation.
+    // Use an array query with exact count instead of .maybeSingle() so both:
+    // 1) empty upstream 404/204 responses (status 204, data null), and
+    // 2) upstream 404 responses with a JSON array body (which postgrest-js
+    //    rewrites to { data: [], error: null, status: 200, count: null })
+    // are rejected as 503 SERVICE_UNAVAILABLE rather than confirmed revocation.
     const result = await admin
       .from('device_tokens')
-      .select('user_id, revoked, expires_at')
+      .select('user_id, revoked, expires_at', { count: 'exact' })
       .eq('token', trimmed)
       .limit(1)
 
@@ -134,12 +136,12 @@ export async function resolveDeviceToken(token: string): Promise<AuthResult> {
       )
     }
 
-    if (!Array.isArray(result.data)) {
+    if (!Array.isArray(result.data) || typeof result.count !== 'number') {
       throw new ServiceError(
         'The service is temporarily unavailable. Please try again.',
         503,
         'SERVICE_UNAVAILABLE',
-        { cause: new Error('Malformed device token lookup response') },
+        { cause: new Error('Malformed or unverified device token lookup response') },
       )
     }
 

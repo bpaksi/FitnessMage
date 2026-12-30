@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       user_id: userId,
     }
 
-    return await withIdempotency(request, userId, 'POST:/api/foods', async () => {
+    return await withIdempotency(request, userId, 'POST:/api/foods', row, async () => {
       const { data, error: dbError } = await supabase
         .from('foods')
         .insert(row)

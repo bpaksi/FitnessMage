@@ -1,5 +1,5 @@
 import { isAuthLossErrorCode, type ApiErrorCode } from '@/lib/api/errors'
-import { IDEMPOTENCY_KEY_HEADER } from '@/lib/api/idempotency'
+import { IDEMPOTENCY_KEY_HEADER } from '@/lib/api/idempotency-header'
 import { getDeviceToken, clearDeviceToken } from './token-store'
 import { getBrowserTimeZone, TIMEZONE_HEADER } from '@/lib/utils/calendar-date'
 

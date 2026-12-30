@@ -19,7 +19,7 @@ describe('API typed errors and PostgREST error mapping', () => {
     const notFound = mapPostgrestError({
       code: 'PGRST116',
       details: 'The result contains 0 rows',
-      message: rawDetail,
+      message: 'JSON object requested, multiple (or no) rows returned',
     })
     expect(notFound).toBeInstanceOf(NotFoundError)
     expect(notFound.status).toBe(404)
@@ -27,16 +27,18 @@ describe('API typed errors and PostgREST error mapping', () => {
     expect(notFound.userMessage).not.toContain('daily_log')
     expect(notFound.userMessage).not.toContain('PGRST116')
 
-    // Multi-row PGRST116 is a 500 DATABASE_ERROR, never 404 NotFoundError
-    const multiRow = mapPostgrestError({
-      code: 'PGRST116',
-      details: 'The result contains 2 rows',
-      message: 'JSON object requested, multiple (or no) rows returned',
-    })
-    expect(multiRow).toBeInstanceOf(ServiceError)
-    expect(multiRow.status).toBe(500)
-    expect(multiRow.code).toBe('DATABASE_ERROR')
-    expect(multiRow.userMessage).not.toContain('rows')
+    // Multi-row PGRST116 (2, 10, 11, 100 rows) is a 500 DATABASE_ERROR, never 404 NotFoundError
+    for (const count of [2, 10, 11, 100]) {
+      const multiRow = mapPostgrestError({
+        code: 'PGRST116',
+        details: `The result contains ${count} rows`,
+        message: 'JSON object requested, multiple (or no) rows returned',
+      })
+      expect(multiRow).toBeInstanceOf(ServiceError)
+      expect(multiRow.status).toBe(500)
+      expect(multiRow.code).toBe('DATABASE_ERROR')
+      expect(multiRow.userMessage).not.toContain('rows')
+    }
 
     const forbidden = mapPostgrestError({
       code: '42501',

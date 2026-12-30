@@ -370,59 +370,18 @@ export async function GET(request: Request) {
 /** Persist an external shared food (barcode or search) when the user logs it */
 export async function POST(request: Request) {
   try {
-    await resolveUser(request)
+    const { userId } = await resolveUser(request)
     const body = await parseJsonObject(request)
     const foodFields = buildSharedExternalFoodPayload(body)
 
     const admin = createAdminClient()
 
-    // Dedup shared catalog entries by barcode if present (never read/modify private user foods)
-    if (foodFields.barcode) {
-      const { data: existingRows, error: existingError } = await admin
-        .from('foods')
-        .select('*')
-        .eq('barcode', foodFields.barcode)
-        .is('user_id', null)
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .limit(1)
-
-      if (existingError) {
-        throw mapPostgrestError(existingError, {
-          fallbackMessage: 'Unable to save food right now. Please try again.',
-        })
-      }
-
-      const existing = existingRows?.[0] ?? null
-      if (existing && !isFoodDataEmpty(existing)) {
-        return ok(existing)
-      }
-
-      if (existing) {
-        // Update the previously cached empty shared row
-        const { data: updated, error: updateError } = await admin
-          .from('foods')
-          .update(foodFields)
-          .eq('id', existing.id)
-          .is('user_id', null)
-          .select()
-          .single()
-        if (updateError) {
-          throw mapPostgrestError(updateError, {
-            fallbackMessage: 'Unable to save food right now. Please try again.',
-          })
-        }
-        return ok(updated)
-      }
-    }
-
-    // Dedup by name+brand+source for non-barcode shared foods
-    if (!foodFields.barcode && foodFields.source) {
+    const findSharedByNameBrandSource = async () => {
       const query = admin
         .from('foods')
         .select('*')
         .eq('name', foodFields.name)
-        .eq('source', foodFields.source)
+        .eq('source', foodFields.source!)
         .is('user_id', null)
 
       if (foodFields.brand) query.eq('brand', foodFields.brand)
@@ -438,7 +397,91 @@ export async function POST(request: Request) {
           fallbackMessage: 'Unable to save food right now. Please try again.',
         })
       }
-      if (existingRows?.[0]) return ok(existingRows[0])
+      return existingRows?.[0] ?? null
+    }
+
+    // Dedup by barcode if present:
+    // 1. Check shared catalog (user_id IS NULL)
+    // 2. Check caller's own private row (user_id = userId) — never read/return another user's private row
+    if (foodFields.barcode) {
+      const { data: sharedRows, error: sharedError } = await admin
+        .from('foods')
+        .select('*')
+        .eq('barcode', foodFields.barcode)
+        .is('user_id', null)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(1)
+
+      if (sharedError) {
+        throw mapPostgrestError(sharedError, {
+          fallbackMessage: 'Unable to save food right now. Please try again.',
+        })
+      }
+
+      const sharedExisting = sharedRows?.[0] ?? null
+      if (sharedExisting && !isFoodDataEmpty(sharedExisting)) {
+        return ok(sharedExisting)
+      }
+
+      if (sharedExisting) {
+        const { data: updated, error: updateError } = await admin
+          .from('foods')
+          .update(foodFields)
+          .eq('id', sharedExisting.id)
+          .is('user_id', null)
+          .select()
+          .single()
+        if (updateError) {
+          throw mapPostgrestError(updateError, {
+            fallbackMessage: 'Unable to save food right now. Please try again.',
+          })
+        }
+        return ok(updated)
+      }
+
+      // Check caller's own private row holding this barcode
+      const { data: ownRows, error: ownError } = await admin
+        .from('foods')
+        .select('*')
+        .eq('barcode', foodFields.barcode)
+        .eq('user_id', userId)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(1)
+
+      if (ownError) {
+        throw mapPostgrestError(ownError, {
+          fallbackMessage: 'Unable to save food right now. Please try again.',
+        })
+      }
+
+      const ownExisting = ownRows?.[0] ?? null
+      if (ownExisting && !isFoodDataEmpty(ownExisting)) {
+        return ok(ownExisting)
+      }
+
+      if (ownExisting) {
+        const { data: updatedOwn, error: updateOwnError } = await admin
+          .from('foods')
+          .update({ ...foodFields, user_id: userId })
+          .eq('id', ownExisting.id)
+          .eq('user_id', userId)
+          .select()
+          .single()
+        if (updateOwnError) {
+          throw mapPostgrestError(updateOwnError, {
+            fallbackMessage: 'Unable to save food right now. Please try again.',
+          })
+        }
+        return ok(updatedOwn)
+      }
+    }
+
+    // Dedup by name+brand+source for non-barcode shared foods
+    if (!foodFields.barcode && foodFields.source) {
+      const existing = await findSharedByNameBrandSource()
+      if (existing) return ok(existing)
     }
 
     const { data: newFood, error: insertError } = await admin
@@ -448,6 +491,43 @@ export async function POST(request: Request) {
       .single()
 
     if (insertError) {
+      // Handle global UNIQUE(barcode) collisions without exposing another user's private row:
+      // - If a concurrent request just created the shared row, return it.
+      // - If another user's private row holds the barcode, reuse or insert a shared
+      //   copy with barcode: null so the caller is never permanently blocked with 409.
+      if (insertError.code === '23505' && foodFields.barcode) {
+        const { data: raceShared } = await admin
+          .from('foods')
+          .select('*')
+          .eq('barcode', foodFields.barcode)
+          .is('user_id', null)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .limit(1)
+
+        if (raceShared?.[0]) {
+          return ok(raceShared[0])
+        }
+
+        const existingByMeta = await findSharedByNameBrandSource()
+        if (existingByMeta) {
+          return ok(existingByMeta)
+        }
+
+        const { data: fallbackFood, error: fallbackError } = await admin
+          .from('foods')
+          .insert({ ...foodFields, barcode: null })
+          .select()
+          .single()
+
+        if (fallbackError) {
+          throw mapPostgrestError(fallbackError, {
+            fallbackMessage: 'Unable to save food right now. Please try again.',
+          })
+        }
+        return ok(fallbackFood, 201)
+      }
+
       throw mapPostgrestError(insertError, {
         conflictMessage: 'This food already exists.',
         fallbackMessage: 'Unable to save food right now. Please try again.',

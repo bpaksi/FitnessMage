@@ -94,11 +94,14 @@ const CONFIRMED_ENTRY: DailyLogEntry = {
   food: { id: 'food-1', name: 'Chicken Bowl', serving_size: '1 bowl', brand: null },
 }
 
+const CONFIRMED_WATER_1: DailyLogEntry = makeWaterEntry('water-1', MONDAY)
+const CONFIRMED_WATER_2: DailyLogEntry = makeWaterEntry('water-2', MONDAY)
+
 const CONFIRMED_MONDAY_SUMMARY: DailySummary = {
   date: MONDAY,
   totals: { calories: 400, protein: 35, carbs: 40, fat: 10, water: 2 },
   goals: { calories: 2000, protein: 150, carbs: 200, fat: 65, water: 8 },
-  entries: [CONFIRMED_ENTRY],
+  entries: [CONFIRMED_ENTRY, CONFIRMED_WATER_1, CONFIRMED_WATER_2],
   extendedNutrients: {},
 }
 
@@ -458,7 +461,100 @@ describe('SWR key-pinned optimistic writes, overlapping races, date switches, an
     expect(navigatedPaths).toEqual(['/link'])
   })
 
-  it('manual-entry Retry never logs old Food A after user edits draft to Food B, and guards against concurrent submits', async () => {
+  it('deduplicates cached entries when Retry succeeds for a write already fetched by background revalidation', async () => {
+    const swr = createRealSwrHarness()
+    const committedWater = makeWaterEntry('server-water-99', MONDAY)
+    // Cache ALREADY contains `server-water-99` (e.g. revalidation recovered the lost response before user tapped Retry)
+    swr.seed(dailyLogKey(MONDAY), [CONFIRMED_ENTRY, committedWater])
+    swr.seed(dailySummaryKey(MONDAY), {
+      ...CONFIRMED_MONDAY_SUMMARY,
+      entries: [CONFIRMED_ENTRY, CONFIRMED_WATER_1, CONFIRMED_WATER_2, committedWater],
+      totals: { calories: 400, protein: 35, carbs: 40, fat: 10, water: 3 },
+    })
+
+    const retryRes = await executeOptimisticLogAdd({
+      cache: swr.cache,
+      mutate: swr.mutate,
+      targetDate: MONDAY,
+      optimisticEntry: makeWaterEntry('temp-water-retry', MONDAY),
+      // Server idempotency returns the already-committed entry
+      execute: async () => committedWater,
+    })
+
+    expect(retryRes.ok).toBe(true)
+    const finalEntries = swr.getData<DailyLogEntry[]>(dailyLogKey(MONDAY))!
+    expect(finalEntries.map((e) => e.id)).toEqual(['log-1', 'server-water-99'])
+    const finalSummary = swr.getData<DailySummary>(dailySummaryKey(MONDAY))!
+    expect(finalSummary.entries.filter((e) => e.id === 'server-water-99')).toHaveLength(1)
+    expect(finalSummary.totals.water).toBe(3)
+  })
+
+  it('restores exact last confirmed totals across overlapping failed edits and .5 rounding boundaries', async () => {
+    const swr = createRealSwrHarness()
+    const fractionalEntry: DailyLogEntry = {
+      ...CONFIRMED_ENTRY,
+      id: 'log-frac',
+      servings: 1,
+      calories: 100,
+      protein: 10,
+      carbs: 10,
+      fat: 2,
+    }
+    const baseSummary: DailySummary = {
+      ...CONFIRMED_MONDAY_SUMMARY,
+      entries: [fractionalEntry],
+      totals: { calories: 100, protein: 10, carbs: 10, fat: 2, water: 0 },
+    }
+    swr.seed(dailyLogKey(MONDAY), [fractionalEntry])
+    swr.seed(dailySummaryKey(MONDAY), baseSummary)
+
+    // Test 1: Overlapping edits to the same entry where BOTH fail (edit 1 fails first, then edit 2)
+    let rejectEdit1!: (err: Error) => void
+    let rejectEdit2!: (err: Error) => void
+
+    const edit1 = executeOptimisticLogEdit({
+      cache: swr.cache,
+      mutate: swr.mutate,
+      targetDate: MONDAY,
+      entryId: fractionalEntry.id,
+      servings: 2,
+      mealType: 'lunch',
+      execute: () => new Promise<DailyLogEntry>((_res, rej) => { rejectEdit1 = rej }),
+    })
+
+    const edit2 = executeOptimisticLogEdit({
+      cache: swr.cache,
+      mutate: swr.mutate,
+      targetDate: MONDAY,
+      entryId: fractionalEntry.id,
+      servings: 3,
+      mealType: 'dinner',
+      execute: () => new Promise<DailyLogEntry>((_res, rej) => { rejectEdit2 = rej }),
+    })
+
+    rejectEdit1(new TypeError('Offline 1'))
+    await edit1
+    rejectEdit2(new TypeError('Offline 2'))
+    await edit2
+
+    expect(swr.getData<DailySummary>(dailySummaryKey(MONDAY))?.totals.calories).toBe(100)
+    expect(swr.getData<DailyLogEntry[]>(dailyLogKey(MONDAY))?.[0].servings).toBe(1)
+
+    // Test 2: Fractional .5 rounding boundary edit that fails -> restores exact 100 cal (not 101)
+    const fracFail = await executeOptimisticLogEdit({
+      cache: swr.cache,
+      mutate: swr.mutate,
+      targetDate: MONDAY,
+      entryId: fractionalEntry.id,
+      servings: 1.005,
+      mealType: 'lunch',
+      execute: () => Promise.reject(new TypeError('Offline')),
+    })
+    expect(fracFail.ok).toBe(false)
+    expect(swr.getData<DailySummary>(dailySummaryKey(MONDAY))?.totals.calories).toBe(100)
+  })
+
+  it('manual-entry Retry never logs old Food A after user edits draft to Food B, mints fresh log key when meal/date changes, and guards concurrent submits', async () => {
     const state = createInitialManualSubmitState()
     const foodA: Food = {
       id: 'food-A',
@@ -515,10 +611,12 @@ describe('SWR key-pinned optimistic writes, overlapping races, date switches, an
     const createCalls: Array<{ name: string; key: string }> = []
     const logCalls: Array<{ foodId: string; key: string }> = []
 
-    // 1. Submit Food A -> create succeeds, log fails
+    // 1. Submit Food A for Breakfast -> create succeeds, log fails
     const step1 = await submitManualFoodDraft({
       state,
       values: { name: 'Food A', serving_size: '1 bar', calories: 200 },
+      targetDate: MONDAY,
+      targetMealType: 'breakfast',
       createFood: async (v, key) => {
         createCalls.push({ name: v.name, key })
         return foodA
@@ -532,10 +630,12 @@ describe('SWR key-pinned optimistic writes, overlapping races, date switches, an
     expect(createCalls).toHaveLength(1)
     expect(logCalls).toHaveLength(1)
 
-    // 2. Retry unchanged Food A -> reuses Food A (no duplicate create!) and reuses same logIdempotencyKey
+    // 2. Retry unchanged Food A for Breakfast -> reuses Food A & same logIdempotencyKey
     const step1Retry = await submitManualFoodDraft({
       state,
       values: { name: 'Food A', serving_size: '1 bar', calories: 200 },
+      targetDate: MONDAY,
+      targetMealType: 'breakfast',
       createFood: async (v, key) => {
         createCalls.push({ name: v.name, key })
         return foodA
@@ -546,14 +646,36 @@ describe('SWR key-pinned optimistic writes, overlapping races, date switches, an
       },
     })
     expect(step1Retry).toMatchObject({ status: 'failed' })
-    expect(createCalls).toHaveLength(1) // did NOT recreate Food A
+    expect(createCalls).toHaveLength(1)
     expect(logCalls).toHaveLength(2)
-    expect(logCalls[1].key).toBe(logCalls[0].key) // same idempotency key on retry
+    expect(logCalls[1].key).toBe(logCalls[0].key)
+
+    // 2b. Switch mealType to Lunch -> reuses created Food A, but mints a FRESH logIdempotencyKey
+    const step1Lunch = await submitManualFoodDraft({
+      state,
+      values: { name: 'Food A', serving_size: '1 bar', calories: 200 },
+      targetDate: MONDAY,
+      targetMealType: 'lunch',
+      createFood: async (v, key) => {
+        createCalls.push({ name: v.name, key })
+        return foodA
+      },
+      logFood: async (f, key) => {
+        logCalls.push({ foodId: f.id, key })
+        return { ok: false, errorMessage: 'Still offline.' }
+      },
+    })
+    expect(step1Lunch).toMatchObject({ status: 'failed' })
+    expect(createCalls).toHaveLength(1)
+    expect(logCalls).toHaveLength(3)
+    expect(logCalls[2].key).not.toBe(logCalls[1].key)
 
     // 3. User edits form to Food B and submits -> create B fails
     const step2 = await submitManualFoodDraft({
       state,
       values: { name: 'Food B', serving_size: '1 bar', calories: 350 },
+      targetDate: MONDAY,
+      targetMealType: 'lunch',
       createFood: async (v, key) => {
         createCalls.push({ name: v.name, key })
         throw new ApiClientError({
@@ -570,12 +692,14 @@ describe('SWR key-pinned optimistic writes, overlapping races, date switches, an
       },
     })
     expect(step2).toMatchObject({ status: 'failed' })
-    expect(state.createdFood).toBeNull() // Food A was discarded!
+    expect(state.createdFood).toBeNull()
 
-    // 4. User clicks Retry (now reading current form values = Food B) -> creates & logs Food B, NEVER Food A!
+    // 4. User clicks Retry -> creates & logs Food B, NEVER Food A
     const step3 = await submitManualFoodDraft({
       state,
       values: { name: 'Food B', serving_size: '1 bar', calories: 350 },
+      targetDate: MONDAY,
+      targetMealType: 'lunch',
       createFood: async (v, key) => {
         createCalls.push({ name: v.name, key })
         return foodB
@@ -587,7 +711,6 @@ describe('SWR key-pinned optimistic writes, overlapping races, date switches, an
     })
     expect(step3).toEqual({ status: 'succeeded' })
     expect(createCalls[2].name).toBe('Food B')
-    // Retrying failed create B reused B's create idempotency key
     expect(createCalls[2].key).toBe(createCalls[1].key)
     expect(logCalls[logCalls.length - 1].foodId).toBe('food-B')
 
@@ -596,12 +719,16 @@ describe('SWR key-pinned optimistic writes, overlapping races, date switches, an
     const concurrent1 = submitManualFoodDraft({
       state,
       values: { name: 'Food C', serving_size: '1 bar', calories: 100 },
+      targetDate: MONDAY,
+      targetMealType: 'dinner',
       createFood: () => new Promise<Food>((resolve) => { finishCreate = resolve }),
       logFood: async () => ({ ok: true }),
     })
     const concurrent2 = await submitManualFoodDraft({
       state,
       values: { name: 'Food C', serving_size: '1 bar', calories: 100 },
+      targetDate: MONDAY,
+      targetMealType: 'dinner',
       createFood: async () => foodB,
       logFood: async () => ({ ok: true }),
     })

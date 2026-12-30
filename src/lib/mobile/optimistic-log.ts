@@ -22,16 +22,34 @@ function isWaterEntry(entry: DailyLogEntry): boolean {
   return Boolean(entry.food_id && entry.food?.name === 'Water')
 }
 
-function adjustSummaryTotals(
-  summary: DailySummary,
-  delta: { calories: number; protein: number; carbs: number; fat: number; water: number },
-): DailySummary['totals'] {
+/**
+ * Recomputes summary totals directly from `entries` using the exact same
+ * rounding rules as `/api/log/daily`, avoiding incremental rounding drift
+ * across optimistic edits and rollbacks.
+ */
+export function recomputeSummaryTotals(entries: DailyLogEntry[]): DailySummary['totals'] {
+  let calories = 0
+  let protein = 0
+  let carbs = 0
+  let fat = 0
+  let water = 0
+
+  for (const entry of entries) {
+    calories += Number(entry.calories)
+    protein += Number(entry.protein)
+    carbs += Number(entry.carbs)
+    fat += Number(entry.fat)
+    if (isWaterEntry(entry)) {
+      water += Number(entry.servings)
+    }
+  }
+
   return {
-    calories: Math.max(0, Math.round(summary.totals.calories + delta.calories)),
-    protein: Math.max(0, round1(summary.totals.protein + delta.protein)),
-    carbs: Math.max(0, round1(summary.totals.carbs + delta.carbs)),
-    fat: Math.max(0, round1(summary.totals.fat + delta.fat)),
-    water: Math.max(0, round1(summary.totals.water + delta.water)),
+    calories: Math.max(0, Math.round(calories)),
+    protein: Math.max(0, round1(protein)),
+    carbs: Math.max(0, round1(carbs)),
+    fat: Math.max(0, round1(fat)),
+    water: Math.max(0, round1(water)),
   }
 }
 
@@ -74,17 +92,32 @@ export function removeLogEntryById(
   return current.filter((e) => e.id !== id)
 }
 
+/**
+ * Replaces `targetId` with `replacement` while deduplicating if `replacement.id`
+ * is already present (e.g. after background revalidation pulled a committed write
+ * whose original response was lost before Retry).
+ */
 export function replaceLogEntryById(
   current: DailyLogEntry[],
   targetId: string,
   replacement: DailyLogEntry,
 ): DailyLogEntry[] {
+  const alreadyHasReplacement =
+    targetId !== replacement.id && current.some((e) => e.id === replacement.id)
+
+  if (alreadyHasReplacement) {
+    return current
+      .filter((e) => e.id !== targetId)
+      .map((e) => (e.id === replacement.id ? replacement : e))
+  }
+
   const hasTarget = current.some((e) => e.id === targetId)
   if (!hasTarget) {
     return current.some((e) => e.id === replacement.id)
       ? current.map((e) => (e.id === replacement.id ? replacement : e))
       : [...current, replacement]
   }
+
   return current.map((e) => (e.id === targetId ? replacement : e))
 }
 
@@ -94,17 +127,11 @@ export function applyOptimisticSummaryAdd(
 ): DailySummary | undefined {
   if (!summary) return undefined
   if (summary.entries.some((e) => e.id === entry.id)) return summary
-  const waterDelta = isWaterEntry(entry) ? Number(entry.servings) : 0
+  const nextEntries = [...summary.entries, entry]
   return {
     ...summary,
-    entries: [...summary.entries, entry],
-    totals: adjustSummaryTotals(summary, {
-      calories: Number(entry.calories),
-      protein: Number(entry.protein),
-      carbs: Number(entry.carbs),
-      fat: Number(entry.fat),
-      water: waterDelta,
-    }),
+    entries: nextEntries,
+    totals: recomputeSummaryTotals(nextEntries),
   }
 }
 
@@ -113,19 +140,12 @@ export function removeOptimisticSummaryEntry(
   entryId: string,
 ): DailySummary | undefined {
   if (!summary) return undefined
-  const existing = summary.entries.find((e) => e.id === entryId)
-  if (!existing) return summary
-  const waterDelta = isWaterEntry(existing) ? Number(existing.servings) : 0
+  if (!summary.entries.some((e) => e.id === entryId)) return summary
+  const nextEntries = summary.entries.filter((e) => e.id !== entryId)
   return {
     ...summary,
-    entries: summary.entries.filter((e) => e.id !== entryId),
-    totals: adjustSummaryTotals(summary, {
-      calories: -Number(existing.calories),
-      protein: -Number(existing.protein),
-      carbs: -Number(existing.carbs),
-      fat: -Number(existing.fat),
-      water: -waterDelta,
-    }),
+    entries: nextEntries,
+    totals: recomputeSummaryTotals(nextEntries),
   }
 }
 
@@ -135,24 +155,11 @@ export function replaceOptimisticSummaryEntry(
   replacement: DailyLogEntry,
 ): DailySummary | undefined {
   if (!summary) return undefined
-  const existing = summary.entries.find((e) => e.id === targetId)
-  if (!existing) {
-    return applyOptimisticSummaryAdd(summary, replacement)
-  }
-
-  const prevWater = isWaterEntry(existing) ? Number(existing.servings) : 0
-  const nextWater = isWaterEntry(replacement) ? Number(replacement.servings) : 0
-
+  const nextEntries = replaceLogEntryById(summary.entries, targetId, replacement)
   return {
     ...summary,
-    entries: summary.entries.map((e) => (e.id === targetId ? replacement : e)),
-    totals: adjustSummaryTotals(summary, {
-      calories: Number(replacement.calories) - Number(existing.calories),
-      protein: Number(replacement.protein) - Number(existing.protein),
-      carbs: Number(replacement.carbs) - Number(existing.carbs),
-      fat: Number(replacement.fat) - Number(existing.fat),
-      water: nextWater - prevWater,
-    }),
+    entries: nextEntries,
+    totals: recomputeSummaryTotals(nextEntries),
   }
 }
 
@@ -191,15 +198,28 @@ export function restoreLogEntryAtIndex(
 }
 
 /**
- * Per-entry revision coordinator so an older failed edit/move/delete for the
- * same entry ID cannot clobber a newer concurrent write for that same entry.
+ * Per-entry mutation coordinator:
+ * - Tracks the latest revision token per entry ID so older failures never clobber newer writes.
+ * - Preserves the true last CONFIRMED entry snapshot across overlapping in-flight edits so
+ *   even if two concurrent edits to the same entry both fail, rollback restores the last
+ *   confirmed server entry rather than an unconfirmed intermediate optimistic state.
  */
 let nextRevision = 1
 const latestEntryRevisions = new Map<string, number>()
+const confirmedEntrySnapshots = new Map<string, DailyLogEntry>()
+const inFlightEntryCounts = new Map<string, number>()
 
-export function claimEntryMutationRevision(entryId: string): number {
+export function claimEntryMutationRevision(
+  entryId: string,
+  currentCachedEntry?: DailyLogEntry,
+): number {
   const rev = nextRevision++
   latestEntryRevisions.set(entryId, rev)
+  const count = inFlightEntryCounts.get(entryId) ?? 0
+  if (count === 0 && currentCachedEntry) {
+    confirmedEntrySnapshots.set(entryId, currentCachedEntry)
+  }
+  inFlightEntryCounts.set(entryId, count + 1)
   return rev
 }
 
@@ -207,8 +227,27 @@ export function isLatestEntryMutationRevision(entryId: string, revision: number)
   return latestEntryRevisions.get(entryId) === revision
 }
 
+function getConfirmedEntrySnapshot(entryId: string): DailyLogEntry | undefined {
+  return confirmedEntrySnapshots.get(entryId)
+}
+
+function releaseEntryMutation(entryId: string, confirmedReplacement?: DailyLogEntry): void {
+  if (confirmedReplacement) {
+    confirmedEntrySnapshots.set(entryId, confirmedReplacement)
+  }
+  const remaining = Math.max(0, (inFlightEntryCounts.get(entryId) ?? 1) - 1)
+  if (remaining === 0) {
+    inFlightEntryCounts.delete(entryId)
+    confirmedEntrySnapshots.delete(entryId)
+  } else {
+    inFlightEntryCounts.set(entryId, remaining)
+  }
+}
+
 export function resetEntryMutationRevisions(): void {
   latestEntryRevisions.clear()
+  confirmedEntrySnapshots.clear()
+  inFlightEntryCounts.clear()
 }
 
 export type OptimisticMutationResult<TResult> =
@@ -243,7 +282,7 @@ export async function runOptimisticMutation<TResult>(options: {
 
 /**
  * Executes a key-pinned optimistic ADD (food, meal, or water) for `targetDate`.
- * Safe across overlapping adds, date switches mid-request, and unloaded caches.
+ * Safe across overlapping adds, date switches mid-request, idempotent retries, and unloaded caches.
  */
 export async function executeOptimisticLogAdd(options: {
   cache: SwrCacheLike
@@ -309,16 +348,18 @@ export async function executeOptimisticLogEdit(options: {
 }): Promise<OptimisticMutationResult<DailyLogEntry>> {
   const logKey = dailyLogKey(options.targetDate)
   const summaryKey = dailySummaryKey(options.targetDate)
-  const revision = claimEntryMutationRevision(options.entryId)
 
   const cachedEntries = options.cache.get(logKey)?.data as DailyLogEntry[] | undefined
   const cachedSummary = options.cache.get(summaryKey)?.data as DailySummary | undefined
-  const previousEntry =
+  const currentEntry =
     cachedEntries?.find((e) => e.id === options.entryId) ??
     cachedSummary?.entries.find((e) => e.id === options.entryId)
 
-  const optimisticUpdated = previousEntry
-    ? computeEditedEntry(previousEntry, options.servings, options.mealType)
+  const revision = claimEntryMutationRevision(options.entryId, currentEntry)
+  const confirmedBase = getConfirmedEntrySnapshot(options.entryId) ?? currentEntry
+
+  const optimisticUpdated = confirmedBase
+    ? computeEditedEntry(confirmedBase, options.servings, options.mealType)
     : null
 
   return runOptimisticMutation({
@@ -332,12 +373,16 @@ export async function executeOptimisticLogEdit(options: {
       )
     },
     rollback: () => {
-      if (previousEntry && isLatestEntryMutationRevision(options.entryId, revision)) {
+      const confirmedSnapshot = getConfirmedEntrySnapshot(options.entryId) ?? confirmedBase
+      const isLatest = isLatestEntryMutationRevision(options.entryId, revision)
+      releaseEntryMutation(options.entryId)
+
+      if (confirmedSnapshot && isLatest) {
         updateLoadedCache<DailyLogEntry[]>(options.cache, options.mutate, logKey, (current) =>
-          updateLogEntryInList(current, previousEntry),
+          updateLogEntryInList(current, confirmedSnapshot),
         )
         updateLoadedCache<DailySummary>(options.cache, options.mutate, summaryKey, (current) =>
-          replaceOptimisticSummaryEntry(current, options.entryId, previousEntry)!,
+          replaceOptimisticSummaryEntry(current, options.entryId, confirmedSnapshot)!,
         )
       }
       revalidateCacheKey(options.mutate, logKey)
@@ -345,7 +390,10 @@ export async function executeOptimisticLogEdit(options: {
     },
     execute: options.execute,
     onSuccess: (confirmed) => {
-      if (isLatestEntryMutationRevision(options.entryId, revision)) {
+      const isLatest = isLatestEntryMutationRevision(options.entryId, revision)
+      releaseEntryMutation(options.entryId, isLatest ? confirmed : undefined)
+
+      if (isLatest) {
         updateLoadedCache<DailyLogEntry[]>(options.cache, options.mutate, logKey, (current) =>
           updateLogEntryInList(current, confirmed),
         )
@@ -376,16 +424,18 @@ export async function executeOptimisticLogMove(options: {
 }): Promise<OptimisticMutationResult<DailyLogEntry>> {
   const logKey = dailyLogKey(options.targetDate)
   const summaryKey = dailySummaryKey(options.targetDate)
-  const revision = claimEntryMutationRevision(options.entryId)
 
   const cachedEntries = options.cache.get(logKey)?.data as DailyLogEntry[] | undefined
   const cachedSummary = options.cache.get(summaryKey)?.data as DailySummary | undefined
-  const previousEntry =
+  const currentEntry =
     cachedEntries?.find((e) => e.id === options.entryId) ??
     cachedSummary?.entries.find((e) => e.id === options.entryId)
 
-  const optimisticMoved = previousEntry
-    ? { ...previousEntry, meal_type: options.targetMealType }
+  const revision = claimEntryMutationRevision(options.entryId, currentEntry)
+  const confirmedBase = getConfirmedEntrySnapshot(options.entryId) ?? currentEntry
+
+  const optimisticMoved = confirmedBase
+    ? { ...confirmedBase, meal_type: options.targetMealType }
     : null
 
   return runOptimisticMutation({
@@ -399,12 +449,16 @@ export async function executeOptimisticLogMove(options: {
       )
     },
     rollback: () => {
-      if (previousEntry && isLatestEntryMutationRevision(options.entryId, revision)) {
+      const confirmedSnapshot = getConfirmedEntrySnapshot(options.entryId) ?? confirmedBase
+      const isLatest = isLatestEntryMutationRevision(options.entryId, revision)
+      releaseEntryMutation(options.entryId)
+
+      if (confirmedSnapshot && isLatest) {
         updateLoadedCache<DailyLogEntry[]>(options.cache, options.mutate, logKey, (current) =>
-          updateLogEntryInList(current, previousEntry),
+          updateLogEntryInList(current, confirmedSnapshot),
         )
         updateLoadedCache<DailySummary>(options.cache, options.mutate, summaryKey, (current) =>
-          replaceOptimisticSummaryEntry(current, options.entryId, previousEntry)!,
+          replaceOptimisticSummaryEntry(current, options.entryId, confirmedSnapshot)!,
         )
       }
       revalidateCacheKey(options.mutate, logKey)
@@ -412,7 +466,10 @@ export async function executeOptimisticLogMove(options: {
     },
     execute: options.execute,
     onSuccess: (confirmed) => {
-      if (isLatestEntryMutationRevision(options.entryId, revision)) {
+      const isLatest = isLatestEntryMutationRevision(options.entryId, revision)
+      releaseEntryMutation(options.entryId, isLatest ? confirmed : undefined)
+
+      if (isLatest) {
         updateLoadedCache<DailyLogEntry[]>(options.cache, options.mutate, logKey, (current) =>
           updateLogEntryInList(current, confirmed),
         )
@@ -442,7 +499,7 @@ export async function executeOptimisticLogDelete(options: {
 }): Promise<OptimisticMutationResult<unknown>> {
   const logKey = dailyLogKey(options.targetDate)
   const summaryKey = dailySummaryKey(options.targetDate)
-  const revision = claimEntryMutationRevision(options.entry.id)
+  const revision = claimEntryMutationRevision(options.entry.id, options.entry)
 
   const cachedEntries = options.cache.get(logKey)?.data as DailyLogEntry[] | undefined
   const previousIndex = cachedEntries ? cachedEntries.findIndex((e) => e.id === options.entry.id) : -1
@@ -457,16 +514,20 @@ export async function executeOptimisticLogDelete(options: {
       )
     },
     rollback: () => {
-      if (isLatestEntryMutationRevision(options.entry.id, revision)) {
+      const confirmedSnapshot = getConfirmedEntrySnapshot(options.entry.id) ?? options.entry
+      const isLatest = isLatestEntryMutationRevision(options.entry.id, revision)
+      releaseEntryMutation(options.entry.id)
+
+      if (isLatest) {
         updateLoadedCache<DailyLogEntry[]>(options.cache, options.mutate, logKey, (current) =>
           restoreLogEntryAtIndex(
             current,
-            options.entry,
+            confirmedSnapshot,
             previousIndex >= 0 ? previousIndex : current.length,
           ),
         )
         updateLoadedCache<DailySummary>(options.cache, options.mutate, summaryKey, (current) =>
-          applyOptimisticSummaryAdd(current, options.entry)!,
+          applyOptimisticSummaryAdd(current, confirmedSnapshot)!,
         )
       }
       revalidateCacheKey(options.mutate, logKey)
@@ -474,6 +535,7 @@ export async function executeOptimisticLogDelete(options: {
     },
     execute: options.execute,
     onSuccess: () => {
+      releaseEntryMutation(options.entry.id)
       revalidateCacheKey(options.mutate, logKey)
       revalidateCacheKey(options.mutate, summaryKey)
       options.onSuccess?.()

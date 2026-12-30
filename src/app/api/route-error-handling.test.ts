@@ -262,18 +262,18 @@ describe('API route error classification, validation, idempotency, and sanitizat
     })
 
     // 1. POST /api/foods retried with same Idempotency-Key -> single insert
-    const foodKey = 'idem-food-12345678'
+    const opFood = '00000000-0000-4000-8000-000000000001'
     const f1 = await postFood(
       new Request('http://localhost/api/foods', {
         method: 'POST',
-        headers: { [IDEMPOTENCY_KEY_HEADER]: foodKey },
+        headers: { [IDEMPOTENCY_KEY_HEADER]: opFood },
         body: JSON.stringify({ name: 'Oats', serving_size: '1 cup' }),
       }),
     )
     const f2 = await postFood(
       new Request('http://localhost/api/foods', {
         method: 'POST',
-        headers: { [IDEMPOTENCY_KEY_HEADER]: foodKey },
+        headers: { [IDEMPOTENCY_KEY_HEADER]: opFood },
         body: JSON.stringify({ name: 'Oats', serving_size: '1 cup' }),
       }),
     )
@@ -282,20 +282,32 @@ describe('API route error classification, validation, idempotency, and sanitizat
     expect(await f1.json()).toEqual(await f2.json())
     expect(insertCount).toBe(1)
 
-    // 2. POST /api/log/water retried with same Idempotency-Key -> single insert
-    const waterKey = 'idem-water-12345678'
+    // Reusing the same Idempotency-Key with a DIFFERENT payload -> 409 CONFLICT
+    const fMismatch = await postFood(
+      new Request('http://localhost/api/foods', {
+        method: 'POST',
+        headers: { [IDEMPOTENCY_KEY_HEADER]: opFood },
+        body: JSON.stringify({ name: 'Granola', serving_size: '1 cup' }),
+      }),
+    )
+    expect(fMismatch.status).toBe(409)
+    expect(await fMismatch.json()).toMatchObject({ code: 'CONFLICT' })
+    expect(insertCount).toBe(1)
+
+    // 2. POST /api/log/water retried with same Idempotency-Key -> single insert; different meal/date -> 409
+    const opWater = '00000000-0000-4000-8000-000000000002'
     const w1 = await postWater(
       new Request('http://localhost/api/log/water', {
         method: 'POST',
-        headers: { [IDEMPOTENCY_KEY_HEADER]: waterKey },
-        body: JSON.stringify({ date: '2026-04-01', meal_type: 'snack' }),
+        headers: { [IDEMPOTENCY_KEY_HEADER]: opWater },
+        body: JSON.stringify({ date: '2026-04-01', meal_type: 'breakfast' }),
       }),
     )
     const w2 = await postWater(
       new Request('http://localhost/api/log/water', {
         method: 'POST',
-        headers: { [IDEMPOTENCY_KEY_HEADER]: waterKey },
-        body: JSON.stringify({ date: '2026-04-01', meal_type: 'snack' }),
+        headers: { [IDEMPOTENCY_KEY_HEADER]: opWater },
+        body: JSON.stringify({ date: '2026-04-01', meal_type: 'breakfast' }),
       }),
     )
     expect(w1.status).toBe(201)
@@ -303,12 +315,23 @@ describe('API route error classification, validation, idempotency, and sanitizat
     expect(await w1.json()).toEqual(await w2.json())
     expect(insertCount).toBe(2)
 
+    const wDifferentMeal = await postWater(
+      new Request('http://localhost/api/log/water', {
+        method: 'POST',
+        headers: { [IDEMPOTENCY_KEY_HEADER]: opWater },
+        body: JSON.stringify({ date: '2026-04-02', meal_type: 'lunch' }),
+      }),
+    )
+    expect(wDifferentMeal.status).toBe(409)
+    expect(await wDifferentMeal.json()).toMatchObject({ code: 'CONFLICT' })
+    expect(insertCount).toBe(2)
+
     // 3. POST /api/log/copy retried with same Idempotency-Key -> single insert
-    const copyKey = 'idem-copy-12345678'
+    const opCopy = '00000000-0000-4000-8000-000000000003'
     const c1 = await postCopy(
       new Request('http://localhost/api/log/copy', {
         method: 'POST',
-        headers: { [IDEMPOTENCY_KEY_HEADER]: copyKey },
+        headers: { [IDEMPOTENCY_KEY_HEADER]: opCopy },
         body: JSON.stringify({
           sourceDate: '2026-03-31',
           sourceMealType: 'breakfast',
@@ -320,7 +343,7 @@ describe('API route error classification, validation, idempotency, and sanitizat
     const c2 = await postCopy(
       new Request('http://localhost/api/log/copy', {
         method: 'POST',
-        headers: { [IDEMPOTENCY_KEY_HEADER]: copyKey },
+        headers: { [IDEMPOTENCY_KEY_HEADER]: opCopy },
         body: JSON.stringify({
           sourceDate: '2026-03-31',
           sourceMealType: 'breakfast',
@@ -335,46 +358,175 @@ describe('API route error classification, validation, idempotency, and sanitizat
     expect(insertCount).toBe(3)
   })
 
-  it('scopes POST /api/foods/barcode to shared foods (user_id: null) and allowlists writable fields', async () => {
-    let insertedRow: Record<string, unknown> | null = null
-    const isSpy = vi.fn().mockReturnThis()
+  it('handles UNIQUE(barcode) collisions across same-user and other-user private foods in POST /api/foods/barcode', async () => {
+    interface StoredFood {
+      id: string
+      user_id: string | null
+      barcode: string | null
+      name: string
+      brand: string | null
+      source: string
+      calories: number
+      protein: number
+      carbs: number
+      fat: number
+      [key: string]: unknown
+    }
+
+    const rows: StoredFood[] = [
+      // User B already owns a private food holding barcode '999999'
+      {
+        id: 'other-user-private-1',
+        user_id: 'user-B',
+        barcode: '999999',
+        name: 'User B Private Secret',
+        brand: null,
+        source: 'manual',
+        calories: 500,
+        protein: 40,
+        carbs: 10,
+        fat: 20,
+      },
+      // User A owns an empty private food holding barcode '888888'
+      {
+        id: 'user-a-empty-1',
+        user_id: 'user-A',
+        barcode: '888888',
+        name: 'Vitamin D3',
+        brand: null,
+        source: 'manual',
+        calories: 0,
+        protein: 0,
+        carbs: 0,
+        fat: 0,
+      },
+    ]
+
+    const makeFoodsTable = () => {
+      const filters: Array<(r: StoredFood) => boolean> = []
+      const builder = {
+        select: () => builder,
+        eq: (col: string, val: unknown) => {
+          filters.push((r) => r[col] === val)
+          return builder
+        },
+        is: (col: string, val: unknown) => {
+          filters.push((r) => r[col] === val)
+          return builder
+        },
+        order: () => builder,
+        limit: async (n: number) => ({
+          data: rows.filter((r) => filters.every((f) => f(r))).slice(0, n),
+          error: null,
+        }),
+        insert: (payload: Record<string, unknown>) => ({
+          select: () => ({
+            single: async () => {
+              if (
+                payload.barcode &&
+                rows.some((r) => r.barcode === payload.barcode)
+              ) {
+                return {
+                  data: null,
+                  error: {
+                    code: '23505',
+                    message: 'duplicate key value violates unique constraint "foods_barcode_key"',
+                  },
+                }
+              }
+              const created: StoredFood = {
+                id: `created-${rows.length + 1}`,
+                user_id: (payload.user_id as string | null) ?? null,
+                barcode: (payload.barcode as string | null) ?? null,
+                name: String(payload.name),
+                brand: (payload.brand as string | null) ?? null,
+                source: String(payload.source ?? 'openfoodfacts'),
+                calories: Number(payload.calories ?? 0),
+                protein: Number(payload.protein ?? 0),
+                carbs: Number(payload.carbs ?? 0),
+                fat: Number(payload.fat ?? 0),
+                ...payload,
+              }
+              rows.push(created)
+              return { data: created, error: null }
+            },
+          }),
+        }),
+        update: (payload: Record<string, unknown>) => {
+          const updateFilters: Array<(r: StoredFood) => boolean> = []
+          const upd = {
+            eq: (col: string, val: unknown) => {
+              updateFilters.push((r) => r[col] === val)
+              return upd
+            },
+            is: (col: string, val: unknown) => {
+              updateFilters.push((r) => r[col] === val)
+              return upd
+            },
+            select: () => ({
+              single: async () => {
+                const match = rows.find((r) => updateFilters.every((f) => f(r)))
+                if (!match) return { data: null, error: { code: 'PGRST116', details: 'The result contains 0 rows' } }
+                Object.assign(match, payload)
+                return { data: match, error: null }
+              },
+            }),
+          }
+          return upd
+        },
+      }
+      return builder
+    }
+
     mockResolveUser.mockResolvedValue({
-      userId: 'user-1',
+      userId: 'user-A',
       authMethod: 'device-token',
       supabase: { from: vi.fn() },
     })
     mockCreateAdminClient.mockReturnValue({
-      from: vi.fn(() => ({
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        is: isSpy,
-        order: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockResolvedValue({ data: [], error: null }),
-        insert: vi.fn((row: Record<string, unknown>) => {
-          insertedRow = row
-          return createChain({ data: { id: 'shared-1', ...row }, error: null })
-        }),
-      })),
+      from: vi.fn(() => makeFoodsTable()),
     })
 
-    const res = await postBarcodeFood(
+    // Case 1: User A scans barcode held by User B's private food -> MUST NOT return User B's row and MUST NOT fail 409
+    const otherRes = await postBarcodeFood(
       new Request('http://localhost/api/foods/barcode', {
         method: 'POST',
         body: JSON.stringify({
-          name: 'Almond Milk',
-          barcode: '00112233',
-          calories: 30,
-          user_id: 'victim-user-id', // attacker-controlled field must be stripped
+          name: 'Oat Milk',
+          brand: 'Oatly',
+          barcode: '999999',
+          calories: 120,
           source: 'openfoodfacts',
+          user_id: 'attacker-spoof',
           malicious_column: 'drop table',
         }),
       }),
     )
-    expect(res.status).toBe(201)
-    expect(isSpy).toHaveBeenCalledWith('user_id', null)
-    expect(insertedRow).not.toBeNull()
-    expect(insertedRow!.user_id).toBeNull()
-    expect('malicious_column' in insertedRow!).toBe(false)
+    expect(otherRes.status).toBe(201)
+    const otherJson = await otherRes.json()
+    expect(otherJson.id).not.toBe('other-user-private-1')
+    expect(otherJson.name).toBe('Oat Milk')
+    expect(otherJson.user_id).toBeNull()
+    expect(otherJson.barcode).toBeNull()
+    expect('malicious_column' in otherJson).toBe(false)
+
+    // Case 2: User A rescans barcode held by their own empty private food -> updates User A's row (200)
+    const ownRes = await postBarcodeFood(
+      new Request('http://localhost/api/foods/barcode', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Vitamin D3',
+          barcode: '888888',
+          calories: 10,
+          source: 'dsld',
+        }),
+      }),
+    )
+    expect(ownRes.status).toBe(200)
+    const ownJson = await ownRes.json()
+    expect(ownJson.id).toBe('user-a-empty-1')
+    expect(ownJson.user_id).toBe('user-A')
+    expect(ownJson.calories).toBe(10)
   })
 
   it('returns 500/503 (never 401) on database outages without leaking DB internals', async () => {

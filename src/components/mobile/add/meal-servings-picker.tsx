@@ -7,15 +7,25 @@ import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import { createIdempotencyKey } from '@/lib/mobile/api-client'
 import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 import type { Meal } from '@/lib/types/meal'
+import type { MealType } from '@/lib/types/log'
 
 interface MealServingsPickerProps {
   meal: Meal | null
+  targetDate: string
+  mealType: MealType
   open: boolean
   onClose: () => void
   onConfirm: (meal: Meal, servings: number, idempotencyKey?: string) => Promise<SheetActionResult>
 }
 
-export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServingsPickerProps) {
+export function MealServingsPicker({
+  meal,
+  targetDate,
+  mealType,
+  open,
+  onClose,
+  onConfirm,
+}: MealServingsPickerProps) {
   const [servings, setServings] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -62,7 +72,7 @@ export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServi
 
   async function handleConfirm() {
     if (!meal || submitting) return
-    const signature = `${meal.id}|${servings}`
+    const signature = `${meal.id}|${servings}|${targetDate}|${mealType}`
     if (!operationRef.current || operationRef.current.signature !== signature) {
       operationRef.current = { signature, key: createIdempotencyKey() }
     }
@@ -80,7 +90,16 @@ export function MealServingsPicker({ meal, open, onClose, onConfirm }: MealServi
   }
 
   return (
-    <Drawer open={open} onOpenChange={(o) => !o && !submitting && onClose()}>
+    <Drawer
+      open={open}
+      onOpenChange={(o) => {
+        if (!o && !submitting) {
+          operationRef.current = null
+          setError(null)
+          onClose()
+        }
+      }}
+    >
       <DrawerContent className="border-[#1e293b] bg-[#0f172a]">
         <DrawerHeader>
           <DrawerTitle className="text-[#f8fafc]">{meal.name}</DrawerTitle>

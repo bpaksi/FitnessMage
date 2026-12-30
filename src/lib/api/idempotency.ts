@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
+import { ConflictError } from './errors'
+import { IDEMPOTENCY_KEY_HEADER } from './idempotency-header'
 
-export const IDEMPOTENCY_KEY_HEADER = 'idempotency-key'
+export { IDEMPOTENCY_KEY_HEADER }
 
 const IDEMPOTENCY_TTL_MS = 15 * 60 * 1000
 const MAX_CACHE_ENTRIES = 2000
@@ -9,11 +12,42 @@ const VALID_KEY_PATTERN = /^[a-zA-Z0-9._-]{8,128}$/
 interface CachedResult {
   status: number
   data: unknown
+  payloadHash: string
   expiresAt: number
 }
 
+interface InFlightEntry {
+  payloadHash: string
+  promise: Promise<{ status: number; data: unknown }>
+}
+
+// Note: In-memory per server instance (matching src/lib/api/rate-limit.ts).
+// Durable multi-instance idempotency storage is tracked as a follow-up.
 const completedStore = new Map<string, CachedResult>()
-const inFlightStore = new Map<string, Promise<{ status: number; data: unknown }>>()
+const inFlightStore = new Map<string, InFlightEntry>()
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalize)
+  }
+  if (value !== null && typeof value === 'object') {
+    const sorted: Record<string, unknown> = {}
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      const v = (value as Record<string, unknown>)[key]
+      if (v !== undefined) {
+        sorted[key] = canonicalize(v)
+      }
+    }
+    return sorted
+  }
+  return value
+}
+
+function hashPayload(payload: unknown): string {
+  return createHash('sha256')
+    .update(JSON.stringify(canonicalize(payload)) ?? 'null')
+    .digest('hex')
+}
 
 function pruneExpired(now: number): void {
   for (const [k, v] of completedStore) {
@@ -41,13 +75,15 @@ export function extractIdempotencyKey(request: Request): string | null {
 
 /**
  * Deduplicates retried or concurrent POST writes sharing the same
- * user-scoped `Idempotency-Key` header. Only 2xx outcomes are cached;
- * failures remain retryable with the same key.
+ * user-scoped `Idempotency-Key` header and identical canonical payload.
+ * Reusing a key with a different payload throws 409 Conflict instead of
+ * silently returning a prior response. Only 2xx outcomes are cached.
  */
 export async function withIdempotency<T>(
   request: Request,
   userId: string,
   scope: string,
+  payload: unknown,
   execute: () => Promise<{ data: T; status?: number }>,
 ): Promise<NextResponse> {
   const key = extractIdempotencyKey(request)
@@ -57,15 +93,27 @@ export async function withIdempotency<T>(
   }
 
   const cacheKey = `${userId}:${scope}:${key}`
+  const payloadHash = hashPayload(payload)
   const now = Date.now()
+
   const cached = completedStore.get(cacheKey)
   if (cached && cached.expiresAt > now) {
+    if (cached.payloadHash !== payloadHash) {
+      throw new ConflictError(
+        'This request key was already used with different details. Please submit again.',
+      )
+    }
     return NextResponse.json(cached.data, { status: cached.status })
   }
 
   const existingInFlight = inFlightStore.get(cacheKey)
   if (existingInFlight) {
-    const result = await existingInFlight
+    if (existingInFlight.payloadHash !== payloadHash) {
+      throw new ConflictError(
+        'This request key is already in use with different details. Please submit again.',
+      )
+    }
+    const result = await existingInFlight.promise
     return NextResponse.json(result.data, { status: result.status })
   }
 
@@ -76,13 +124,14 @@ export async function withIdempotency<T>(
       completedStore.set(cacheKey, {
         status,
         data,
+        payloadHash,
         expiresAt: Date.now() + IDEMPOTENCY_TTL_MS,
       })
     }
     return { status, data }
   })()
 
-  inFlightStore.set(cacheKey, promise)
+  inFlightStore.set(cacheKey, { payloadHash, promise })
   try {
     const result = await promise
     return NextResponse.json(result.data, { status: result.status })

@@ -21,7 +21,7 @@ vi.mock('@/lib/supabase/user-client', () => ({
 import { resolveUser } from './resolve-user'
 
 function makeAdminMock(options: {
-  selectResult?: { data: unknown; error: unknown; status?: number }
+  selectResult?: { data: unknown; error: unknown; status?: number; count?: number | null }
   selectThrows?: Error
   updateThrows?: Error
 }) {
@@ -31,7 +31,16 @@ function makeAdminMock(options: {
   })
   const limit = vi.fn(async () => {
     if (options.selectThrows) throw options.selectThrows
-    return options.selectResult ?? { data: [], error: null, status: 200 }
+    const base = options.selectResult ?? { data: [], error: null, status: 200 }
+    return {
+      ...base,
+      count:
+        'count' in base
+          ? base.count
+          : Array.isArray(base.data)
+            ? base.data.length
+            : null,
+    }
   })
 
   return {
@@ -226,12 +235,33 @@ describe('resolveUser', () => {
     )
   })
 
-  it('throws 503 SERVICE_UNAVAILABLE (never 401) when real Supabase SDK receives empty 404, 204, or 500 upstream responses', async () => {
+  it('throws 503 SERVICE_UNAVAILABLE (never 401) when real Supabase SDK receives 404 (empty or JSON array), 204, or 500 upstream responses', async () => {
     const createRealAdmin = (customFetch: typeof fetch) =>
       createRealSupabaseClient('http://supabase.test', 'service-role-key', {
         auth: { autoRefreshToken: false, persistSession: false },
         global: { fetch: customFetch },
       })
+
+    // Upstream 404 with JSON array body (postgrest-js rewrites to status 200, data [], count null!)
+    mockCreateAdminClient.mockReturnValue(
+      createRealAdmin(
+        async () =>
+          new Response(JSON.stringify([]), {
+            status: 404,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      ),
+    )
+    await expect(
+      resolveUser(
+        new Request('http://localhost/api/log', {
+          headers: { Authorization: 'Bearer valid-token' },
+        }),
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ServiceError && err.status === 503 && err.code === 'SERVICE_UNAVAILABLE',
+    )
 
     // Upstream empty 404
     mockCreateAdminClient.mockReturnValue(
@@ -278,13 +308,16 @@ describe('resolveUser', () => {
         err instanceof ServiceError && err.status === 503 && err.code === 'SERVICE_UNAVAILABLE',
     )
 
-    // Confirmed 200 [] -> 401 DEVICE_REVOKED
+    // Confirmed 200 [] with Content-Range: */0 (exact count = 0) -> 401 DEVICE_REVOKED
     mockCreateAdminClient.mockReturnValue(
       createRealAdmin(
         async () =>
           new Response(JSON.stringify([]), {
             status: 200,
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'Content-Range': '*/0',
+            },
           }),
       ),
     )

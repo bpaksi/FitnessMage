@@ -1,10 +1,12 @@
 import { createIdempotencyKey, getUserErrorMessage, isAuthLossError } from './api-client'
 import type { Food } from '@/lib/types/food'
+import type { MealType } from '@/lib/types/log'
 import type { SheetActionResult } from '@/components/mobile/track/edit-entry-sheet'
 
 export interface ManualSubmitState {
   inFlight: boolean
-  payloadKey: string | null
+  foodPayloadKey: string | null
+  logPayloadKey: string | null
   createIdempotencyKey: string | null
   logIdempotencyKey: string | null
   createdFood: Food | null
@@ -13,7 +15,8 @@ export interface ManualSubmitState {
 export function createInitialManualSubmitState(): ManualSubmitState {
   return {
     inFlight: false,
-    payloadKey: null,
+    foodPayloadKey: null,
+    logPayloadKey: null,
     createIdempotencyKey: null,
     logIdempotencyKey: null,
     createdFood: null,
@@ -26,20 +29,24 @@ export type ManualSubmitOutcome =
   | { status: 'failed'; errorMessage: string; isAuthLoss: boolean }
 
 /**
- * Coordinates manual food creation + logging across retries and draft edits:
+ * Coordinates manual food creation + logging across retries, draft edits,
+ * and meal/date changes:
  * - Refuses overlapping concurrent submissions while in-flight.
- * - Reuses a stable idempotency key (and already-created Food) ONLY when the
- *   current form payload matches the prior attempt.
- * - Immediately invalidates any previous `createdFood` and generates fresh
- *   idempotency keys as soon as the user edits the draft.
+ * - Reuses `createdFood` and `createIdempotencyKey` ONLY when the food form
+ *   payload matches the prior attempt.
+ * - Reuses `logIdempotencyKey` ONLY when food payload + targetDate + targetMealType
+ *   all match; changing date or meal type mints a fresh log idempotency key so
+ *   switching Breakfast -> Lunch never replays the Breakfast entry.
  */
 export async function submitManualFoodDraft<TValues>(options: {
   state: ManualSubmitState
   values: TValues
+  targetDate: string
+  targetMealType: MealType
   createFood: (values: TValues, idempotencyKey: string) => Promise<Food>
   logFood: (food: Food, idempotencyKey: string) => Promise<SheetActionResult>
 }): Promise<ManualSubmitOutcome> {
-  const { state, values, createFood, logFood } = options
+  const { state, values, targetDate, targetMealType, createFood, logFood } = options
 
   if (state.inFlight) {
     return { status: 'ignored_in_flight' }
@@ -47,12 +54,23 @@ export async function submitManualFoodDraft<TValues>(options: {
 
   state.inFlight = true
   try {
-    const nextPayloadKey = JSON.stringify(values)
-    if (state.payloadKey !== nextPayloadKey) {
-      // Draft changed — discard any previously created food and mint fresh keys
-      state.payloadKey = nextPayloadKey
+    const nextFoodPayloadKey = JSON.stringify(values)
+    const nextLogPayloadKey = JSON.stringify({
+      food: nextFoodPayloadKey,
+      targetDate,
+      targetMealType,
+    })
+
+    if (state.foodPayloadKey !== nextFoodPayloadKey) {
+      // Food draft changed — discard any previously created food and mint fresh keys
+      state.foodPayloadKey = nextFoodPayloadKey
       state.createdFood = null
       state.createIdempotencyKey = createIdempotencyKey()
+      state.logPayloadKey = nextLogPayloadKey
+      state.logIdempotencyKey = createIdempotencyKey()
+    } else if (state.logPayloadKey !== nextLogPayloadKey) {
+      // Same food, but target date or meal type changed — mint a fresh log key
+      state.logPayloadKey = nextLogPayloadKey
       state.logIdempotencyKey = createIdempotencyKey()
     }
 
@@ -66,7 +84,8 @@ export async function submitManualFoodDraft<TValues>(options: {
 
     const logResult = await logFood(food, logKey)
     if (logResult.ok) {
-      state.payloadKey = null
+      state.foodPayloadKey = null
+      state.logPayloadKey = null
       state.createdFood = null
       state.createIdempotencyKey = null
       state.logIdempotencyKey = null

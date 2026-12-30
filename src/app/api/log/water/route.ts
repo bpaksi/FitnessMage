@@ -51,7 +51,18 @@ export async function POST(request: Request) {
       throw new ValidationError('Servings must be a positive number.')
     }
 
-    return await withIdempotency(request, userId, 'POST:/api/log/water', async () => {
+    const idempotencyPayload = {
+      date: resolvedDate.date,
+      meal_type: typeof body.meal_type === 'string' ? body.meal_type : null,
+      servings,
+    }
+
+    return await withIdempotency(
+      request,
+      userId,
+      'POST:/api/log/water',
+      idempotencyPayload,
+      async () => {
       // Find the system Water food
       const { data: waterRows, error: foodError } = await supabase
         .from('foods')
