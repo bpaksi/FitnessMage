@@ -48,15 +48,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 11
+          version: 11.29.1 # keep in step with packageManager in package.json
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
-      # Placeholder env only — no real secrets. Needed if lint/typecheck touch Next config that reads env.
+      # Placeholder env only — no real secrets. Tests and build must pass without live services.
       - name: Copy env example
         run: cp .env.local.example .env.local
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      # No `test` script in package.json — do not invent one.
+      - run: pnpm test
+      - run: pnpm build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1

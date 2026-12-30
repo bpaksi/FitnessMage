@@ -32,8 +32,8 @@ A macro-nutrient tracking app with a web dashboard and mobile PWA. Log meals on 
 
 ### Prerequisites
 
-- Node.js 20+
-- pnpm
+- Node.js 22 (see `.nvmrc`)
+- pnpm 11 (the exact version is pinned in `packageManager` in `package.json`)
 - [Supabase CLI](https://supabase.com/docs/guides/cli)
 - Docker Desktop (for local Supabase)
 
@@ -76,11 +76,33 @@ All env vars are server-only — no `NEXT_PUBLIC_` prefix. Client-side code comm
 | `pnpm build` | Production build |
 | `pnpm lint` | Run ESLint |
 | `pnpm typecheck` | Run TypeScript type checking |
+| `pnpm test` | Run the Vitest suite once (as CI does) |
+| `pnpm test:watch` | Run Vitest in watch mode |
+| `pnpm check` | Full pre-PR check: lint, typecheck, tests, build |
 | `pnpm db:start` | Start local Supabase |
 | `pnpm db:stop` | Stop local Supabase |
 | `pnpm db:reset` | Reset database and re-run migrations |
 | `pnpm db:push` | Push schema changes to Supabase |
 | `pnpm db:typegen` | Generate TypeScript types from schema |
+
+## Testing
+
+While working, keep the fast loop running. It re-runs affected tests on save and needs no database or credentials:
+
+```bash
+pnpm test:watch
+```
+
+Before opening a PR, run the full check (lint, typecheck, tests, production build):
+
+```bash
+pnpm install --frozen-lockfile
+pnpm check
+```
+
+The build needs a `.env.local`. Without a local Supabase, the placeholders are enough (`cp .env.local.example .env.local`; this overwrites an existing file). The build downloads the Inter font from Google Fonts, so it needs network access.
+
+Tests live next to the code as `src/**/*.test.ts`; shared typed fixtures are in `src/test/fixtures/`.
 
 ## Project Structure
 
