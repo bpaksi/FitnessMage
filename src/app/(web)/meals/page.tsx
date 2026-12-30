@@ -32,9 +32,10 @@ export default function MealsPage() {
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null)
 
   const [newMealId, setNewMealId] = useState<string>()
-  // Changes whenever another meal is opened, to drop a late food save
+  // Changes whenever an editor is opened or left, to drop a late food save
   const editorSession = useRef(0)
   const addingFood = useRef(false)
+  const [savingMeal, setSavingMeal] = useState(false)
 
   // Lifted meal editor state (persists across view switches)
   const [mealName, setMealName] = useState('')
@@ -84,9 +85,14 @@ export default function MealsPage() {
     setView('meal-editor')
   }
 
+  function closeEditor() {
+    editorSession.current += 1
+    setView('list')
+  }
+
   function handleMealSaved() {
     fetchMeals()
-    setView('list')
+    closeEditor()
   }
 
   async function handleFoodSelected(food: Food) {
@@ -141,8 +147,10 @@ export default function MealsPage() {
         ) : (
           <>
             <button
-              onClick={() => setView('list')}
-              className="text-muted-foreground hover:text-foreground transition-colors"
+              onClick={closeEditor}
+              // Leaving mid-save would discard the edits if the save then failed
+              disabled={savingMeal}
+              className="text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
             >
               Saved Meals
             </button>
@@ -301,7 +309,8 @@ export default function MealsPage() {
           foods={mealFoods}
           setFoods={setMealFoods}
           onSaved={handleMealSaved}
-          onBack={() => setView('list')}
+          onSavingChange={setSavingMeal}
+          onBack={closeEditor}
           onAddFood={() => setView('food-picker')}
         />
       )}

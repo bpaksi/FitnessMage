@@ -27,8 +27,8 @@ BEGIN
   IF coalesce(btrim(p_name), '') = '' THEN
     RAISE EXCEPTION 'meal name is required' USING ERRCODE = 'check_violation';
   END IF;
-  -- NaN sorts above every number, so it needs its own test
-  IF p_total_servings IS NULL OR p_total_servings <= 0 OR p_total_servings = 'NaN' THEN
+  -- Infinity and NaN both sort above every finite number
+  IF p_total_servings IS NULL OR p_total_servings <= 0 OR p_total_servings >= 'Infinity' THEN
     RAISE EXCEPTION 'total servings must be positive' USING ERRCODE = 'check_violation';
   END IF;
   IF p_foods IS NULL OR jsonb_typeof(p_foods) <> 'array' THEN
@@ -56,7 +56,7 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM jsonb_to_recordset(p_foods) AS f(food_id UUID, servings NUMERIC)
-    WHERE f.servings IS NULL OR f.servings <= 0 OR f.servings = 'NaN'
+    WHERE f.servings IS NULL OR f.servings <= 0 OR f.servings >= 'Infinity'
   ) THEN
     RAISE EXCEPTION 'servings must be positive' USING ERRCODE = 'check_violation';
   END IF;

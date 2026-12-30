@@ -92,6 +92,8 @@ describe('saving an edited meal', () => {
     expect(sent).toHaveLength(1)
     expect(button.textContent).toBe('Saving...')
     expect(button.closest('fieldset')?.disabled).toBe(true)
+    const back = screen.getByRole('button', { name: 'Saved Meals' }) as HTMLButtonElement
+    expect(back.disabled).toBe(true)
     answer(Response.json({ id: 'meal-1' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledOnce())
   })
@@ -115,6 +117,17 @@ describe('adding an external search result', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit: Porridge' }))
     expect(screen.queryByText(/Kefir/)).toBeNull()
     expect(servings()).toBeTruthy()
+  })
+
+  it('stays on the list when the food is stored after the editor was left', async () => {
+    let answer!: (res: Response) => void
+    writes.push(new Promise<Response>((resolve) => (answer = resolve)))
+    await pickPreview()
+    fireEvent.click(screen.getByRole('button', { name: 'Saved Meals' }))
+    answer(Response.json({ ...food, id: 'kefir', name: 'Kefir' }, { status: 201 }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(screen.getByRole('button', { name: 'Edit Porridge' })).toBeTruthy()
   })
 
   it('saves the food first, then the meal with its id', async () => {

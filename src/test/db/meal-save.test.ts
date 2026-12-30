@@ -177,6 +177,24 @@ describe('updating', () => {
   })
 })
 
+it.each(['Infinity', 'NaN'])('rejects %s as a yield or a serving count', async (value) => {
+  await expect(
+    save(ALICE, { isNew: true, yields: value as unknown as number, foods: before }),
+  ).rejects.toThrow(/total servings/)
+  await expect(
+    save(ALICE, { isNew: true, foods: [{ food_id: OATS, servings: value as unknown as number }] }),
+  ).rejects.toThrow(/servings must be positive/)
+  expect(await stored()).toEqual([])
+})
+
+it('picks an id for a new meal that arrives without one', async () => {
+  await db.query(`SELECT set_config('request.jwt.claim.sub', $1, false)`, [ALICE])
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT save_meal('Toast', 1, '[]', NULL, true) AS id`,
+  )
+  expect(rows[0].id).toMatch(/^[0-9a-f-]{36}$/)
+})
+
 it('cannot be called anonymously', async () => {
   await db.exec('SET ROLE anon')
   try {

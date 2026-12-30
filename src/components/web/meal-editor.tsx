@@ -25,6 +25,7 @@ interface MealEditorProps {
   foods: SelectedFood[]
   setFoods: (foods: SelectedFood[]) => void
   onSaved: () => void
+  onSavingChange: (saving: boolean) => void
   onBack: () => void
   onAddFood: () => void
 }
@@ -39,6 +40,7 @@ export function MealEditor({
   foods,
   setFoods,
   onSaved,
+  onSavingChange,
   onBack,
   onAddFood,
 }: MealEditorProps) {
@@ -81,6 +83,7 @@ export function MealEditor({
 
     savingRef.current = true
     setSaving(true)
+    onSavingChange(true)
     const failed = `Failed to ${isEdit ? 'update' : 'create'} meal`
     try {
       const res = await fetch(isEdit ? `/api/meals/${meal.id}` : '/api/meals', {
@@ -107,6 +110,7 @@ export function MealEditor({
     } finally {
       savingRef.current = false
       setSaving(false)
+      onSavingChange(false)
     }
   }
 
