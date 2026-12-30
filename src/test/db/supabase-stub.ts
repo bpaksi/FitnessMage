@@ -1,3 +1,7 @@
+import { fileURLToPath } from 'node:url'
+
+export const migrationsDir = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url))
+
 /** The parts of a Supabase database that the migrations assume already exist. */
 export const SUPABASE_STUB = `
   CREATE ROLE anon NOLOGIN;

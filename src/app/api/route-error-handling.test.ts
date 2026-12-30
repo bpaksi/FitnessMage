@@ -536,16 +536,14 @@ describe('API route error classification, validation, idempotency, and sanitizat
     }
   })
 
-  it('passes preferDeviceToken: true in GET /api/auth/validate and returns structured 401 codes', async () => {
+  it('returns from GET /api/auth/validate structured 401 codes', async () => {
     mockResolveUser.mockRejectedValue(new AuthError('DEVICE_REVOKED'))
     const revokedRes = await validateAuth(
       new Request('http://localhost/api/auth/validate', {
         headers: { Authorization: 'Bearer revoked' },
       }),
     )
-    expect(mockResolveUser).toHaveBeenCalledWith(expect.any(Request), {
-      preferDeviceToken: true,
-    })
+    expect(mockResolveUser).toHaveBeenCalledWith(expect.any(Request))
     expect(revokedRes.status).toBe(401)
     expect(await revokedRes.json()).toMatchObject({ code: 'DEVICE_REVOKED' })
   })

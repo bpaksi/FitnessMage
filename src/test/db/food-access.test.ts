@@ -3,12 +3,10 @@
  * food access matrix under each database role, so RLS is tested, not mocked.
  */
 import { readFileSync, readdirSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { SUPABASE_STUB } from './supabase-stub'
+import { SUPABASE_STUB, migrationsDir } from './supabase-stub'
 
-const migrationsDir = fileURLToPath(new URL('../../../supabase/migrations', import.meta.url))
 const OWNERSHIP = '20261230000000_food_catalog_ownership.sql'
 
 const ALICE = '00000000-0000-4000-8000-00000000000a'

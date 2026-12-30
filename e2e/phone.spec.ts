@@ -95,6 +95,16 @@ test('pair the phone, add foods, change servings and reload', async ({ page, use
     await expect(page.getByRole('button', { name: /E2e Scanned Bar.*200 cal/ })).toBeVisible()
     await expect(edited).toBeVisible()
   })
+
+  await test.step('revoking on the web unlinks the phone', async () => {
+    await signIn(desktop, user)
+    await desktop.goto('/devices')
+    await desktop.getByRole('button', { name: 'Revoke' }).click()
+    await expect(desktop.getByText('Revoked', { exact: true })).toBeVisible()
+
+    await page.goto('/home')
+    await expect(page).toHaveURL(/\/link/)
+  })
 })
 
 test('edit a logged saved meal, delete it and undo', async ({ page, user, openDevice }) => {

@@ -1,7 +1,7 @@
-// In-memory sliding window for local dev
-// Upstash integration deferred until production deployment
-const inMemoryStore = new Map<string, { count: number; resetAt: number }>()
-
+// Fixed-window limits held in process memory, so each server instance counts
+// separately and a restart resets them. That is enough here: they only damp
+// bursts (external API quotas, pairing). Pairing tokens are 256-bit and codes
+// expire in 5 minutes, so security does not rest on an exact shared count.
 interface RateLimitOptions {
   maxRequests: number
   windowMs: number
@@ -14,13 +14,15 @@ interface RateLimitResult {
 
 export function createRateLimiter(options: RateLimitOptions) {
   const { maxRequests, windowMs } = options
+  // One store per limiter: several are keyed by user id and must not share counts.
+  const store = new Map<string, { count: number; resetAt: number }>()
 
   return async (identifier: string): Promise<RateLimitResult> => {
     const now = Date.now()
-    const entry = inMemoryStore.get(identifier)
+    const entry = store.get(identifier)
 
     if (!entry || now > entry.resetAt) {
-      inMemoryStore.set(identifier, { count: 1, resetAt: now + windowMs })
+      store.set(identifier, { count: 1, resetAt: now + windowMs })
       return { success: true, remaining: maxRequests - 1 }
     }
 
@@ -32,11 +34,6 @@ export function createRateLimiter(options: RateLimitOptions) {
     return { success: true, remaining: maxRequests - entry.count }
   }
 }
-
-export const verifyTokenLimiter = createRateLimiter({
-  maxRequests: 10,
-  windowMs: 60_000,
-})
 
 export const barcodeLimiter = createRateLimiter({
   maxRequests: 30,

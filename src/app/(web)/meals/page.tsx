@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, UtensilsCrossed, Pencil, Trash2, ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -30,6 +30,12 @@ export default function MealsPage() {
   // View state
   const [view, setView] = useState<View>('list')
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null)
+
+  const [newMealId, setNewMealId] = useState<string>()
+  // Changes whenever an editor is opened or left, to drop a late food save
+  const editorSession = useRef(0)
+  const addingFood = useRef(false)
+  const [savingMeal, setSavingMeal] = useState(false)
 
   // Lifted meal editor state (persists across view switches)
   const [mealName, setMealName] = useState('')
@@ -61,6 +67,9 @@ export default function MealsPage() {
   }
 
   function openCreateMeal() {
+    editorSession.current += 1
+    // Unavailable outside secure contexts; the server then picks the id
+    setNewMealId(crypto.randomUUID?.())
     setEditingMeal(null)
     setMealName('')
     setMealTotalServings(1)
@@ -69,6 +78,7 @@ export default function MealsPage() {
   }
 
   function openEditMeal(meal: Meal) {
+    editorSession.current += 1
     setEditingMeal(meal)
     setMealName(meal.name)
     setMealTotalServings(meal.total_servings || 1)
@@ -76,14 +86,47 @@ export default function MealsPage() {
     setView('meal-editor')
   }
 
-  function handleMealSaved() {
-    fetchMeals()
+  function closeEditor() {
+    editorSession.current += 1
     setView('list')
   }
 
-  function handleFoodSelected(food: Food) {
-    setMealFoods((prev) => [...prev, { food, servings: 1 }])
-    setView('meal-editor')
+  function handleMealSaved() {
+    fetchMeals()
+    closeEditor()
+  }
+
+  async function handleFoodSelected(food: Food) {
+    if (addingFood.current) return
+    addingFood.current = true
+    const session = editorSession.current
+    try {
+      // A search result from an external database has no id until it is saved
+      const saved = food.id ? food : await savePreview(food)
+      if (!saved || session !== editorSession.current) return
+      setMealFoods((prev) => [...prev, { food: saved, servings: 1 }])
+      setView('meal-editor')
+    } finally {
+      addingFood.current = false
+    }
+  }
+
+  /** Returns the stored food, or null after telling the user it was not saved. */
+  async function savePreview(preview: Food): Promise<Food | null> {
+    const failed = 'Unable to add this food. Please try again.'
+    try {
+      const res = await fetch('/api/foods/barcode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(preview),
+      })
+      const body = await res.json().catch(() => null)
+      if (res.ok && body?.id) return body as Food
+      toast.error(body?.error || failed)
+    } catch {
+      toast.error(failed)
+    }
+    return null
   }
 
   const mealBreadcrumbLabel = editingMeal ? `Edit: ${editingMeal.name}` : 'Create Meal'
@@ -105,8 +148,10 @@ export default function MealsPage() {
         ) : (
           <>
             <button
-              onClick={() => setView('list')}
-              className="text-muted-foreground hover:text-foreground transition-colors"
+              onClick={closeEditor}
+              // Leaving mid-save would discard the edits if the save then failed
+              disabled={savingMeal}
+              className="text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
             >
               Saved Meals
             </button>
@@ -257,6 +302,7 @@ export default function MealsPage() {
       {view === 'meal-editor' && (
         <MealEditor
           meal={editingMeal}
+          newMealId={newMealId}
           name={mealName}
           setName={setMealName}
           totalServings={mealTotalServings}
@@ -264,7 +310,8 @@ export default function MealsPage() {
           foods={mealFoods}
           setFoods={setMealFoods}
           onSaved={handleMealSaved}
-          onBack={() => setView('list')}
+          onSavingChange={setSavingMeal}
+          onBack={closeEditor}
           onAddFood={() => setView('food-picker')}
         />
       )}
