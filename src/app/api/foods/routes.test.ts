@@ -303,6 +303,9 @@ describe('GET /api/foods/barcode', () => {
 })
 
 describe('POST /api/foods/barcode', () => {
+  // An unsigned ("alg": "none") token, which must never be accepted
+  const unsignedToken = `${Buffer.from('{"alg":"none"}').toString('base64url')}.e30.`
+
   const preview = async (extra: Record<string, unknown> = {}) => ({
     ...catalogFood,
     id: '',
@@ -343,7 +346,7 @@ describe('POST /api/foods/barcode', () => {
     ['a real row id', { id: ID }],
     ['contribution fields', { contribution_status: 'approved' }],
     ['manual source', { source: 'manual' }],
-    ['a forged token', { catalog_token: 'eyJhbGciOiJub25lIn0.e30.' }],
+    ['a forged token', { catalog_token: unsignedToken }],
     ['no token', { catalog_token: undefined }],
     ['negative calories', { calories: -10 }],
   ])('rejects %s', async (_label, extra) => {
