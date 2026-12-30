@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { ChevronDown } from 'lucide-react'
 
 interface ChartFigureProps {
   title: string
@@ -7,13 +8,15 @@ interface ChartFigureProps {
   columns: [string, string]
   rows: { label: string; value: string }[]
   children?: React.ReactNode
+  /** Shown to everyone, such as an empty state. */
+  message?: React.ReactNode
 }
 
 /**
  * Frame for every chart: a title, a text summary and the values as a table.
  * The drawing is hidden from assistive technology.
  */
-export function ChartFigure({ title, summary, columns, rows, children }: ChartFigureProps) {
+export function ChartFigure({ title, summary, columns, rows, children, message }: ChartFigureProps) {
   const id = useId()
   return (
     <figure aria-labelledby={`${id}-title`} aria-describedby={`${id}-summary`} className="space-y-2">
@@ -26,9 +29,13 @@ export function ChartFigure({ title, summary, columns, rows, children }: ChartFi
         </span>
       </figcaption>
       {children && <div aria-hidden="true">{children}</div>}
+      {message}
       {rows.length > 0 && (
         <details>
-          <summary className="flex min-h-touch items-center text-sm text-primary">Show values</summary>
+          <summary className="flex min-h-touch items-center gap-1 text-sm text-primary">
+            Show values
+            <ChevronDown aria-hidden="true" className="size-4 [details[open]_&]:rotate-180" />
+          </summary>
           <table className="w-full text-sm tabular-nums">
             <thead>
               <tr className="text-muted-foreground">

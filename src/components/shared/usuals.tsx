@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { Plus, Star } from 'lucide-react'
 import { EmptyState } from '@/components/mobile/empty-state'
 import { Button } from '@/components/ui/button'
@@ -26,10 +27,11 @@ interface UsualsProps {
 }
 
 export function Usuals({ items, onLog, pendingId, isLoading = false, offline = false, limit = 4, emptyCtaHref }: UsualsProps) {
+  const headingId = useId()
   return (
-    <section aria-labelledby="usuals-heading" className="space-y-2">
-      <h2 id="usuals-heading" className="text-base font-semibold">
-        Usuals <span className="font-sans text-xs font-normal text-muted-foreground">· one tap logs</span>
+    <section aria-labelledby={headingId} className="space-y-2">
+      <h2 id={headingId} className="text-base font-semibold">
+        Usuals <span className="font-sans text-xs font-normal text-muted-foreground">· {offline ? 'offline, logging unavailable' : 'one tap logs'}</span>
       </h2>
       {isLoading ? (
         <div role="status" className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
@@ -53,7 +55,7 @@ export function Usuals({ items, onLog, pendingId, isLoading = false, offline = f
               <li key={item.id} className="flex min-w-0">
                 <Button
                   variant="outline"
-                  className="h-auto min-h-16 w-full min-w-0 justify-between gap-2 whitespace-normal py-2 text-left aria-disabled:opacity-50"
+                  className="h-auto min-h-16 w-full min-w-0 justify-between gap-2 whitespace-normal py-2 text-left aria-disabled:cursor-default aria-disabled:opacity-50"
                   aria-disabled={pending || offline}
                   onClick={() => {
                     if (pending || offline) return

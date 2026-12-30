@@ -45,7 +45,7 @@ export function ResponsivePanel({ title, description, children, footer, trigger,
     >
       {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
       <DrawerContent
-        className="pr-[var(--safe-area-right)] pb-[var(--safe-area-bottom)] data-[vaul-drawer-direction=right]:pt-[var(--safe-area-top)]"
+        className="pr-[var(--safe-area-right)] pb-[var(--safe-area-bottom)] data-[vaul-drawer-direction=bottom]:pl-[var(--safe-area-left)] data-[vaul-drawer-direction=right]:pt-[var(--safe-area-top)]"
         {...(description ? {} : { 'aria-describedby': undefined })}
         onOpenAutoFocus={() => {
           openerRef.current = document.activeElement as HTMLElement | null
@@ -68,7 +68,7 @@ export function ResponsivePanel({ title, description, children, footer, trigger,
             </Button>
           </DrawerClose>
         </DrawerHeader>
-        <div className="px-4">{children}</div>
+        <div className={footer ? 'px-4' : 'px-4 pb-4'}>{children}</div>
         {footer && <DrawerFooter>{footer}</DrawerFooter>}
       </DrawerContent>
     </Drawer>

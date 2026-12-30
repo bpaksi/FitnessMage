@@ -14,7 +14,8 @@ export function formatNumber(value: number): string {
 export function percentOfTarget(current: number, target: number): number | null {
   if (!(target > 0)) return null
   const value = roundTenth(current)
-  const percent = (value * 100) / target
+  // Whole tenths avoid float noise: 9.2 of 20 is 46%, not 45%
+  const percent = (Math.round(value * 10) * 10) / target
   return value > target ? Math.ceil(percent) : Math.floor(percent)
 }
 

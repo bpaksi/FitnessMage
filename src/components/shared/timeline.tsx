@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { Trash2, Utensils } from 'lucide-react'
 import { EmptyState } from '@/components/mobile/empty-state'
 import { Badge } from '@/components/ui/badge'
@@ -30,6 +30,8 @@ interface TimelineProps {
   onOpen: (entry: TimelineEntry) => void
   onRemove: (entry: TimelineEntry) => void
   isLoading?: boolean
+  /** Deleting needs a connection. */
+  offline?: boolean
   emptyCtaHref?: string
 }
 
@@ -44,7 +46,8 @@ function macroLine({ calories, protein, carbs, fat }: MacroValues) {
   ].join(' · ')
 }
 
-export function Timeline({ entries, onOpen, onRemove, isLoading = false, emptyCtaHref }: TimelineProps) {
+export function Timeline({ entries, onOpen, onRemove, isLoading = false, offline = false, emptyCtaHref }: TimelineProps) {
+  const headingId = useId()
   const sectionRef = useRef<HTMLElement>(null)
 
   /** Keep keyboard focus in the list when the focused row is about to go. */
@@ -55,10 +58,13 @@ export function Timeline({ entries, onOpen, onRemove, isLoading = false, emptyCt
   }
 
   return (
-    <section ref={sectionRef} tabIndex={-1} aria-labelledby="timeline-heading" className="space-y-2">
-      <h2 id="timeline-heading" className="text-base font-semibold">
+    <section ref={sectionRef} tabIndex={-1} aria-labelledby={headingId} className="space-y-2">
+      <h2 id={headingId} className="text-base font-semibold">
         Timeline
       </h2>
+      {offline && entries.length > 0 && (
+        <p className="text-xs text-muted-foreground">Offline, deleting unavailable</p>
+      )}
       {isLoading ? (
         <div role="status" className="space-y-2">
           <span className="sr-only">Loading entries</span>
@@ -79,6 +85,7 @@ export function Timeline({ entries, onOpen, onRemove, isLoading = false, emptyCt
             <TimelineRow
               key={entry.id}
               entry={entry}
+              offline={offline}
               onOpen={() => onOpen(entry)}
               onRemove={() => {
                 focusNeighbour(index)
@@ -92,7 +99,14 @@ export function Timeline({ entries, onOpen, onRemove, isLoading = false, emptyCt
   )
 }
 
-function TimelineRow({ entry, onOpen, onRemove }: { entry: TimelineEntry; onOpen: () => void; onRemove: () => void }) {
+interface TimelineRowProps {
+  entry: TimelineEntry
+  offline: boolean
+  onOpen: () => void
+  onRemove: () => void
+}
+
+function TimelineRow({ entry, offline, onOpen, onRemove }: TimelineRowProps) {
   const label = foodLabel(entry.name, entry.servingSize)
 
   return (
@@ -119,9 +133,11 @@ function TimelineRow({ entry, onOpen, onRemove }: { entry: TimelineEntry; onOpen
       <Button
         variant="ghost"
         size="icon"
-        className="text-muted-foreground"
+        className="text-muted-foreground aria-disabled:cursor-default aria-disabled:opacity-30"
         aria-label={`Delete ${label}`}
+        aria-disabled={offline}
         onClick={() => {
+          if (offline) return
           vibrate()
           onRemove()
         }}

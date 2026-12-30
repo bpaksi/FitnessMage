@@ -30,7 +30,7 @@ export function AppShell({ pathname, children, items = APP_NAV_ITEMS }: AppShell
     <div className="min-h-svh bg-background md:flex">
       <a
         href="#app-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(var(--safe-area-top)+0.5rem)] focus:left-2 focus:z-50 focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-card focus:px-4"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(var(--safe-area-top)+0.5rem)] focus:left-[calc(var(--safe-area-left)+0.5rem)] focus:z-50 focus:flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-card focus:px-4"
       >
         Skip to content
       </a>
@@ -41,7 +41,7 @@ export function AppShell({ pathname, children, items = APP_NAV_ITEMS }: AppShell
         <div className="hidden px-5 py-5 md:block">
           <BrandWordmark width={160} />
         </div>
-        <ul className="flex py-1 md:flex-col md:gap-1 md:px-3">
+        <ul className="flex px-1 py-1 md:flex-col md:gap-1 md:px-3">
           {items.map(({ href, label, icon: Icon }) => {
             const current = pathname === href || pathname.startsWith(`${href}/`)
             return (

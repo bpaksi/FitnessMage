@@ -17,7 +17,8 @@ export function DayPicker({ date, today, onDateChange }: DayPickerProps) {
 
   function step(offset: number) {
     const next = addCalendarDays(date, offset)
-    if (next > today) return
+    // Only forward is limited, so a date already ahead can still be left
+    if (offset > 0 && next > today) return
     onDateChange(next)
     vibrate()
   }
@@ -40,7 +41,7 @@ export function DayPicker({ date, today, onDateChange }: DayPickerProps) {
       <Button
         variant="ghost"
         size="icon"
-        className="rounded-full text-muted-foreground aria-disabled:opacity-30"
+        className="rounded-full text-muted-foreground aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:bg-transparent"
         onClick={() => step(1)}
         aria-disabled={atToday}
         aria-label="Next day"

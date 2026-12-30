@@ -24,6 +24,7 @@ interface TargetBarChartProps {
   unit: string
   color: string
   isLoading?: boolean
+  emptyCtaHref?: string
 }
 
 /** A round axis maximum, so the ticks read cleanly. */
@@ -41,7 +42,10 @@ export function summarizeDays(days: ChartDay[], target: number, unit: string): s
   const above = logged.filter((d) => target > 0 && roundTenth(d.value!) > target).length
   const parts = [`${logged.length} of ${days.length} days logged.`]
   if (complete.length > 0) {
-    const average = Math.round(complete.reduce((sum, d) => sum + d.value!, 0) / complete.length)
+    const mean = complete.reduce((sum, d) => sum + d.value!, 0) / complete.length
+    // Whole numbers read best, unless rounding would hide an overage
+    const hidesOverage = Math.round(mean) <= target && roundTenth(mean) > target
+    const average = hidesOverage ? roundTenth(mean) : Math.round(mean)
     const percent = percentOfTarget(average, target)
     parts.push(
       `Average ${formatNumber(average)}${unit} a completed logged day` +
@@ -52,7 +56,7 @@ export function summarizeDays(days: ChartDay[], target: number, unit: string): s
   return parts.join(' ')
 }
 
-export function TargetBarChart({ title, days, target, unit, color, isLoading = false }: TargetBarChartProps) {
+export function TargetBarChart({ title, days, target, unit, color, isLoading = false, emptyCtaHref }: TargetBarChartProps) {
   const reducedMotion = usePrefersReducedMotion()
   const stripes = `stripes-${useId().replace(/:/g, '')}`
 
@@ -95,10 +99,19 @@ export function TargetBarChart({ title, days, target, unit, color, isLoading = f
   }
 
   return (
-    <ChartFigure title={title} summary={summarizeDays(days, target, unit)} columns={['Day', title]} rows={rows}>
-      {empty ? (
-        <EmptyState icon={<BarChart3 size={32} />} message="Log a day to see it here" />
-      ) : (
+    <ChartFigure title={title} summary={summarizeDays(days, target, unit)} columns={['Day', title]} rows={rows}
+      message={
+        empty && (
+          <EmptyState
+            icon={<BarChart3 size={32} />}
+            message="Log a day to see it here"
+            ctaLabel="Search foods"
+            ctaHref={emptyCtaHref}
+          />
+        )
+      }
+    >
+      {!empty && (
         <ResponsiveContainer width="100%" height={224} initialDimension={{ width: 320, height: 224 }}>
           <BarChart data={days} margin={{ top: 16, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false}>
             <defs>
@@ -107,7 +120,7 @@ export function TargetBarChart({ title, days, target, unit, color, isLoading = f
                 <rect width={2} height={6} fill="var(--background)" />
               </pattern>
             </defs>
-            <XAxis dataKey="label" stroke="var(--muted-foreground)" fontSize={12} />
+            <XAxis dataKey="label" interval={0} stroke="var(--muted-foreground)" fontSize={12} />
             <YAxis
               stroke="var(--muted-foreground)"
               fontSize={12}

@@ -22,7 +22,7 @@ export function WaterAction({ logged, target, onAdd, pending = false, offline = 
   return (
     <Button
       variant="outline"
-      className="h-auto min-h-11 flex-wrap justify-start gap-x-2 whitespace-normal py-2 text-left aria-disabled:opacity-50"
+      className="h-auto min-h-11 flex-wrap justify-start gap-x-2 whitespace-normal py-2 text-left aria-disabled:cursor-default aria-disabled:opacity-50"
       aria-disabled={blocked}
       onClick={() => {
         if (blocked) return

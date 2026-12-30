@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { composeStories, setProjectAnnotations } from '@storybook/react'
-import { cleanup } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import preview from '../../.storybook/preview'
@@ -77,5 +77,13 @@ describe('sheet and panel', () => {
   ])('keeps keyboard focus as a desktop panel opened by %s', async (_, Story) => {
     screenWidth(true)
     await Story.run()
+  })
+})
+
+describe('review follow-ups', () => {
+  it('reads the empty chart guidance to screen readers', () => {
+    const { Empty } = composeStories(charts)
+    render(<Empty />)
+    expect(screen.getByText('Log a day to see it here').closest('[aria-hidden="true"]')).toBeNull()
   })
 })
