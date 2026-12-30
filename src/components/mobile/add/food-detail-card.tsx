@@ -47,7 +47,7 @@ export function FoodDetailCard({
     : []
 
   async function handleAdd() {
-    if (submitting) return
+    if (submitting || servings <= 0) return
     const signature = `${food.id}|${food.barcode ?? ''}|${food.name}|${servings}|${targetDate}|${mealType}`
     if (!operationRef.current || operationRef.current.signature !== signature) {
       operationRef.current = { signature, key: createIdempotencyKey() }

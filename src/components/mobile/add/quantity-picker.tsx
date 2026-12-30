@@ -50,7 +50,7 @@ export function QuantityPicker({
   const previewFat = Math.round(food.fat * servings * 10) / 10
 
   async function handleConfirm() {
-    if (!food || submitting) return
+    if (!food || submitting || servings <= 0) return
     const signature = `${food.id}|${food.name}|${servings}|${targetDate}|${mealType}`
     if (!operationRef.current || operationRef.current.signature !== signature) {
       operationRef.current = { signature, key: createIdempotencyKey() }

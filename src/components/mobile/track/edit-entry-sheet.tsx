@@ -54,7 +54,7 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
   const servingSizeForInput = entry.food?.serving_size ?? null
 
   async function handleSave() {
-    if (!entry || saving) return
+    if (!entry || saving || servings <= 0) return
     setSaving(true)
     setError(null)
     const result = await onSave(entry.id, servings, mealType)
