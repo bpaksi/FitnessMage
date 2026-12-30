@@ -499,6 +499,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      save_meal: {
+        Args: {
+          p_foods: Json
+          p_is_new?: boolean
+          p_meal_id?: string
+          p_name: string
+          p_total_servings: number
+        }
+        Returns: string
+      }
       search_foods: {
         Args: { search_term: string }
         Returns: {

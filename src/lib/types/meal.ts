@@ -19,7 +19,7 @@ export interface Meal {
   foods: MealFood[]
 }
 
-export interface CreateMealInput {
+export interface SaveMealInput {
   name: string
   total_servings: number
   foods: { food_id: string; servings: number }[]
