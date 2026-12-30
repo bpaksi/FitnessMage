@@ -141,7 +141,9 @@ describe('writing foods', () => {
     ['another user', BOB],
     ['the shared catalog', null],
   ])('does not let a user create food owned by %s', async (_label, owner) => {
-    await expect(run({ user: ALICE }, insert, ['Forged', owner])).rejects.toThrow(/row-level security/)
+    // No RETURNING: the SELECT policy would refuse that and hide a weak INSERT policy
+    const bare = 'INSERT INTO foods (name, user_id) VALUES ($1, $2)'
+    await expect(run({ user: ALICE }, bare, ['Forged', owner])).rejects.toThrow(/row-level security/)
   })
 
   it.each([
@@ -175,6 +177,30 @@ describe('writing foods', () => {
       await expect(run(actor, add, [id])).rejects.toThrow(/row-level security/)
     }
     expect((await run({ user: BOB }, 'UPDATE food_serving_units SET grams = 1 RETURNING id')).rows).toHaveLength(0)
+  })
+})
+
+describe('references to foods', () => {
+  const log = `INSERT INTO daily_log (user_id, date, food_id) VALUES ($1, '2026-01-01', $2)`
+  const favorite = 'INSERT INTO food_favorites (user_id, food_id) VALUES ($1, $2)'
+
+  it('allows a user’s own and catalog foods', async () => {
+    for (const food of [ALICE_FOOD, SHARED]) {
+      await run({ user: ALICE }, log, [ALICE, food])
+      await run({ user: ALICE }, favorite, [ALICE, food])
+    }
+  })
+
+  it('refuses another user’s food in a log, favorite or meal', async () => {
+    const bob = { user: BOB }
+    await expect(run(bob, log, [BOB, ALICE_FOOD])).rejects.toThrow(/row-level security/)
+    await expect(run(bob, favorite, [BOB, ALICE_FOOD])).rejects.toThrow(/row-level security/)
+
+    const meal = '20000000-0000-4000-8000-00000000000b'
+    await db.query(`INSERT INTO meals (id, user_id, name) VALUES ($1, $2, 'Bob meal')`, [meal, BOB])
+    const add = 'INSERT INTO meal_foods (meal_id, food_id) VALUES ($1, $2)'
+    await run(bob, add, [meal, BOB_FOOD])
+    await expect(run(bob, add, [meal, ALICE_FOOD])).rejects.toThrow(/row-level security/)
   })
 })
 

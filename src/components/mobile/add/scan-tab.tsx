@@ -163,10 +163,12 @@ export function ScanTab({ onAddFood, onManualEntry, onCancel }: ScanTabProps) {
   }
 
   if (error || timedOut) {
-    const title = error ? 'Product not found' : 'No barcode detected'
-    const subtitle = error
-      ? 'We couldn\u0027t find this product in our database'
-      : 'Try holding the camera steady with the barcode inside the rectangle'
+    const title = error || 'No barcode detected'
+    const subtitle = !error
+      ? 'Try holding the camera steady with the barcode inside the rectangle'
+      : error === 'Product not found'
+        ? 'We couldn\u0027t find this product in our database'
+        : 'Try again, or enter the food manually'
 
     return (
       <div className="rounded-lg border border-[#1e293b] bg-[#0f172a] p-4">

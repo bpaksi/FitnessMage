@@ -198,8 +198,16 @@ describe('DELETE /api/foods/[id]', () => {
     expect(user.argsOf('delete')).toBeUndefined()
   })
 
+  it('keeps a food that a saved meal uses, so reports do not change', async () => {
+    signIn([{ data: { user_id: USER } }, { data: [{ id: ID }] }])
+    const res = await deleteFood(req('/x', 'DELETE'), ctx())
+
+    expect(res.status).toBe(409)
+    expect(user.argsOf('delete')).toBeUndefined()
+  })
+
   it('explains that a logged food cannot be deleted', async () => {
-    signIn([{ data: { user_id: USER } }, { error: { message: 'check', code: '23514' } }])
+    signIn([{ data: { user_id: USER } }, { data: [] }, { error: { message: 'check', code: '23514' } }])
     const res = await deleteFood(req('/x', 'DELETE'), ctx())
 
     expect(res.status).toBe(409)
@@ -270,12 +278,64 @@ describe('GET /api/foods/search', () => {
 })
 
 describe('GET /api/foods/barcode', () => {
-  it.each(['../../etc', '12345', 'abc123456', '1'.repeat(15)])('rejects code %j', async (code) => {
-    const fetchMock = stubProviders({})
-    const res = await lookupBarcode(req(`/x?code=${encodeURIComponent(code)}`))
+  it.each(['../../etc', '12345', 'X0012ABCDE', '1'.repeat(15)])(
+    'never sends non-retail code %j to a provider',
+    async (code) => {
+      signIn([{ data: [] }])
+      const fetchMock = stubProviders({})
+      const res = await lookupBarcode(req(`/x?code=${encodeURIComponent(code)}`))
 
-    expect(res.status).toBe(400)
-    expect(fetchMock).not.toHaveBeenCalled()
+      expect(res.status).toBe(404)
+      expect(fetchMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('rejects an over-long code', async () => {
+    expect((await lookupBarcode(req(`/x?code=${'1'.repeat(65)}`))).status).toBe(400)
+  })
+
+  it('finds the caller’s own food by any code, even with no nutrients', async () => {
+    signIn([{ data: [{ user_id: USER, calories: 0, protein: 0, carbs: 0, fat: 0 }] }])
+    const res = await lookupBarcode(req('/x?code=X0012ABCDE'))
+
+    expect(res.status).toBe(200)
+  })
+
+  describe('choosing a supplement', () => {
+    const off = json({
+      status: 1,
+      product: { product_name: 'Vitamin D3', categories: 'Dietary supplements' },
+    })
+    const hit = { _id: '111', _score: 1, _source: { fullName: 'Vitamin D3', brandName: 'A' } }
+    const label = { id: '111', fullName: 'Vitamin D3', ingredientRows: [], servingSizes: [] }
+
+    function stubDsld() {
+      const fetchMock = vi.fn(async (input: string | URL) => {
+        const url = String(input)
+        if (url.includes('openfoodfacts')) return off()
+        if (url.includes('search-filter')) return Response.json({ hits: [hit] })
+        return Response.json(label)
+      })
+      vi.stubGlobal('fetch', fetchMock)
+      return fetchMock
+    }
+
+    it('accepts a candidate for the scanned product', async () => {
+      signIn([{ data: [] }])
+      stubDsld()
+      const res = await lookupBarcode(req('/x?code=012345678905&dsld_id=111'))
+
+      expect((await res.json()).source).toBe('dsld')
+    })
+
+    it('refuses a label that is not a candidate', async () => {
+      signIn([{ data: [] }])
+      const fetchMock = stubDsld()
+      const res = await lookupBarcode(req('/x?code=012345678905&dsld_id=999'))
+
+      expect(res.status).toBe(400)
+      expect(fetchMock.mock.calls.map(([u]) => String(u)).join()).not.toContain('/label/')
+    })
   })
 
   it('prefers the caller’s own food over the catalog row', async () => {
@@ -332,6 +392,16 @@ describe('POST /api/foods/barcode', () => {
     expect(res.status).toBe(200)
     expect(admin.argsOf('update')).toBeUndefined()
     expect(admin.argsOf('insert')).toBeUndefined()
+  })
+
+  it('keeps what a concurrent save wrote to an empty row', async () => {
+    const empty = { id: ID, calories: 0, protein: 0, carbs: 0, fat: 0 }
+    asAdmin([{ data: empty }, { data: null }, { data: { ...empty, calories: 7 } }])
+    const res = await saveBarcode(req('/x', 'POST', await preview()))
+
+    expect((await res.json()).calories).toBe(7)
+    expect(admin.queries[1].calls).toContainEqual(['eq', 'calories', 0])
+    expect(admin.queries[1].calls).toContainEqual(['is', 'sodium', null])
   })
 
   it('fills in an empty cached catalog row', async () => {

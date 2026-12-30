@@ -9,6 +9,7 @@ import {
   barcodeSchema,
   dsldIdSchema,
   isFoodDataEmpty,
+  savedBarcodeSchema,
   savePreviewSchema,
   toCatalogFood,
   validationMessage,
@@ -116,8 +117,7 @@ export async function GET(request: Request) {
     const rawCode = searchParams.get('code')
 
     if (!rawCode) return error('Barcode is required')
-    // Validated before use: the code is interpolated into a provider URL
-    const parsedCode = barcodeSchema.safeParse(rawCode)
+    const parsedCode = savedBarcodeSchema.safeParse(rawCode)
     if (!parsedCode.success) return error(validationMessage(parsedCode.error))
     const code = parsedCode.data
 
@@ -136,11 +136,14 @@ export async function GET(request: Request) {
       .eq('barcode', code)
     if (dbError) return error('Barcode lookup failed', 500)
 
-    // Return a cached food only if it has real data, preferring the user's own
-    const cached = (matches ?? [])
-      .filter((food) => !isFoodDataEmpty(food))
-      .sort((a, b) => Number(b.user_id === userId) - Number(a.user_id === userId))[0]
+    // The user's own food wins; a catalog row only counts if it has real data
+    const cached =
+      matches?.find((food) => food.user_id === userId) ??
+      matches?.find((food) => !isFoodDataEmpty(food))
     if (cached) return ok(cached)
+
+    // Saved foods may carry any code, but only retail codes go to providers
+    if (!barcodeSchema.safeParse(code).success) return error('Product not found', 404)
 
     // Set when a provider fails, so an outage is not reported as "not found"
     let providerFailed = false
@@ -181,7 +184,14 @@ export async function GET(request: Request) {
         const brand = offProduct.brands as string | undefined
 
         if (forcedDsldId) {
-          // User selected a specific DSLD candidate
+          // Only a candidate for this product: the result can reach the shared catalog
+          const candidates = await searchDSLD(productName, brand)
+          if (candidates.length === 0) {
+            return error('Supplement database is unavailable. Try again later.', 503)
+          }
+          if (!candidates.some((c) => String(c.id) === forcedDsldId)) {
+            return error('That supplement does not match this product')
+          }
           const label = await fetchDSLDLabel(forcedDsldId)
           if (label) {
             dsldFood = transformDSLDFood(label)

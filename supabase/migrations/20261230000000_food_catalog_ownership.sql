@@ -44,6 +44,35 @@ CREATE POLICY "Users can manage serving units of own foods" ON food_serving_unit
     EXISTS (SELECT 1 FROM foods WHERE foods.id = food_serving_units.food_id AND foods.user_id = auth.uid())
   );
 
+-- ── references to foods must be to foods you can see ─────────
+-- Otherwise one user could pin another's private food (and block its deletion).
+-- RESTRICTIVE: applies on top of the existing own-row policies, to new writes.
+CREATE POLICY "Meal foods reference visible foods" ON meal_foods
+  AS RESTRICTIVE FOR INSERT WITH CHECK (
+    EXISTS (SELECT 1 FROM foods WHERE foods.id = meal_foods.food_id
+      AND (foods.user_id IS NULL OR foods.user_id = auth.uid()))
+  );
+CREATE POLICY "Meal foods stay on visible foods" ON meal_foods
+  AS RESTRICTIVE FOR UPDATE USING (true) WITH CHECK (
+    EXISTS (SELECT 1 FROM foods WHERE foods.id = meal_foods.food_id
+      AND (foods.user_id IS NULL OR foods.user_id = auth.uid()))
+  );
+CREATE POLICY "Log entries reference visible foods" ON daily_log
+  AS RESTRICTIVE FOR INSERT WITH CHECK (
+    food_id IS NULL OR EXISTS (SELECT 1 FROM foods WHERE foods.id = daily_log.food_id
+      AND (foods.user_id IS NULL OR foods.user_id = auth.uid()))
+  );
+CREATE POLICY "Log entries stay on visible foods" ON daily_log
+  AS RESTRICTIVE FOR UPDATE USING (true) WITH CHECK (
+    food_id IS NULL OR EXISTS (SELECT 1 FROM foods WHERE foods.id = daily_log.food_id
+      AND (foods.user_id IS NULL OR foods.user_id = auth.uid()))
+  );
+CREATE POLICY "Favorites reference visible foods" ON food_favorites
+  AS RESTRICTIVE FOR INSERT WITH CHECK (
+    EXISTS (SELECT 1 FROM foods WHERE foods.id = food_favorites.food_id
+      AND (foods.user_id IS NULL OR foods.user_id = auth.uid()))
+  );
+
 -- ── barcode uniqueness is per owner ──────────────────────────
 -- A global UNIQUE let one user's private food claim a barcode for everyone.
 CREATE UNIQUE INDEX foods_shared_barcode_key ON foods (barcode) WHERE user_id IS NULL;

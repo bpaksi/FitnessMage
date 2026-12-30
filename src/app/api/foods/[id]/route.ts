@@ -72,6 +72,17 @@ export async function DELETE(request: Request, { params }: Context) {
     const denied = await ownershipError(auth, id)
     if (denied) return denied
 
+    // Reports read a logged meal's current foods, so removing one rewrites history
+    const { data: inMeals, error: mealError } = await auth.supabase
+      .from('meal_foods')
+      .select('id')
+      .eq('food_id', id)
+      .limit(1)
+    if (mealError) return error('Failed to delete food', 500)
+    if (inMeals?.length) {
+      return error('This food is used in a saved meal. Remove it from the meal first.', 409)
+    }
+
     const { error: dbError } = await auth.supabase
       .from('foods')
       .delete()

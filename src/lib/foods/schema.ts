@@ -101,6 +101,9 @@ export const savePreviewSchema = z.strictObject({
 export const foodIdSchema = z.guid()
 export const foodRefSchema = z.strictObject({ food_id: foodIdSchema })
 
+/** Anything a user could have saved, for looking up their own foods. */
+export const savedBarcodeSchema = z.string().trim().min(1).max(MAX_BARCODE)
+/** Retail codes: the only form sent to external providers (it goes into a URL). */
 export const barcodeSchema = z.string().trim().regex(/^\d{6,14}$/, 'Barcode must be 6 to 14 digits')
 export const dsldIdSchema = z.string().regex(/^\d{1,12}$/, 'Invalid supplement id')
 export const searchTermSchema = z

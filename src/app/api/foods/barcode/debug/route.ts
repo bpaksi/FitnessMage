@@ -53,7 +53,8 @@ export async function GET(request: Request) {
       .from('foods')
       .select('*')
       .eq('barcode', code)
-      .single()
+      .limit(1)
+      .maybeSingle()
 
     const localDbResult = localDb ?? null
     const localDbEmpty = localDb ? isFoodDataEmpty(localDb) : true

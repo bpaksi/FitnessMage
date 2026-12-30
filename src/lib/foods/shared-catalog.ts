@@ -1,5 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
-import { isFoodDataEmpty, type CatalogFood } from './schema'
+import { MACRO_FIELDS, MICRO_FIELDS, isFoodDataEmpty, type CatalogFood } from './schema'
 
 /**
  * The only write path into the shared catalog (`user_id IS NULL`). It uses the
@@ -29,15 +29,17 @@ export async function saveSharedCatalogFood(food: CatalogFood) {
     // A row with real data is left alone; only an empty barcode cache is filled.
     if (!food.barcode || !isFoodDataEmpty(existing)) return { food: existing, created: false }
 
-    const { data, error } = await admin
-      .from('foods')
-      .update(food)
-      .eq('id', existing.id)
-      .is('user_id', null)
-      .select()
-      .single()
+    // Still empty at write time, so a concurrent save is not overwritten
+    let update = admin.from('foods').update(food).eq('id', existing.id).is('user_id', null)
+    for (const field of MACRO_FIELDS) update = update.eq(field, 0)
+    for (const field of MICRO_FIELDS) update = update.is(field, null)
+    const { data, error } = await update.select().maybeSingle()
     if (error) throw new Error(error.message)
-    return { food: data, created: false }
+    if (data) return { food: data, created: false }
+
+    const filled = await findExisting()
+    if (!filled) throw new Error('Catalog row disappeared during save')
+    return { food: filled, created: false }
   }
 
   const { data, error } = await admin
