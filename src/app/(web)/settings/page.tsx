@@ -71,17 +71,17 @@ function SettingsContent() {
 
   // Sends only the unit, so goals still being edited are neither saved nor reset
   async function saveUnits(next: Units) {
-    const previous = units
-    setUnits(next)
     const res = await fetch('/api/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ units: next }),
     }).catch(() => null)
     if (!res?.ok) {
-      setUnits(previous)
       toast.error('Failed to save settings')
+      return false
     }
+    setUnits(next)
+    return true
   }
 
   if (!settings) {

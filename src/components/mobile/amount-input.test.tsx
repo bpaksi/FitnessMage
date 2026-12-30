@@ -39,6 +39,10 @@ describe('counting a food measured by weight', () => {
     render(<Harness />)
     press('Count')
     type(/Each one weighs/, '50')
+    fireEvent.blur(screen.getByRole('textbox', { name: /Each one weighs/ }))
+    type(/Each one weighs/, '5')
+    type(/Each one weighs/, '')
+    fireEvent.blur(screen.getByRole('textbox', { name: /Each one weighs/ }))
     cleanup()
 
     render(<Harness />)
@@ -48,11 +52,22 @@ describe('counting a food measured by weight', () => {
     expect(servings()).toBe('1')
   })
 
-  it('returns to a loggable weight when counting is abandoned', () => {
+  it('keeps the earlier amount when nothing is entered while counting', () => {
     render(<Harness />)
+    type('Amount in g', '150')
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Amount in g' }))
     press('Count')
     press('Weight (g)')
-    expect(servings()).toBe('1')
+    expect(servings()).toBe('1.5')
+  })
+
+  it('keeps a counted amount when switching back to weight', () => {
+    render(<Harness />)
+    press('Count')
+    type(/Each one weighs/, '50')
+    type('Count', '3')
+    press('Weight (g)')
+    expect(servings()).toBe('1.5')
   })
 
   it('offers no count for a volume', () => {

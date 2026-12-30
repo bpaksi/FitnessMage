@@ -20,7 +20,8 @@ import type { MacroGoals, Units } from '@/lib/types/settings'
 interface MacroCalculatorSectionProps {
   units: Units
   onApply: (goals: MacroGoals) => void
-  onUnitsChange: (units: Units) => void
+  /** Resolves false if the unit could not be saved. */
+  onUnitsChange: (units: Units) => Promise<boolean>
 }
 
 export function MacroCalculatorSection({ units, onApply, onUnitsChange }: MacroCalculatorSectionProps) {
@@ -36,10 +37,9 @@ export function MacroCalculatorSection({ units, onApply, onUnitsChange }: MacroC
     [weight, units, sex, preset.ratio]
   )
 
-  function changeUnits(next: Units) {
-    if (next === units) return
+  async function changeUnits(next: Units) {
+    if (next === units || !(await onUnitsChange(next))) return
     setWeight((w) => Math.max(1, Math.round(next === 'imperial' ? w * 2.20462 : w / 2.20462)))
-    onUnitsChange(next)
   }
 
   return (

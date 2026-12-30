@@ -79,6 +79,8 @@ function WeightOrCount({ foodKey, ...stepper }: AmountStepperProps & { foodKey: 
   const [counting, setCounting] = useState(false)
   const [count, setCount] = useState('1')
   const [each, setEach] = useState('')
+  // The amount to go back to if counting is left without entering anything
+  const [untouched, setUntouched] = useState<number | null>(null)
 
   function update(nextCount: string, nextEach: string) {
     setCount(nextCount)
@@ -87,21 +89,28 @@ function WeightOrCount({ foodKey, ...stepper }: AmountStepperProps & { foodKey: 
     onServingsChange(Math.round(amountToServings(total, baseQuantity) * 1000) / 1000)
   }
 
-  function changeEach(value: string) {
-    update(count, value)
-    if (toPositive(value)) writePieceWeight(storageKey, value)
+  function edit(nextCount: string, nextEach: string) {
+    setUntouched(null)
+    update(nextCount, nextEach)
+  }
+
+  // On blur, not per keystroke: deleting "50" must not leave "5" remembered
+  function rememberEach() {
+    if (toPositive(each)) writePieceWeight(storageKey, each)
   }
 
   function startCounting() {
     if (counting) return
     setCounting(true)
+    setUntouched(servings)
     update('1', readPieceWeight(storageKey))
   }
 
   function stopCounting() {
     if (!counting) return
     setCounting(false)
-    if (servings <= 0) onServingsChange(1)
+    if (untouched !== null) onServingsChange(untouched)
+    else if (servings <= 0) onServingsChange(1)
   }
 
   const total = toPositive(count) * toPositive(each)
@@ -122,7 +131,7 @@ function WeightOrCount({ foodKey, ...stepper }: AmountStepperProps & { foodKey: 
           <div className="flex items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => update(formatNum(Math.max(1, toPositive(count) - 1)), each)}
+              onClick={() => edit(formatNum(Math.max(1, toPositive(count) - 1)), each)}
               className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input text-lg text-muted-foreground"
               aria-label="Decrease count"
             >
@@ -132,13 +141,13 @@ function WeightOrCount({ foodKey, ...stepper }: AmountStepperProps & { foodKey: 
               type="text"
               inputMode="decimal"
               value={count}
-              onChange={(e) => update(e.target.value, each)}
+              onChange={(e) => edit(e.target.value, each)}
               className="min-h-11 w-16 bg-transparent text-center text-2xl font-light tabular-nums text-foreground focus:border-b focus:border-primary"
               aria-label="Count"
             />
             <button
               type="button"
-              onClick={() => update(formatNum(Math.floor(toPositive(count)) + 1), each)}
+              onClick={() => edit(formatNum(Math.floor(toPositive(count)) + 1), each)}
               className="flex size-11 shrink-0 items-center justify-center rounded-full border border-input text-lg text-muted-foreground"
               aria-label="Increase count"
             >
@@ -151,7 +160,8 @@ function WeightOrCount({ foodKey, ...stepper }: AmountStepperProps & { foodKey: 
               type="text"
               inputMode="decimal"
               value={each}
-              onChange={(e) => changeEach(e.target.value)}
+              onChange={(e) => edit(count, e.target.value)}
+              onBlur={rememberEach}
               className="min-h-11 w-16 rounded-md border border-input bg-background text-center tabular-nums text-foreground"
             />
             {unit}
