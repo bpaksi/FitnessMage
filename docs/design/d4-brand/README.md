@@ -39,3 +39,9 @@ Seasonal and time-of-day variants of the hero (for example a dawn sky or a snow 
 ## Inspection
 
 ![Icons at 16 to 512 px, circular and safe-zone crops, wordmark and hero](inspection.png)
+
+## Wired pages
+
+The install page (browser and installed states), a 560 px tall screen with the hero hidden, landing and sign-in, in headless Chromium with reduced motion forced:
+
+![Install, landing and sign-in pages with the new artwork](screens-wired.png)
