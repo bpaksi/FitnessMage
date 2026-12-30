@@ -321,6 +321,17 @@ describe('mobile apiClient session vs request failure handling', () => {
     expect(navigatedPaths).toEqual([])
   })
 
+  it('shows the message of a food provider outage', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      jsonResponse({ error: 'Food databases are unavailable.', code: 'PROVIDER_UNAVAILABLE' }, 503),
+    ))
+
+    await expect(apiClient('/api/foods/search?q=oats')).rejects.toMatchObject({
+      message: 'Food databases are unavailable.',
+      retryable: true,
+    })
+  })
+
   it('validateStoredDeviceToken only clears stored token on confirmed auth loss, not 503 or offline', async () => {
     vi.stubGlobal(
       'fetch',

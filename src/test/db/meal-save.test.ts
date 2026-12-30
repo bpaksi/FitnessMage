@@ -189,10 +189,15 @@ it.each(['Infinity', 'NaN'])('rejects %s as a yield or a serving count', async (
 
 it('picks an id for a new meal that arrives without one', async () => {
   await db.query(`SELECT set_config('request.jwt.claim.sub', $1, false)`, [ALICE])
-  const { rows } = await db.query<{ id: string }>(
-    `SELECT save_meal('Toast', 1, '[]', NULL, true) AS id`,
-  )
-  expect(rows[0].id).toMatch(/^[0-9a-f-]{36}$/)
+  await db.exec('SET ROLE authenticated')
+  try {
+    const { rows } = await db.query<{ id: string }>(
+      `SELECT save_meal('Toast', 1, '[]', NULL, true) AS id`,
+    )
+    expect(rows[0].id).toMatch(/^[0-9a-f-]{36}$/)
+  } finally {
+    await db.exec('RESET ROLE')
+  }
 })
 
 it('cannot be called anonymously', async () => {

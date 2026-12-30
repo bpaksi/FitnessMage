@@ -9,6 +9,7 @@ vi.mock('@/lib/auth/resolve-user', () => ({ resolveUser: (...args: unknown[]) =>
 
 import { PATCH } from '@/app/api/log/[id]/route'
 import { POST as copy } from '@/app/api/log/copy/route'
+import { POST as logEntry } from '@/app/api/log/route'
 import { POST as restore } from '@/app/api/log/restore/route'
 import { DELETE as deleteMeal } from '@/app/api/meals/[id]/route'
 
@@ -155,6 +156,7 @@ describe('restoring a deleted entry', () => {
   })
 
   it('rejects a half-filled snapshot', async () => {
+    database()
     const partial = {
       ...restorePayload({ ...mealEntry, base_servings: null, base_calories: null, base_protein: null, base_carbs: null, base_fat: null }),
       base_servings: 1,
@@ -182,6 +184,25 @@ describe('restoring a deleted entry', () => {
   it('reports a failed write', async () => {
     database({ data: { id: MEAL } }, { error: { message: 'fetch failed' } })
     expect((await restore(request('POST', body))).status).toBe(503)
+  })
+})
+
+describe('logging a saved meal', () => {
+  it('keeps the original nutrition unrounded, so a small amount scales up exactly', async () => {
+    const recipe = {
+      total_servings: 3,
+      foods: [{ servings: 1, food: { calories: 100, protein: 1, carbs: 1, fat: 1 } }],
+    }
+    const fake = database({ data: recipe }, { data: mealEntry })
+
+    const res = await logEntry(
+      request('POST', { meal_id: MEAL, date: '2026-03-11', meal_type: 'lunch', servings: 0.01 }),
+    )
+
+    expect(res.status).toBe(201)
+    const [row] = fake.argsOf('insert') as [DailyLogEntry]
+    expect(row).toMatchObject({ protein: 0, base_servings: 1, base_protein: 1 / 3 })
+    expect(scaleLogEntry(row, 3).protein).toBe(1)
   })
 })
 

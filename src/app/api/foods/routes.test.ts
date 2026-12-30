@@ -433,6 +433,69 @@ describe('GET /api/foods/barcode', () => {
   })
 })
 
+describe('barcode follow-ups', () => {
+  const emptyOwn = {
+    id: ID, user_id: USER, barcode: '012345678905', source: 'openfoodfacts',
+    calories: 0, protein: 0, carbs: 0, fat: 0,
+  }
+  const offHit = json({
+    status: 1,
+    product: { product_name: 'Peanut Butter', nutriments: { 'energy-kcal_100g': 600 } },
+  })
+  const scan = (query = '') => lookupBarcode(req(`/x?code=012345678905${query}`))
+
+  it.each([
+    ['503 when a provider failed', { off: json({}, 500), usda: json({ foods: [usdaHit] }) }, 503],
+    ['400 when no supplement applies', { off: json({ status: 0 }), usda: json({ foods: [usdaHit] }) }, 400],
+  ])('never swaps a chosen supplement for another food: %s', async (_label, providers, status) => {
+    stubProviders(providers)
+    signIn([{ data: [] }])
+    expect((await scan('&dsld_id=111')).status).toBe(status)
+  })
+
+  it('looks up an empty provider row again and fills it', async () => {
+    stubProviders({ off: offHit })
+    signIn([{ data: [emptyOwn] }, { data: { ...emptyOwn, calories: 600 } }])
+
+    expect(await (await scan()).json()).toMatchObject({ id: ID, calories: 600 })
+    expect(user.argsOf('update')?.[0]).toMatchObject({ calories: 600 })
+    expect(user.argsOf('update')?.[0]).not.toHaveProperty('name')
+  })
+
+  it.each([
+    ['the providers are down', {}],
+    ['they have nothing new', { off: json({ status: 0 }), usda: json({ foods: [] }) }],
+  ])('returns the empty row unchanged when %s', async (_label, providers) => {
+    stubProviders(providers)
+    signIn([{ data: [emptyOwn] }])
+
+    const res = await scan()
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ id: ID, calories: 0 })
+    expect(user.argsOf('update')).toBeUndefined()
+  })
+
+  it('leaves a hand-entered empty food alone', async () => {
+    const fetchMock = stubProviders({ off: offHit })
+    signIn([{ data: [{ ...emptyOwn, source: 'manual' }] }])
+
+    expect((await scan()).status).toBe(200)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('reports an outage, not a conflict, when the duplicate cannot be read back', async () => {
+    signIn([{ error: { code: '23505', message: 'duplicate' } }, { error: { message: 'fetch failed' } }])
+    const token = await signFoodPreview(catalogFood, 'personal')
+
+    const res = await saveBarcode(
+      req('/x', 'POST', { ...catalogFood, id: '', catalog_token: token }),
+    )
+
+    expect(res.status).toBe(503)
+  })
+})
+
 describe('POST /api/foods/barcode', () => {
   // An unsigned ("alg": "none") token, which must never be accepted
   const unsignedToken = `${Buffer.from('{"alg":"none"}').toString('base64url')}.e30.`

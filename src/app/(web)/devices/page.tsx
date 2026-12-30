@@ -19,8 +19,9 @@ export default function DevicesPage() {
   const [loading, setLoading] = useState(true)
 
   const fetchDevices = useCallback(async () => {
-    const res = await fetch('/api/devices')
-    if (res.ok) {
+    // Offline keeps the list as it is; the action that called this reports it
+    const res = await fetch('/api/devices').catch(() => null)
+    if (res?.ok) {
       const data: DeviceToken[] = await res.json()
       setDevices(data)
     }
@@ -29,8 +30,8 @@ export default function DevicesPage() {
 
   useEffect(() => {
     void (async () => {
-      const res = await fetch('/api/devices')
-      if (res.ok) {
+      const res = await fetch('/api/devices').catch(() => null)
+      if (res?.ok) {
         const data: DeviceToken[] = await res.json()
         setDevices(data)
       }

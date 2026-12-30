@@ -1,7 +1,7 @@
 'use client'
 
 import { scrollBehavior } from '@/lib/utils/motion'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import { ChevronDown, Pill, Search, ScanBarcode } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { useWebFoodSearch } from '@/hooks/use-web-food-search'
+import { PARTIAL_RESULTS_MESSAGE } from '@/lib/foods/provider-status'
 import type { Food } from '@/lib/types/food'
 
 interface FoodEditorProps {
@@ -23,32 +25,7 @@ function SearchSection({ onFoodSelected }: {
   onFoodSelected: (food: Food) => void
 }) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Food[]>([])
-  const [searching, setSearching] = useState(false)
-  const [searchError, setSearchError] = useState('')
-
-  useEffect(() => {
-    setSearchError('')
-    if (query.length < 2) {
-      setResults([])
-      return
-    }
-    const timer = setTimeout(async () => {
-      setSearching(true)
-      try {
-        const res = await fetch(`/api/foods/search?q=${encodeURIComponent(query)}`)
-        if (res.ok) {
-          setResults(await res.json())
-        } else {
-          setResults([])
-          setSearchError((await res.json().catch(() => null))?.error ?? 'Search failed')
-        }
-      } finally {
-        setSearching(false)
-      }
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [query])
+  const { results, searching, searchError, partial } = useWebFoodSearch(query)
 
   return (
     <div className="space-y-3">
@@ -76,6 +53,9 @@ function SearchSection({ onFoodSelected }: {
         <p className="py-8 text-center text-sm text-muted-foreground">No foods found</p>
       ) : (
         <div className="space-y-2">
+          {partial && (
+            <p role="status" className="text-center text-xs text-warning">{PARTIAL_RESULTS_MESSAGE}</p>
+          )}
           {results.map((food) => (
             <button
               key={food.id}
@@ -116,7 +96,7 @@ function BarcodeSection({ onFoodSelected }: {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [candidates, setCandidates] = useState<DSLDCandidate[] | null>(null)
-  const [candidateMeta, setCandidateMeta] = useState<{ barcode: string; off_name: string | null; off_brand: string | null } | null>(null)
+  const [candidateMeta, setCandidateMeta] = useState<{ barcode: string; off_name: string | null; off_brand: string | null; saved_food?: Food | null } | null>(null)
   const [selectingId, setSelectingId] = useState<string | null>(null)
 
   async function lookupBarcode() {
@@ -137,7 +117,12 @@ function BarcodeSection({ onFoodSelected }: {
 
       if (data.needs_dsld_selection) {
         setCandidates(data.dsld_candidates)
-        setCandidateMeta({ barcode: data.barcode, off_name: data.off_name, off_brand: data.off_brand })
+        setCandidateMeta({
+          barcode: data.barcode,
+          off_name: data.off_name,
+          off_brand: data.off_brand,
+          saved_food: data.saved_food,
+        })
       } else {
         onFoodSelected(data as Food)
       }
@@ -213,6 +198,11 @@ function BarcodeSection({ onFoodSelected }: {
 
       {candidates && candidateMeta && (
         <div className="space-y-2">
+          {candidateMeta.saved_food && (
+            <Button variant="outline" className="w-full" onClick={() => onFoodSelected(candidateMeta.saved_food!)}>
+              Keep my saved food
+            </Button>
+          )}
           <p className="text-sm text-foreground">
             Multiple supplement matches for <span className="font-medium">{candidateMeta.off_name}</span>
           </p>

@@ -130,6 +130,19 @@ describe('adding an external search result', () => {
     expect(screen.getByRole('button', { name: 'Edit Porridge' })).toBeTruthy()
   })
 
+  it('cannot save the meal while the food is still being stored', async () => {
+    let answer!: (res: Response) => void
+    writes.push(new Promise<Response>((resolve) => (answer = resolve)))
+    await pickPreview()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit: Porridge' }))
+
+    const waiting = screen.getByRole('button', { name: 'Adding food...' }) as HTMLButtonElement
+    expect(waiting.disabled).toBe(true)
+    answer(Response.json({ ...food, id: 'kefir', name: 'Kefir' }, { status: 201 }))
+    await screen.findByText('Kefir (40 g)')
+    expect((update() as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('saves the food first, then the meal with its id', async () => {
     writes.push(Response.json({ ...food, id: 'kefir', name: 'Kefir' }, { status: 201 }))
     await pickPreview()

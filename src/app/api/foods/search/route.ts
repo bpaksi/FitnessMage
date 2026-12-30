@@ -5,9 +5,8 @@ import { searchUSDA, transformUSDAFood } from '@/lib/external/usda'
 import { toFoodPreview } from '@/lib/foods/preview-token'
 import { searchTermSchema, toCatalogFood, validationMessage } from '@/lib/foods/schema'
 import { mapPostgrestError } from '@/lib/api/errors'
+import { PROVIDER_STATUS_HEADER } from '@/lib/foods/provider-status'
 
-/** Set on results when the external database could not be consulted. */
-const PROVIDER_STATUS_HEADER = 'X-Food-Provider-Status'
 
 export async function GET(request: Request) {
   return withUser(request, async ({ userId, supabase }) => {
@@ -43,6 +42,7 @@ export async function GET(request: Request) {
         return error(
           'No saved foods match, and the food database is unavailable. Try again later.',
           503,
+          'PROVIDER_UNAVAILABLE',
         )
       }
       const response = ok(localFoods)

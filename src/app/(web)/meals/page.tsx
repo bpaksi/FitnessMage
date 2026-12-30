@@ -34,7 +34,10 @@ export default function MealsPage() {
   const [newMealId, setNewMealId] = useState<string>()
   // Changes whenever an editor is opened or left, to drop a late food save
   const editorSession = useRef(0)
-  const addingFood = useRef(false)
+  const [sessionKey, setSessionKey] = useState(0)
+  // The session whose food is being stored, so another one is not blocked by it
+  const addingIn = useRef<number | null>(null)
+  const [addingFood, setAddingFood] = useState(false)
   const [savingMeal, setSavingMeal] = useState(false)
 
   // Lifted meal editor state (persists across view switches)
@@ -66,8 +69,14 @@ export default function MealsPage() {
     }
   }
 
-  function openCreateMeal() {
+  function newSession() {
     editorSession.current += 1
+    setSessionKey(editorSession.current)
+    setAddingFood(false)
+  }
+
+  function openCreateMeal() {
+    newSession()
     // Unavailable outside secure contexts; the server then picks the id
     setNewMealId(crypto.randomUUID?.())
     setEditingMeal(null)
@@ -78,7 +87,7 @@ export default function MealsPage() {
   }
 
   function openEditMeal(meal: Meal) {
-    editorSession.current += 1
+    newSession()
     setEditingMeal(meal)
     setMealName(meal.name)
     setMealTotalServings(meal.total_servings || 1)
@@ -87,7 +96,7 @@ export default function MealsPage() {
   }
 
   function closeEditor() {
-    editorSession.current += 1
+    newSession()
     setView('list')
   }
 
@@ -96,10 +105,11 @@ export default function MealsPage() {
     closeEditor()
   }
 
-  async function handleFoodSelected(food: Food) {
-    if (addingFood.current) return
-    addingFood.current = true
-    const session = editorSession.current
+  // `session` is the editor the picker belonged to, so a late manual entry is dropped
+  async function handleFoodSelected(food: Food, session: number) {
+    if (session !== editorSession.current || addingIn.current === session) return
+    addingIn.current = session
+    setAddingFood(true)
     try {
       // A search result from an external database has no id until it is saved
       const saved = food.id ? food : await savePreview(food)
@@ -107,7 +117,8 @@ export default function MealsPage() {
       setMealFoods((prev) => [...prev, { food: saved, servings: 1 }])
       setView('meal-editor')
     } finally {
-      addingFood.current = false
+      if (addingIn.current === session) addingIn.current = null
+      if (session === editorSession.current) setAddingFood(false)
     }
   }
 
@@ -311,13 +322,14 @@ export default function MealsPage() {
           setFoods={setMealFoods}
           onSaved={handleMealSaved}
           onSavingChange={setSavingMeal}
+          addingFood={addingFood}
           onBack={closeEditor}
           onAddFood={() => setView('food-picker')}
         />
       )}
 
       {view === 'food-picker' && (
-        <FoodPicker onSelect={handleFoodSelected} />
+        <FoodPicker onSelect={(food) => handleFoodSelected(food, sessionKey)} />
       )}
     </div>
   )

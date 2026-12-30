@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import {
@@ -9,6 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useWebFoodSearch } from '@/hooks/use-web-food-search'
+import { PARTIAL_RESULTS_MESSAGE } from '@/lib/foods/provider-status'
 import type { Food } from '@/lib/types/food'
 
 interface FoodSearchDialogProps {
@@ -19,45 +21,16 @@ interface FoodSearchDialogProps {
 
 export function FoodSearchDialog({ open, onOpenChange, onSelect }: FoodSearchDialogProps) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Food[]>([])
-  const [searching, setSearching] = useState(false)
-  const [searchError, setSearchError] = useState('')
+  const { results, searching, searchError, partial, searched } = useWebFoodSearch(query)
 
-  const search = useCallback(async (q: string) => {
-    setSearchError('')
-    if (q.length < 2) {
-      setResults([])
-      return
-    }
-    setSearching(true)
-    try {
-      const res = await fetch(`/api/foods/search?q=${encodeURIComponent(q)}`)
-      if (res.ok) {
-        const data: Food[] = await res.json()
-        setResults(data)
-      } else {
-        setResults([])
-        setSearchError((await res.json().catch(() => null))?.error ?? 'Search failed')
-      }
-    } finally {
-      setSearching(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    const timer = setTimeout(() => search(query), 300)
-    return () => clearTimeout(timer)
-  }, [query, search])
-
-  useEffect(() => {
-    if (!open) {
-      setQuery('')
-      setResults([])
-    }
-  }, [open])
+  // Start empty the next time the dialog opens
+  function handleOpenChange(next: boolean) {
+    if (!next) setQuery('')
+    onOpenChange(next)
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="border-border bg-card sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-foreground">Search Foods</DialogTitle>
@@ -81,15 +54,18 @@ export function FoodSearchDialog({ open, onOpenChange, onSelect }: FoodSearchDia
           {!searching && searchError && (
             <p role="alert" className="py-4 text-center text-sm text-warning">{searchError}</p>
           )}
-          {!searching && !searchError && query.length >= 2 && results.length === 0 && (
+          {searched && !searchError && results.length === 0 && (
             <p className="py-4 text-center text-sm text-muted-foreground">No foods found</p>
           )}
-          {results.map((food) => (
+          {partial && (
+          <p role="status" className="text-center text-xs text-warning">{PARTIAL_RESULTS_MESSAGE}</p>
+        )}
+        {results.map((food) => (
             <button
               key={food.id}
               onClick={() => {
                 onSelect(food)
-                onOpenChange(false)
+                handleOpenChange(false)
               }}
               className="w-full rounded-md border border-border p-3 text-left transition-colors hover:bg-background"
             >

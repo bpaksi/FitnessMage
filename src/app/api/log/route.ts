@@ -163,6 +163,14 @@ export async function POST(request: Request) {
 
         // Per-serving = total / total_servings, then multiply by requested servings
         const totalServings = (meal as unknown as { total_servings?: number }).total_servings || 1
+        // Unrounded, so a later edit of a small amount does not scale up rounding
+        const original = {
+          base_servings: 1,
+          base_calories: mealTotals.calories / totalServings,
+          base_protein: mealTotals.protein / totalServings,
+          base_carbs: mealTotals.carbs / totalServings,
+          base_fat: mealTotals.fat / totalServings,
+        }
         const macros = {
           calories: Math.round((mealTotals.calories / totalServings) * servings * 100) / 100,
           protein: Math.round((mealTotals.protein / totalServings) * servings * 100) / 100,
@@ -179,6 +187,7 @@ export async function POST(request: Request) {
             meal_type: mealType,
             servings,
             ...macros,
+            ...original,
           })
           .select('*, food:foods(id, name, serving_size, brand), meal:meals(id, name, total_servings)')
           .single()
@@ -220,6 +229,11 @@ export async function POST(request: Request) {
           meal_type: mealType,
           servings,
           ...macros,
+          base_servings: 1,
+          base_calories: (food as unknown as Food).calories,
+          base_protein: (food as unknown as Food).protein,
+          base_carbs: (food as unknown as Food).carbs,
+          base_fat: (food as unknown as Food).fat,
         })
         .select('*, food:foods(id, name, serving_size, brand), meal:meals(id, name, total_servings)')
         .single()

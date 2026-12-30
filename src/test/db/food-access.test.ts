@@ -189,6 +189,15 @@ describe('references to foods', () => {
     await expect(run(bob, add, [meal, ALICE_FOOD])).rejects.toThrow(/row-level security/)
   })
 
+  it('refuses a log entry that points at another user’s saved meal', async () => {
+    const meal = '20000000-0000-4000-8000-00000000000f'
+    await db.query(`INSERT INTO meals (id, user_id, name) VALUES ($1, $2, 'Bob meal 3')`, [meal, BOB])
+    const logMeal = `INSERT INTO daily_log (user_id, date, meal_id) VALUES ($1, '2026-01-03', $2)`
+
+    await run({ user: BOB }, logMeal, [BOB, meal])
+    await expect(run({ user: ALICE }, logMeal, [ALICE, meal])).rejects.toThrow(/row-level security/)
+  })
+
   it('refuses re-pointing an existing row at another user’s food', async () => {
     const meal = '20000000-0000-4000-8000-00000000000c'
     await db.query(`INSERT INTO meals (id, user_id, name) VALUES ($1, $2, 'Bob meal 2')`, [meal, BOB])
