@@ -101,6 +101,16 @@ function BarcodeSection({ onFoodSelected, onKeepSaved }: {
   const [candidateMeta, setCandidateMeta] = useState<{ barcode: string; off_name: string | null; off_brand: string | null; saved_food?: Food | null } | null>(null)
   const [selectingId, setSelectingId] = useState<string | null>(null)
 
+  // Creating a food the user already owns would fail as a duplicate
+  function select(food: Food) {
+    if (food.id && food.user_id) {
+      toast.success('Already in your food library')
+      onKeepSaved()
+    } else {
+      onFoodSelected(food)
+    }
+  }
+
   async function lookupBarcode() {
     if (!barcode.trim()) return
     setLoading(true)
@@ -126,7 +136,7 @@ function BarcodeSection({ onFoodSelected, onKeepSaved }: {
           saved_food: data.saved_food,
         })
       } else {
-        onFoodSelected(data as Food)
+        select(data as Food)
       }
     } catch {
       setError('Request failed')
@@ -150,7 +160,7 @@ function BarcodeSection({ onFoodSelected, onKeepSaved }: {
         return
       }
 
-      onFoodSelected(data as Food)
+      select(data as Food)
     } catch {
       setError('Request failed')
     } finally {

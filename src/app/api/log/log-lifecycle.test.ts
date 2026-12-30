@@ -99,6 +99,17 @@ describe('copying a group', () => {
     ...without(entry, 'food', 'meal'), user_id: 'user-1', date: '2026-03-11',
   })
 
+  it('carries the original nutrition to the copy', async () => {
+    const snapshot = {
+      base_servings: 1, base_calories: 150, base_protein: 1 / 3, base_carbs: 27, base_fat: 2.5,
+    }
+    const fake = database({ data: [{ ...food, ...snapshot }] }, { data: [] })
+
+    await copy(request('POST', group))
+
+    expect(fake.argsOf('insert')?.[0]).toEqual([expect.objectContaining(snapshot)])
+  })
+
   it('writes foods and saved meals once, with their own values, in one insert', async () => {
     const fake = database({ data: [food, meal] }, { data: [] })
 

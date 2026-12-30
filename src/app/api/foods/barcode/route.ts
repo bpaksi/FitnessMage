@@ -212,7 +212,6 @@ export async function GET(request: Request) {
     // Try DSLD for supplements (accurate label data)
     let dsldFood: ReturnType<typeof transformDSLDFood> | null = null
     let dsldCandidates: Awaited<ReturnType<typeof searchDSLD>> | null = null
-    let dsldExact = false
 
     if (supplement && offProduct) {
       try {
@@ -220,8 +219,6 @@ export async function GET(request: Request) {
         const brand = offProduct.brands as string | undefined
         const results = await searchDSLD(productName, brand)
         const { match, exact } = pickBestDSLDMatch(results, productName)
-        dsldExact = exact
-
         if (forcedDsldId) {
           // Only a candidate for this product can be chosen
           if (!results.some((c) => String(c.id) === forcedDsldId)) {
@@ -232,12 +229,14 @@ export async function GET(request: Request) {
           if (!label) return supplementUnavailable()
           dsldFood = transformDSLDFood(label)
         } else if (match) {
-          if (exact) {
+          // A label matched by name is confirmed by the user before it fills a
+          // saved row; a new food shows it as a preview they can decline
+          if (exact && !stale) {
             const label = await fetchDSLDLabel(match.id)
             if (label) dsldFood = transformDSLDFood(label)
             else providerFailed = true
           } else {
-            // No exact match — return candidates for user selection
+            // Return candidates for user selection
             dsldCandidates = results
           }
         }
@@ -255,7 +254,7 @@ export async function GET(request: Request) {
     }
 
     // If we have candidates but no exact match, return them for user selection
-    if (dsldCandidates && !dsldExact && !forcedDsldId) {
+    if (dsldCandidates && !forcedDsldId) {
       const now = new Date().toISOString()
       return ok({
         needs_dsld_selection: true,
