@@ -43,6 +43,8 @@ export class ApiClientError extends Error {
 }
 
 interface ApiClientOptions {
+  /** Sees a successful response, for headers the body does not carry. */
+  onResponse?: (response: Response) => void
   method?: string
   body?: unknown
   headers?: Record<string, string>
@@ -177,7 +179,12 @@ function sanitizeServerMessage(
   payload: ParsedErrorPayload | null,
   confirmedAuthLoss: boolean,
 ): string {
-  // Never surface arbitrary server text for 5xx responses or unconfirmed 401s
+  // Never surface arbitrary server text for 5xx responses or unconfirmed 401s.
+  // A food provider outage is the exception: the route wrote that message.
+  const providerOutage = status === 503 && payload?.code === 'PROVIDER_UNAVAILABLE'
+  if (providerOutage && typeof payload?.error === 'string' && payload.error.trim()) {
+    return payload.error.trim()
+  }
   if (status >= 500) {
     return defaultMessageForStatus(status, false)
   }
@@ -251,7 +258,7 @@ export async function validateStoredDeviceToken(
 export async function apiClient<T>(url: string, options: ApiClientOptions = {}): Promise<T> {
   const requestToken = getDeviceToken()
   const timeZone = getBrowserTimeZone()
-  const { method = 'GET', body, headers = {}, idempotencyKey } = options
+  const { method = 'GET', body, headers = {}, idempotencyKey, onResponse } = options
 
   let res: Response
   try {
@@ -325,6 +332,8 @@ export async function apiClient<T>(url: string, options: ApiClientOptions = {}):
       isAuthLoss: false,
     })
   }
+
+  onResponse?.(res)
 
   try {
     return (await res.json()) as T

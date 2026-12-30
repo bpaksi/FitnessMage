@@ -1,16 +1,20 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { Search, Star, Clock, PenLine, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useWebFoodSearch } from '@/hooks/use-web-food-search'
+import { PARTIAL_RESULTS_MESSAGE } from '@/lib/foods/provider-status'
 import type { Food } from '@/lib/types/food'
 
 interface FoodPickerProps {
   onSelect: (food: Food) => void
+  /** A manually entered food is being created and is about to be selected. */
+  onSavingChange?: (saving: boolean) => void
 }
 
 function FoodResultItem({ food, onSelect }: { food: Food; onSelect: (food: Food) => void }) {
@@ -35,34 +39,7 @@ function FoodResultItem({ food, onSelect }: { food: Food; onSelect: (food: Food)
 
 function SearchPanel({ onSelect }: { onSelect: (food: Food) => void }) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Food[]>([])
-  const [searching, setSearching] = useState(false)
-  const [searchError, setSearchError] = useState('')
-
-  const search = useCallback(async (q: string) => {
-    setSearchError('')
-    if (q.length < 2) {
-      setResults([])
-      return
-    }
-    setSearching(true)
-    try {
-      const res = await fetch(`/api/foods/search?q=${encodeURIComponent(q)}`)
-      if (res.ok) {
-        setResults(await res.json())
-      } else {
-        setResults([])
-        setSearchError((await res.json().catch(() => null))?.error ?? 'Search failed')
-      }
-    } finally {
-      setSearching(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    const timer = setTimeout(() => search(query), 300)
-    return () => clearTimeout(timer)
-  }, [query, search])
+  const { results, searching, searchError, partial, searched } = useWebFoodSearch(query)
 
   return (
     <div className="space-y-3">
@@ -81,8 +58,11 @@ function SearchPanel({ onSelect }: { onSelect: (food: Food) => void }) {
         {!searching && searchError && (
           <p role="alert" className="py-4 text-center text-sm text-warning">{searchError}</p>
         )}
-        {!searching && !searchError && query.length >= 2 && results.length === 0 && (
+        {searched && !searchError && results.length === 0 && (
           <p className="py-4 text-center text-sm text-muted-foreground">No foods found</p>
+        )}
+        {partial && (
+          <p role="status" className="text-center text-xs text-warning">{PARTIAL_RESULTS_MESSAGE}</p>
         )}
         {results.map((food, index) => (
           // External results have no id yet
@@ -155,7 +135,7 @@ function RecentPanel({ onSelect }: { onSelect: (food: Food) => void }) {
   )
 }
 
-function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
+function ManualPanel({ onSelect, onSavingChange }: FoodPickerProps) {
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
     name: '',
@@ -179,6 +159,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
     }
 
     setSaving(true)
+    onSavingChange?.(true)
     try {
       const res = await fetch('/api/foods', {
         method: 'POST',
@@ -204,6 +185,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
       onSelect(food)
     } finally {
       setSaving(false)
+      onSavingChange?.(false)
     }
   }
 
@@ -288,7 +270,7 @@ function ManualPanel({ onSelect }: { onSelect: (food: Food) => void }) {
   )
 }
 
-export function FoodPicker({ onSelect }: FoodPickerProps) {
+export function FoodPicker({ onSelect, onSavingChange }: FoodPickerProps) {
   const [tab, setTab] = useState('search')
 
   return (
@@ -318,7 +300,7 @@ export function FoodPicker({ onSelect }: FoodPickerProps) {
         <RecentPanel onSelect={onSelect} />
       </TabsContent>
       <TabsContent value="manual" className="mt-3">
-        <ManualPanel onSelect={onSelect} />
+        <ManualPanel onSelect={onSelect} onSavingChange={onSavingChange} />
       </TabsContent>
     </Tabs>
   )

@@ -5,6 +5,7 @@ import { useFoodSearch } from '@/hooks/use-food-search'
 import { getUserErrorMessage, isAuthLossError } from '@/lib/mobile/api-client'
 import { RequestErrorBanner } from '@/components/mobile/request-error-banner'
 import { FoodListItem } from './food-list-item'
+import { PARTIAL_RESULTS_MESSAGE } from '@/lib/foods/provider-status'
 import { Input } from '@/components/ui/input'
 import type { Food } from '@/lib/types/food'
 
@@ -24,7 +25,7 @@ export function SearchTab({ active, onSelectFood, onQuickAddFood }: SearchTabPro
       requestAnimationFrame(() => inputRef.current?.focus())
     }
   }, [active])
-  const { foods, error, isLoading, mutate } = useFoodSearch(query)
+  const { foods, partial, error, isLoading, mutate } = useFoodSearch(query)
   const showError = Boolean(error && !isAuthLossError(error))
 
   return (
@@ -44,6 +45,10 @@ export function SearchTab({ active, onSelectFood, onQuickAddFood }: SearchTabPro
             void mutate()
           }}
         />
+      )}
+
+      {partial && !showError && (
+        <p role="status" className="text-center text-xs text-warning">{PARTIAL_RESULTS_MESSAGE}</p>
       )}
 
       {isLoading && (

@@ -41,17 +41,22 @@ export async function DELETE(
     const { userId, supabase } = await resolveUser(request)
     const { id } = await params
 
-    const { error: dbError } = await supabase
+    const { data, error: dbError } = await supabase
       .from('device_tokens')
       .delete()
       .eq('id', id)
       .eq('user_id', userId)
+      .select('id')
+      .maybeSingle()
 
     if (dbError) {
       throw mapPostgrestError(dbError, {
         notFoundMessage: 'Device not found.',
         fallbackMessage: 'Unable to remove device right now.',
       })
+    }
+    if (!data) {
+      throw new NotFoundError('Device not found.')
     }
     return ok({ deleted: true })
   } catch (err) {

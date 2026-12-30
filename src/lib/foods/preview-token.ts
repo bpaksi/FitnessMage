@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { SignJWT, jwtVerify } from 'jose'
+import { requireEnv } from '@/lib/env'
 import { catalogFoodSchema, type CatalogFood } from './schema'
 
 /**
@@ -11,8 +12,7 @@ import { catalogFoodSchema, type CatalogFood } from './schema'
 const AUDIENCE = 'food-preview'
 
 function signingKey(): Uint8Array {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!secret) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not set')
+  const secret = requireEnv('SUPABASE_SERVICE_ROLE_KEY')
   // Domain-separated so this key is never interchangeable with the Supabase one.
   return createHash('sha256').update(`${AUDIENCE}:${secret}`).digest()
 }

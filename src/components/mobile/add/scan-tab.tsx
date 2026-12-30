@@ -41,6 +41,7 @@ interface DSLDSelectionResponse {
   off_name: string | null
   off_brand: string | null
   dsld_candidates: DSLDCandidate[]
+  saved_food?: Food | null
 }
 
 function isDSLDSelection(data: unknown): data is DSLDSelectionResponse {
@@ -183,6 +184,20 @@ export function ScanTab({ targetDate, mealType, onAddFood, onManualEntry, onCanc
             </button>
           ))}
         </div>
+
+        {dsldSelection.saved_food && (
+          <Button
+            variant="outline"
+            disabled={selectingId !== null}
+            onClick={() => {
+              setScannedFood(dsldSelection.saved_food!)
+              setDsldSelection(null)
+            }}
+            className="mt-3 w-full text-muted-foreground"
+          >
+            Keep my saved food
+          </Button>
+        )}
 
         <div className="mt-3 flex gap-2">
           <Button

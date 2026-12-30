@@ -212,7 +212,8 @@ async function resolveDeviceToken(token: string): Promise<AuthResult> {
  */
 export async function resolveUser(request: Request): Promise<AuthResult> {
   const authHeader = request.headers.get('authorization')
-  if (authHeader?.startsWith('Bearer ')) {
+  // The scheme is case-insensitive (RFC 9110)
+  if (authHeader && /^bearer /i.test(authHeader)) {
     return resolveDeviceToken(authHeader.slice(7))
   }
 

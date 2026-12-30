@@ -17,6 +17,8 @@ export type ApiErrorCode =
   | 'RATE_LIMITED'
   | 'DATABASE_ERROR'
   | 'SERVICE_UNAVAILABLE'
+  // An external food database is down; its message is written for the user
+  | 'PROVIDER_UNAVAILABLE'
   | 'INTERNAL_ERROR'
 
 export interface ApiErrorBody {

@@ -8,6 +8,8 @@ import { saveSharedCatalogFood } from '@/lib/foods/shared-catalog'
 import {
   barcodeSchema,
   dsldIdSchema,
+  MACRO_FIELDS,
+  MICRO_FIELDS,
   isFoodDataEmpty,
   savedBarcodeSchema,
   savePreviewSchema,
@@ -52,6 +54,13 @@ const OFF_NUTRIENT_MAP: Record<string, string> = {
 function round1(n: number): number {
   return Math.round(n * 10) / 10
 }
+
+const PROVIDER_SOURCES = ['openfoodfacts', 'usda', 'dsld']
+
+/** What a later lookup may fill in; the name, brand and barcode stay the user's. */
+const REFILL_FIELDS = [
+  'serving_size', 'serving_size_grams', ...MACRO_FIELDS, ...MICRO_FIELDS, 'source', 'category',
+] as const
 
 /** Food keywords that override supplement classification from OFF categories */
 const FOOD_KEYWORDS = ['shake', 'drink', 'beverage', 'bar', 'ready to drink', 'rtd', 'smoothie', 'juice']
@@ -147,21 +156,35 @@ export async function GET(request: Request) {
       })
     }
 
-    // The user's own food wins; a catalog row only counts if it has real data
-    const cached =
-      matches?.find((food) => food.user_id === userId) ??
-      matches?.find((food) => !isFoodDataEmpty(food))
-    if (cached) return ok(cached)
+    // The user's own food wins; a catalog row only counts if it has real data.
+    // An own row that a provider left empty (an outage) is looked up again, but
+    // never once the user has edited it: their zeros are real values.
+    const own = matches?.find((food) => food.user_id === userId)
+    const stale =
+      own &&
+      own.updated_at === own.created_at &&
+      isFoodDataEmpty(own) &&
+      PROVIDER_SOURCES.includes(own.source)
+        ? own
+        : undefined
+    const cached = own ?? matches?.find((food) => !isFoodDataEmpty(food))
+    if (cached && !stale) return ok(cached)
 
     // Saved foods may carry any code, but only retail codes go to providers
-    if (!barcodeSchema.safeParse(code).success) return error('Product not found', 404)
+    if (!barcodeSchema.safeParse(code).success) {
+      return stale ? ok(stale) : error('Product not found', 404)
+    }
 
     // Set when a provider fails, so an outage is not reported as "not found"
     let providerFailed = false
-    const notFound = () =>
-      providerFailed
-        ? error('Food databases are unavailable. Try again later.', 503)
+    const notFound = () => {
+      if (stale) return ok(stale)
+      return providerFailed
+        ? error('Food databases are unavailable. Try again later.', 503, 'PROVIDER_UNAVAILABLE')
         : error('Product not found', 404)
+    }
+    const supplementUnavailable = () =>
+      error('Supplement database is unavailable. Try again later.', 503, 'PROVIDER_UNAVAILABLE')
 
     // Try OpenFoodFacts
     let offProduct: Record<string, unknown> | null = null
@@ -189,18 +212,13 @@ export async function GET(request: Request) {
     // Try DSLD for supplements (accurate label data)
     let dsldFood: ReturnType<typeof transformDSLDFood> | null = null
     let dsldCandidates: Awaited<ReturnType<typeof searchDSLD>> | null = null
-    let dsldExact = false
 
     if (supplement && offProduct) {
-      const unavailable = () =>
-        error('Supplement database is unavailable. Try again later.', 503)
       try {
         const productName = offProduct.product_name as string
         const brand = offProduct.brands as string | undefined
         const results = await searchDSLD(productName, brand)
         const { match, exact } = pickBestDSLDMatch(results, productName)
-        dsldExact = exact
-
         if (forcedDsldId) {
           // Only a candidate for this product can be chosen
           if (!results.some((c) => String(c.id) === forcedDsldId)) {
@@ -208,26 +226,35 @@ export async function GET(request: Request) {
           }
           const label = await fetchDSLDLabel(forcedDsldId)
           // Falling back to another source would not be what the user picked
-          if (!label) return unavailable()
+          if (!label) return supplementUnavailable()
           dsldFood = transformDSLDFood(label)
         } else if (match) {
-          if (exact) {
+          // A label matched by name is confirmed by the user before it fills a
+          // saved row; a new food shows it as a preview they can decline
+          if (exact && !stale) {
             const label = await fetchDSLDLabel(match.id)
             if (label) dsldFood = transformDSLDFood(label)
             else providerFailed = true
           } else {
-            // No exact match — return candidates for user selection
+            // Return candidates for user selection
             dsldCandidates = results
           }
         }
       } catch {
-        if (forcedDsldId) return unavailable()
+        if (forcedDsldId) return supplementUnavailable()
         providerFailed = true // fall through to USDA
       }
     }
 
+    // A chosen supplement is never swapped for food from another source
+    if (forcedDsldId && !dsldFood) {
+      return providerFailed
+        ? supplementUnavailable()
+        : error('That supplement does not match this product')
+    }
+
     // If we have candidates but no exact match, return them for user selection
-    if (dsldCandidates && !dsldExact && !forcedDsldId) {
+    if (dsldCandidates && !forcedDsldId) {
       const now = new Date().toISOString()
       return ok({
         needs_dsld_selection: true,
@@ -235,6 +262,8 @@ export async function GET(request: Request) {
         off_name: (offProduct?.product_name as string) || null,
         off_brand: (offProduct?.brands as string) || null,
         dsld_candidates: dsldCandidates,
+        // Lets the user keep what they saved if no candidate fits
+        saved_food: stale ?? null,
         id: '', created_at: now, updated_at: now,
       })
     }
@@ -303,6 +332,31 @@ export async function GET(request: Request) {
     const food = toCatalogFood(foodData)
     if (!food || (!supplement && isFoodDataEmpty(food))) return notFound()
 
+    if (stale) {
+      // A name search or a result degraded by an outage is a guess, which the
+      // user would get no chance to decline
+      const unreliable = providerFailed || (usdaFood !== null && !usdaMatchesBarcode)
+      if (unreliable || isFoodDataEmpty(food)) return ok(stale)
+      const values = food as Record<string, unknown>
+      const update = supabase
+        .from('foods')
+        .update(Object.fromEntries(REFILL_FIELDS.map((f) => [f, values[f] ?? null])))
+        .eq('id', stale.id)
+        .eq('user_id', userId)
+        // Still unedited at write time, so a change made meanwhile is kept
+        .eq('updated_at', stale.updated_at!)
+      const { data: filled, error: fillError } = await update.select().maybeSingle()
+      if (fillError) {
+        throw mapPostgrestError(fillError, {
+          fallbackMessage: 'Unable to look up barcode right now. Please try again.',
+        })
+      }
+      if (filled) return ok(filled)
+      // Edited meanwhile: answer with what is stored now
+      const { data: current } = await supabase.from('foods').select('*').eq('id', stale.id).maybeSingle()
+      return ok(current ?? stale)
+    }
+
     // Return preview without saving — food is persisted only when user logs it
     // The shared catalog only takes data a provider ties to this barcode. Labels
     // matched by name, and results degraded by an outage, stay with the user.
@@ -335,12 +389,17 @@ export async function POST(request: Request) {
 
     // They already have a food for this barcode: keep it
     if (dbError.code === '23505' && food.barcode) {
-      const { data: own } = await supabase
+      const { data: own, error: ownError } = await supabase
         .from('foods')
         .select('*')
         .eq('barcode', food.barcode)
         .eq('user_id', userId)
         .maybeSingle()
+      if (ownError) {
+        throw mapPostgrestError(ownError, {
+          fallbackMessage: 'Unable to save food right now. Please try again.',
+        })
+      }
       if (own) return ok(own)
     }
     throw mapPostgrestError(dbError, {

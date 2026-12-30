@@ -26,6 +26,8 @@ interface MealEditorProps {
   setFoods: (foods: SelectedFood[]) => void
   onSaved: () => void
   onSavingChange: (saving: boolean) => void
+  /** A picked food is still being stored; saving now would leave it out. */
+  addingFood: boolean
   onBack: () => void
   onAddFood: () => void
 }
@@ -41,6 +43,7 @@ export function MealEditor({
   setFoods,
   onSaved,
   onSavingChange,
+  addingFood,
   onBack,
   onAddFood,
 }: MealEditorProps) {
@@ -231,10 +234,10 @@ export function MealEditor({
         </Button>
         <Button
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || addingFood}
           className="bg-primary text-primary-foreground hover:bg-primary/90"
         >
-          {saving ? 'Saving...' : isEdit ? 'Update' : 'Create'}
+          {saving ? 'Saving...' : addingFood ? 'Adding food...' : isEdit ? 'Update' : 'Create'}
         </Button>
       </div>
     </fieldset>

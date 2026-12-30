@@ -17,8 +17,15 @@ export function createRateLimiter(options: RateLimitOptions) {
   // One store per limiter: several are keyed by user id and must not share counts.
   const store = new Map<string, { count: number; resetAt: number }>()
 
+  let sweepAt = 0
+
   return async (identifier: string): Promise<RateLimitResult> => {
     const now = Date.now()
+    // Drop expired windows once per window, so one-off keys do not pile up
+    if (now >= sweepAt) {
+      for (const [key, value] of store) if (now > value.resetAt) store.delete(key)
+      sweepAt = now + windowMs
+    }
     const entry = store.get(identifier)
 
     if (!entry || now > entry.resetAt) {
@@ -56,11 +63,6 @@ export const pairingClaimLimiter = createRateLimiter({
 })
 
 export const usdaSearchLimiter = createRateLimiter({
-  maxRequests: 15,
-  windowMs: 60_000,
-})
-
-export const dsldLimiter = createRateLimiter({
   maxRequests: 15,
   windowMs: 60_000,
 })

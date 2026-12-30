@@ -9,7 +9,6 @@ import { useDailyLog } from '@/hooks/use-daily-log'
 import { useFavorites } from '@/hooks/use-favorites'
 import { useDailySummary } from '@/hooks/use-daily-summary'
 import {
-  ApiClientError,
   apiClient,
   createIdempotencyKey,
   getUserErrorMessage,
@@ -25,7 +24,7 @@ import {
   revalidateCacheKey,
   type SwrMutateLike,
 } from '@/lib/mobile/optimistic-log'
-import { restorePayload } from '@/lib/mobile/restore-payload'
+import { canRetryRestore, restorePayload } from '@/lib/mobile/restore-payload'
 import { getMealTypeForTime } from '@/lib/utils/meal-time'
 import { BottomNav } from '@/components/mobile/bottom-nav'
 import { DatePicker } from '@/components/mobile/date-picker'
@@ -179,16 +178,15 @@ export default function TrackPage() {
           onFailure: (err) => {
             if (isAuthLossError(err)) return
             // A missing food or meal stays missing, so offer no retry for it
-            const permanent = err instanceof ApiClientError && !err.retryable
             toast.error(getUserErrorMessage(err, 'Unable to restore entry. Please try again.'), {
-              action: permanent
-                ? undefined
-                : {
+              action: canRetryRestore(err)
+                ? {
                     label: 'Retry',
                     onClick: () => {
                       void undoDelete()
                     },
-                  },
+                  }
+                : undefined,
             })
           },
         })

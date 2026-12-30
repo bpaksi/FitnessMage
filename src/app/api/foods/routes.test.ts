@@ -7,6 +7,11 @@ import { createFakeSupabase, type FakeResult } from '@/test/fake-supabase'
 const mocks = vi.hoisted(() => ({ resolveUser: vi.fn(), createAdminClient: vi.fn() }))
 vi.mock('@/lib/auth/resolve-user', () => ({ resolveUser: mocks.resolveUser }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: mocks.createAdminClient }))
+// This file makes more lookups than one user's per-minute limit allows
+vi.mock('@/lib/api/rate-limit', () => ({
+  barcodeLimiter: async () => ({ success: true }),
+  usdaSearchLimiter: async () => ({ success: true }),
+}))
 
 import { POST as createFood } from './route'
 import { DELETE as deleteFood, PUT as updateFood } from './[id]/route'
@@ -430,6 +435,125 @@ describe('GET /api/foods/barcode', () => {
       stubDsld(search, labelResponse)
       expect((await choose('111')).status).toBe(503)
     })
+  })
+})
+
+describe('barcode follow-ups', () => {
+  const emptyOwn = {
+    id: ID, user_id: USER, barcode: '012345678905', source: 'openfoodfacts',
+    calories: 0, protein: 0, carbs: 0, fat: 0,
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+  }
+  const offHit = json({
+    status: 1,
+    product: { product_name: 'Peanut Butter', nutriments: { 'energy-kcal_100g': 600 } },
+  })
+  const scan = (query = '') => lookupBarcode(req(`/x?code=012345678905${query}`))
+
+  it.each([
+    ['503 when a provider failed', { off: json({}, 500), usda: json({ foods: [usdaHit] }) }, 503],
+    ['400 when no supplement applies', { off: json({ status: 0 }), usda: json({ foods: [usdaHit] }) }, 400],
+  ])('never swaps a chosen supplement for another food: %s', async (_label, providers, status) => {
+    stubProviders(providers)
+    signIn([{ data: [] }])
+    expect((await scan('&dsld_id=111')).status).toBe(status)
+  })
+
+  it('looks up an empty provider row again and fills it', async () => {
+    stubProviders({ off: offHit })
+    signIn([{ data: [emptyOwn] }, { data: { ...emptyOwn, calories: 600 } }])
+
+    expect(await (await scan()).json()).toMatchObject({ id: ID, calories: 600 })
+    expect(user.argsOf('update')?.[0]).toMatchObject({ calories: 600 })
+    expect(user.argsOf('update')?.[0]).not.toHaveProperty('name')
+  })
+
+  it.each([
+    ['the providers are down', {}],
+    ['they have nothing new', { off: json({ status: 0 }), usda: json({ foods: [] }) }],
+  ])('returns the empty row unchanged when %s', async (_label, providers) => {
+    stubProviders(providers)
+    signIn([{ data: [emptyOwn] }])
+
+    const res = await scan()
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ id: ID, calories: 0 })
+    expect(user.argsOf('update')).toBeUndefined()
+  })
+
+  it('does not save a name-search guess made during an outage', async () => {
+    stubProviders({
+      off: json({}, 500),
+      usda: json({ foods: [{ ...usdaHit, gtinUpc: '999999999999' }] }),
+    })
+    signIn([{ data: [emptyOwn] }])
+
+    expect(await (await scan()).json()).toMatchObject({ id: ID, calories: 0 })
+    expect(user.argsOf('update')).toBeUndefined()
+  })
+
+  it('only writes a row that is still unedited', async () => {
+    stubProviders({ off: offHit })
+    signIn([{ data: [emptyOwn] }, { data: null }])
+
+    await scan()
+
+    const write = user.queries.find((q) => q.calls.some(([method]) => method === 'update'))!
+    expect(write.calls).toContainEqual(['eq', 'updated_at', emptyOwn.updated_at])
+  })
+
+  it('does not save a name-search match, even with every provider up', async () => {
+    stubProviders({
+      off: json({ status: 0 }),
+      usda: json({ foods: [{ ...usdaHit, gtinUpc: '999999999999' }] }),
+    })
+    signIn([{ data: [emptyOwn] }])
+
+    await scan()
+
+    expect(user.argsOf('update')).toBeUndefined()
+  })
+
+  it('asks before filling a saved supplement from a label matched by name', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) =>
+      String(input).includes('openfoodfacts')
+        ? Response.json({
+            status: 1,
+            product: { product_name: 'Vitamin D3', categories: 'Dietary supplements' },
+          })
+        : Response.json({
+            hits: [{ _id: '111', _score: 1, _source: { fullName: 'Vitamin D3', brandName: 'A' } }],
+          }),
+    ))
+    signIn([{ data: [emptyOwn] }])
+
+    const body = await (await scan()).json()
+
+    expect(body).toMatchObject({ needs_dsld_selection: true, saved_food: { id: ID } })
+    expect(user.argsOf('update')).toBeUndefined()
+  })
+
+  it.each([
+    ['a hand-entered', { source: 'manual' }],
+    ['an edited', { updated_at: '2026-02-01T00:00:00Z' }],
+  ])('leaves %s empty food alone', async (_label, change) => {
+    const fetchMock = stubProviders({ off: offHit })
+    signIn([{ data: [{ ...emptyOwn, ...change }] }])
+
+    expect((await scan()).status).toBe(200)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('reports an outage, not a conflict, when the duplicate cannot be read back', async () => {
+    signIn([{ error: { code: '23505', message: 'duplicate' } }, { error: { message: 'fetch failed' } }])
+    const token = await signFoodPreview(catalogFood, 'personal')
+
+    const res = await saveBarcode(
+      req('/x', 'POST', { ...catalogFood, id: '', catalog_token: token }),
+    )
+
+    expect(res.status).toBe(503)
   })
 })
 

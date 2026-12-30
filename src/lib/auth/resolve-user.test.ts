@@ -120,6 +120,24 @@ describe('resolveUser', () => {
     expect(admin._spies.updateEq).toHaveBeenCalledWith('token', 'valid-device-token')
   })
 
+  it('reads a lowercase bearer scheme as a device token', async () => {
+    const admin = makeAdminMock({
+      selectResult: {
+        data: [{ user_id: 'user-2', revoked: false, expires_at: null }],
+        error: null,
+        status: 200,
+      },
+    })
+    mockCreateAdminClient.mockReturnValue(admin)
+
+    const result = await resolveUser(
+      new Request('http://localhost/api/settings', { headers: { Authorization: 'bearer lower' } }),
+    )
+
+    expect(result.authMethod).toBe('device-token')
+    expect(admin._spies.updateEq).toHaveBeenCalledWith('token', 'lower')
+  })
+
   it('uses a supplied device token over another account’s web session', async () => {
     mockCreateClient.mockResolvedValue({
       auth: {
