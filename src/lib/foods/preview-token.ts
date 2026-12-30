@@ -17,8 +17,15 @@ function signingKey(): Uint8Array {
   return createHash('sha256').update(`${AUDIENCE}:${secret}`).digest()
 }
 
-export function signFoodPreview(food: CatalogFood): Promise<string> {
-  return new SignJWT({ food })
+/**
+ * `personal` marks data that is not tied to the barcode by a provider (a match by
+ * name, or a fallback during an outage). It is saved to the user's own foods,
+ * because a guess must not decide the shared catalog.
+ */
+export type PreviewScope = 'shared' | 'personal'
+
+export function signFoodPreview(food: CatalogFood, scope: PreviewScope = 'shared'): Promise<string> {
+  return new SignJWT({ food, scope })
     .setProtectedHeader({ alg: 'HS256' })
     .setAudience(AUDIENCE)
     .setIssuedAt()
@@ -27,21 +34,25 @@ export function signFoodPreview(food: CatalogFood): Promise<string> {
 }
 
 /** The signed food, or null when the token is forged, altered or expired. */
-export async function verifyFoodPreview(token: string): Promise<CatalogFood | null> {
+export async function verifyFoodPreview(
+  token: string,
+): Promise<{ food: CatalogFood; scope: PreviewScope } | null> {
   try {
     const { payload } = await jwtVerify(token, signingKey(), {
       audience: AUDIENCE,
       algorithms: ['HS256'],
     })
     const parsed = catalogFoodSchema.safeParse(payload.food)
-    return parsed.success ? parsed.data : null
+    if (!parsed.success) return null
+    // Anything but an explicit "shared" stays out of the shared catalog
+    return { food: parsed.data, scope: payload.scope === 'shared' ? 'shared' : 'personal' }
   } catch {
     return null
   }
 }
 
 /** Client-facing preview: no id until saved, plus the proof needed to save it. */
-export async function toFoodPreview(food: CatalogFood) {
+export async function toFoodPreview(food: CatalogFood, scope: PreviewScope = 'shared') {
   const now = new Date().toISOString()
   return {
     ...food,
@@ -49,6 +60,6 @@ export async function toFoodPreview(food: CatalogFood) {
     user_id: null,
     created_at: now,
     updated_at: now,
-    catalog_token: await signFoodPreview(food),
+    catalog_token: await signFoodPreview(food, scope),
   }
 }

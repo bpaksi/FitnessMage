@@ -4,7 +4,8 @@
 -- Shared catalog rows (user_id IS NULL) are read-only to app users; only the
 -- service role (which bypasses RLS) writes them, from server-authored data.
 --
--- Changes policies, indexes and adds one function. No rows are modified.
+-- Changes policies, indexes, one foreign key and adds one function. No rows are
+-- modified.
 
 -- ── foods policies ───────────────────────────────────────────
 -- The SELECT policy from the initial schema is already correct and is kept.
@@ -72,6 +73,20 @@ CREATE POLICY "Favorites reference visible foods" ON food_favorites
     EXISTS (SELECT 1 FROM foods WHERE foods.id = food_favorites.food_id
       AND (foods.user_id IS NULL OR foods.user_id = auth.uid()))
   );
+CREATE POLICY "Favorites stay on visible foods" ON food_favorites
+  AS RESTRICTIVE FOR UPDATE USING (true) WITH CHECK (
+    EXISTS (SELECT 1 FROM foods WHERE foods.id = food_favorites.food_id
+      AND (foods.user_id IS NULL OR foods.user_id = auth.uid()))
+  );
+
+-- ── a food in a saved meal cannot be deleted ─────────────────
+-- Reports read a logged meal's current foods, so cascading would rewrite
+-- history. Checked at commit (not RESTRICT) so that deleting an account, which
+-- removes the meals and the foods together, still works.
+ALTER TABLE meal_foods
+  DROP CONSTRAINT meal_foods_food_id_fkey,
+  ADD CONSTRAINT meal_foods_food_id_fkey FOREIGN KEY (food_id)
+    REFERENCES foods(id) ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;
 
 -- ── barcode uniqueness is per owner ──────────────────────────
 -- A global UNIQUE let one user's private food claim a barcode for everyone.

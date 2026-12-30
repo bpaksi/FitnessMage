@@ -148,31 +148,28 @@ export async function searchDSLD(
   productName: string,
   brand?: string,
 ): Promise<DSLDSearchResult[]> {
-  try {
-    const url = new URL(`${BASE_URL}/search-filter`)
-    url.searchParams.set('q', productName)
-    if (brand) url.searchParams.set('brand', brand)
-    url.searchParams.set('size', '15')
-    url.searchParams.set('status', '1')
+  const url = new URL(`${BASE_URL}/search-filter`)
+  url.searchParams.set('q', productName)
+  if (brand) url.searchParams.set('brand', brand)
+  url.searchParams.set('size', '15')
+  url.searchParams.set('status', '1')
 
-    const res = await fetch(url.toString(), {
-      signal: AbortSignal.timeout(5000),
-    })
+  const res = await fetch(url.toString(), {
+    signal: AbortSignal.timeout(5000),
+  })
 
-    if (!res.ok) return []
+  // An outage must not look like "no matches" (fetch failures and timeouts throw too)
+  if (!res.ok) throw new Error(`DSLD search failed with status ${res.status}`)
 
-    const data: DSLDSearchResponse = await res.json()
-    const hits = data.hits ?? []
+  const data: DSLDSearchResponse = await res.json()
+  const hits = data.hits ?? []
 
-    return hits.map((h) => ({
-      id: h._id,
-      score: h._score,
-      fullName: h._source.fullName,
-      brandName: h._source.brandName,
-    }))
-  } catch {
-    return []
-  }
+  return hits.map((h) => ({
+    id: h._id,
+    score: h._score,
+    fullName: h._source.fullName,
+    brandName: h._source.brandName,
+  }))
 }
 
 export async function fetchDSLDLabel(labelId: string): Promise<DSLDLabel | null> {

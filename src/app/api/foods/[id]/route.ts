@@ -72,17 +72,6 @@ export async function DELETE(request: Request, { params }: Context) {
     const denied = await ownershipError(auth, id)
     if (denied) return denied
 
-    // Reports read a logged meal's current foods, so removing one rewrites history
-    const { data: inMeals, error: mealError } = await auth.supabase
-      .from('meal_foods')
-      .select('id')
-      .eq('food_id', id)
-      .limit(1)
-    if (mealError) return error('Failed to delete food', 500)
-    if (inMeals?.length) {
-      return error('This food is used in a saved meal. Remove it from the meal first.', 409)
-    }
-
     const { error: dbError } = await auth.supabase
       .from('foods')
       .delete()
@@ -90,6 +79,10 @@ export async function DELETE(request: Request, { params }: Context) {
       .eq('user_id', auth.userId)
 
     if (dbError) {
+      // meal_foods keeps its food: reports read a logged meal's current foods
+      if (dbError.code === '23503') {
+        return error('This food is used in a saved meal. Remove it from the meal first.', 409)
+      }
       // daily_log requires a food or a meal, so a logged food cannot be removed
       if (dbError.code === '23514') {
         return error('This food is in your log and cannot be deleted', 409)

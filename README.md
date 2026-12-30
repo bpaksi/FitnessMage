@@ -131,7 +131,7 @@ supabase/
 ## Food Ownership
 
 - A food with `user_id` set is private: only its owner can read or change it.
-- A food with `user_id IS NULL` is in the shared catalog: read-only to users. It is written only by `src/lib/foods/shared-catalog.ts` (service role), from a provider preview the server signed.
+- A food with `user_id IS NULL` is in the shared catalog: read-only to users. It is written only by `src/lib/foods/shared-catalog.ts` (service role), from a provider preview the server signed. Data not tied to the barcode by a provider (a supplement label or USDA entry matched by name, or a fallback during an outage) is saved to the user's own foods instead.
 - Food request bodies are validated against the allow-lists in `src/lib/foods/schema.ts`; unknown fields, including ownership, are rejected.
 - Food references (log, meals, favorites) must point to a food the user can see.
 - A food that a saved meal or the log uses cannot be deleted.

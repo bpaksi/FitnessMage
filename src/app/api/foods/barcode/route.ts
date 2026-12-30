@@ -63,6 +63,12 @@ function detectSupplement(categories?: string): boolean {
   return !FOOD_KEYWORDS.some((kw) => lower.includes(kw))
 }
 
+/** UPC and EAN forms of one code differ only by leading zeros. */
+function sameBarcode(gtin: string | undefined, code: string): boolean {
+  const strip = (v: string) => v.replace(/^0+/, '')
+  return !!gtin && strip(gtin) === strip(code)
+}
+
 /** Build a food row from OpenFoodFacts data including micronutrients.
  *  Prefers per-serving values when available so the numbers match the label. */
 function buildOFFFood(
@@ -179,40 +185,37 @@ export async function GET(request: Request) {
     let dsldExact = false
 
     if (supplement && offProduct) {
+      const unavailable = () =>
+        error('Supplement database is unavailable. Try again later.', 503)
       try {
         const productName = offProduct.product_name as string
         const brand = offProduct.brands as string | undefined
+        const results = await searchDSLD(productName, brand)
+        const { match, exact } = pickBestDSLDMatch(results, productName)
+        dsldExact = exact
 
         if (forcedDsldId) {
-          // Only a candidate for this product: the result can reach the shared catalog
-          const candidates = await searchDSLD(productName, brand)
-          if (candidates.length === 0) {
-            return error('Supplement database is unavailable. Try again later.', 503)
-          }
-          if (!candidates.some((c) => String(c.id) === forcedDsldId)) {
+          // Only a candidate for this product can be chosen
+          if (!results.some((c) => String(c.id) === forcedDsldId)) {
             return error('That supplement does not match this product')
           }
           const label = await fetchDSLDLabel(forcedDsldId)
-          if (label) {
-            dsldFood = transformDSLDFood(label)
-            dsldExact = true
-          }
-        } else {
-          const results = await searchDSLD(productName, brand)
-          const { match, exact } = pickBestDSLDMatch(results, productName)
-          dsldExact = exact
-          if (match) {
-            if (exact) {
-              const label = await fetchDSLDLabel(match.id)
-              if (label) dsldFood = transformDSLDFood(label)
-            } else {
-              // No exact match — return candidates for user selection
-              dsldCandidates = results
-            }
+          // Falling back to another source would not be what the user picked
+          if (!label) return unavailable()
+          dsldFood = transformDSLDFood(label)
+        } else if (match) {
+          if (exact) {
+            const label = await fetchDSLDLabel(match.id)
+            if (label) dsldFood = transformDSLDFood(label)
+            else providerFailed = true
+          } else {
+            // No exact match — return candidates for user selection
+            dsldCandidates = results
           }
         }
       } catch {
-        // DSLD lookup failed — fall through to USDA
+        if (forcedDsldId) return unavailable()
+        providerFailed = true // fall through to USDA
       }
     }
 
@@ -231,6 +234,8 @@ export async function GET(request: Request) {
 
     // Fall back to USDA when OFF has no nutritional data and DSLD didn't match
     let usdaFood: ReturnType<typeof transformUSDAFood> = null
+    // False when the USDA hit came from a name search or lists another barcode
+    let usdaMatchesBarcode = false
     const apiKey = process.env.USDA_API_KEY
     if (offEmpty && !dsldFood && apiKey) {
       try {
@@ -246,6 +251,7 @@ export async function GET(request: Request) {
           const t = transformUSDAFood(r, { allowEmptyMacros: supplement })
           if (t) {
             usdaFood = t
+            usdaMatchesBarcode = sameBarcode(r.gtinUpc, code)
             break
           }
         }
@@ -287,21 +293,46 @@ export async function GET(request: Request) {
     if (!food || (!supplement && isFoodDataEmpty(food))) return notFound()
 
     // Return preview without saving — food is persisted only when user logs it
-    return ok(await toFoodPreview(food))
+    // The shared catalog only takes data a provider ties to this barcode. Labels
+    // matched by name, and results degraded by an outage, stay with the user.
+    const guessed = dsldFood !== null || (usdaFood !== null && !usdaMatchesBarcode)
+    return ok(await toFoodPreview(food, guessed || providerFailed ? 'personal' : 'shared'))
   })
 }
 
 /** Persist an external food (barcode or search) when the user logs it */
 export async function POST(request: Request) {
-  return withUser(request, async () => {
+  return withUser(request, async ({ userId, supabase }) => {
     const body = await parseBody(request, savePreviewSchema)
     if (!body.ok) return body.response
 
     // Only the signed server copy is written; client-sent values are ignored
-    const food = await verifyFoodPreview(body.data.catalog_token)
-    if (!food) return error('This food preview has expired. Search or scan again.', 400)
+    const preview = await verifyFoodPreview(body.data.catalog_token)
+    if (!preview) return error('This food preview has expired. Search or scan again.', 400)
+    const { food, scope } = preview
 
-    const saved = await saveSharedCatalogFood(food)
-    return ok(saved.food, saved.created ? 201 : 200)
+    if (scope === 'shared') {
+      const saved = await saveSharedCatalogFood(food)
+      return ok(saved.food, saved.created ? 201 : 200)
+    }
+
+    const { data, error: dbError } = await supabase
+      .from('foods')
+      .insert({ ...food, user_id: userId })
+      .select()
+      .single()
+    if (!dbError) return ok(data, 201)
+
+    // They already have a food for this barcode: keep it
+    if (dbError.code === '23505' && food.barcode) {
+      const { data: own } = await supabase
+        .from('foods')
+        .select('*')
+        .eq('barcode', food.barcode)
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (own) return ok(own)
+    }
+    return error('Failed to save food', 500)
   })
 }

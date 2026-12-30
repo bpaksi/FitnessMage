@@ -202,6 +202,49 @@ describe('references to foods', () => {
     await run(bob, add, [meal, BOB_FOOD])
     await expect(run(bob, add, [meal, ALICE_FOOD])).rejects.toThrow(/row-level security/)
   })
+
+  it('refuses re-pointing an existing row at another user’s food', async () => {
+    const meal = '20000000-0000-4000-8000-00000000000c'
+    await db.query(`INSERT INTO meals (id, user_id, name) VALUES ($1, $2, 'Bob meal 2')`, [meal, BOB])
+    await db.query('INSERT INTO meal_foods (meal_id, food_id) VALUES ($1, $2)', [meal, BOB_FOOD])
+    await db.query(`INSERT INTO daily_log (user_id, date, food_id) VALUES ($1, '2026-01-02', $2)`, [BOB, BOB_FOOD])
+    await db.query('INSERT INTO food_favorites (user_id, food_id) VALUES ($1, $2)', [BOB, BOB_FOOD])
+
+    for (const table of ['meal_foods', 'daily_log', 'food_favorites']) {
+      await expect(
+        run({ user: BOB }, `UPDATE ${table} SET food_id = $1 WHERE food_id = $2`, [ALICE_FOOD, BOB_FOOD]),
+      ).rejects.toThrow(/row-level security/)
+    }
+  })
+})
+
+describe('deleting a food that a saved meal uses', () => {
+  const USER = '00000000-0000-4000-8000-00000000000c'
+  const FOOD = '10000000-0000-4000-8000-00000000000c'
+  const MEAL = '20000000-0000-4000-8000-00000000000d'
+
+  beforeAll(async () => {
+    await db.query('INSERT INTO auth.users (id) VALUES ($1)', [USER])
+    await db.query(`INSERT INTO foods (id, name, user_id) VALUES ($1, 'Carol rice', $2)`, [FOOD, USER])
+    await db.query(`INSERT INTO meals (id, user_id, name) VALUES ($1, $2, 'Carol bowl')`, [MEAL, USER])
+    await db.query('INSERT INTO meal_foods (meal_id, food_id) VALUES ($1, $2)', [MEAL, FOOD])
+  })
+
+  it('is refused by the database, even without the API', async () => {
+    await db.exec('BEGIN')
+    await db.query(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [USER])
+    await db.exec('SET LOCAL ROLE authenticated')
+    await db.query('DELETE FROM foods WHERE id = $1', [FOOD])
+    // The constraint is deferred, so it fails at commit
+    await expect(db.exec('COMMIT')).rejects.toThrow(/meal_foods_food_id_fkey/)
+    await db.exec('ROLLBACK')
+    expect((await db.query('SELECT 1 FROM meal_foods WHERE food_id = $1', [FOOD])).rows).toHaveLength(1)
+  })
+
+  it('does not stop the account from being deleted', async () => {
+    await db.query('DELETE FROM auth.users WHERE id = $1', [USER])
+    expect((await db.query('SELECT 1 FROM foods WHERE id = $1', [FOOD])).rows).toHaveLength(0)
+  })
 })
 
 describe('barcode uniqueness', () => {

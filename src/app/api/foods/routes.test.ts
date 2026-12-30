@@ -198,16 +198,16 @@ describe('DELETE /api/foods/[id]', () => {
     expect(user.argsOf('delete')).toBeUndefined()
   })
 
-  it('keeps a food that a saved meal uses, so reports do not change', async () => {
-    signIn([{ data: { user_id: USER } }, { data: [{ id: ID }] }])
+  it('explains that a food in a saved meal cannot be deleted', async () => {
+    signIn([{ data: { user_id: USER } }, { error: { message: 'fk', code: '23503' } }])
     const res = await deleteFood(req('/x', 'DELETE'), ctx())
 
     expect(res.status).toBe(409)
-    expect(user.argsOf('delete')).toBeUndefined()
+    expect((await res.json()).error).toContain('saved meal')
   })
 
   it('explains that a logged food cannot be deleted', async () => {
-    signIn([{ data: { user_id: USER } }, { data: [] }, { error: { message: 'check', code: '23514' } }])
+    signIn([{ data: { user_id: USER } }, { error: { message: 'check', code: '23514' } }])
     const res = await deleteFood(req('/x', 'DELETE'), ctx())
 
     expect(res.status).toBe(409)
@@ -273,7 +273,10 @@ describe('GET /api/foods/search', () => {
     const [preview] = await (await searchFoods(req('/x?q=peanut'))).json()
 
     expect(preview).toMatchObject({ id: '', user_id: null, name: 'Peanut Butter', source: 'usda' })
-    expect(await verifyFoodPreview(preview.catalog_token)).toMatchObject({ calories: 190 })
+    expect(await verifyFoodPreview(preview.catalog_token)).toMatchObject({
+      scope: 'shared',
+      food: { calories: 190 },
+    })
   })
 })
 
@@ -301,6 +304,28 @@ describe('GET /api/foods/barcode', () => {
     expect(res.status).toBe(200)
   })
 
+  const offProduct = json({
+    status: 1,
+    product: { product_name: 'Peanut Butter', nutriments: { 'energy-kcal_100g': 600, proteins_100g: 25 } },
+  })
+
+  it.each([
+    ['OpenFoodFacts data for the code', { off: offProduct }, 'shared'],
+    ['a USDA entry with this barcode', { off: json({ status: 0 }), usda: json({ foods: [usdaHit] }) }, 'shared'],
+    [
+      'a USDA entry with another barcode',
+      { off: json({ status: 0 }), usda: json({ foods: [{ ...usdaHit, gtinUpc: '999999999999' }] }) },
+      'personal',
+    ],
+    ['a fallback while a provider is down', { usda: json({ foods: [usdaHit] }) }, 'personal'],
+  ])('scopes %s as %s', async (_label, providers, scope) => {
+    signIn([{ data: [] }])
+    stubProviders(providers)
+    const body = await (await lookupBarcode(req('/x?code=012345678905'))).json()
+
+    expect((await verifyFoodPreview(body.catalog_token))?.scope).toBe(scope)
+  })
+
   describe('choosing a supplement', () => {
     const off = json({
       status: 1,
@@ -309,56 +334,55 @@ describe('GET /api/foods/barcode', () => {
     const hit = { _id: '111', _score: 1, _source: { fullName: 'Vitamin D3', brandName: 'A' } }
     const label = { id: '111', fullName: 'Vitamin D3', ingredientRows: [], servingSizes: [] }
 
-    function stubDsld() {
+    const near = { _id: '222', _score: 1, _source: { fullName: 'Vitamin D3 5000', brandName: 'A' } }
+
+    function stubDsld(search = json({ hits: [hit, near] }), labelResponse = json(label)) {
       const fetchMock = vi.fn(async (input: string | URL) => {
         const url = String(input)
         if (url.includes('openfoodfacts')) return off()
-        if (url.includes('search-filter')) return Response.json({ hits: [hit] })
-        return Response.json(label)
+        if (url.includes('search-filter')) return search()
+        return labelResponse()
       })
       vi.stubGlobal('fetch', fetchMock)
       return fetchMock
     }
 
-    it('accepts a candidate for the scanned product', async () => {
+    const choose = async (id: string) => {
       signIn([{ data: [] }])
-      stubDsld()
-      const res = await lookupBarcode(req('/x?code=012345678905&dsld_id=111'))
+      return lookupBarcode(req(`/x?code=012345678905&dsld_id=${id}`))
+    }
 
-      expect((await res.json()).source).toBe('dsld')
+    // Labels are matched by name, not barcode, so none may reach the catalog
+    it.each([
+      ['the exact match', '111'],
+      ['another candidate', '222'],
+    ])('keeps %s out of the shared catalog', async (_label, id) => {
+      stubDsld()
+      const body = await (await choose(id)).json()
+
+      expect(body.source).toBe('dsld')
+      expect((await verifyFoodPreview(body.catalog_token))?.scope).toBe('personal')
     })
 
     it('refuses a label that is not a candidate', async () => {
-      signIn([{ data: [] }])
       const fetchMock = stubDsld()
-      const res = await lookupBarcode(req('/x?code=012345678905&dsld_id=999'))
 
-      expect(res.status).toBe(400)
+      expect((await choose('999')).status).toBe(400)
       expect(fetchMock.mock.calls.map(([u]) => String(u)).join()).not.toContain('/label/')
     })
-  })
 
-  it('prefers the caller’s own food over the catalog row', async () => {
-    const row = { calories: 1, protein: 0, carbs: 0, fat: 0 }
-    signIn([{ data: [{ ...row, user_id: null }, { ...row, user_id: USER }] }])
-    const res = await lookupBarcode(req('/x?code=012345678905'))
+    it('calls an empty search a mismatch, not an outage', async () => {
+      stubDsld(json({ hits: [] }))
+      expect((await choose('111')).status).toBe(400)
+    })
 
-    expect((await res.json()).user_id).toBe(USER)
-  })
-
-  it('says not found when every provider answers with nothing', async () => {
-    signIn([{ data: [] }])
-    stubProviders({ off: json({ status: 0 }), usda: json({ foods: [] }) })
-    expect((await lookupBarcode(req('/x?code=012345678905'))).status).toBe(404)
-  })
-
-  it.each([
-    ['both providers are down', {}],
-    ['only the fallback is down', { off: json({ status: 0 }) }],
-  ])('says unavailable when %s', async (_label, providers) => {
-    signIn([{ data: [] }])
-    stubProviders(providers)
-    expect((await lookupBarcode(req('/x?code=012345678905'))).status).toBe(503)
+    it.each([
+      ['the search fails', json({}, 500), json(label)],
+      ['the label fails', json({ hits: [hit] }), json({}, 500)],
+    ])('says unavailable when %s', async (_label, search, labelResponse) => {
+      stubDsld(search, labelResponse)
+      expect((await choose('111')).status).toBe(503)
+    })
   })
 })
 
@@ -374,6 +398,16 @@ describe('POST /api/foods/barcode', () => {
     updated_at: 'now',
     catalog_token: await signFoodPreview(catalogFood),
     ...extra,
+  })
+
+  it('saves a hand-picked match to the user’s own foods only', async () => {
+    signIn([{ data: { id: ID, user_id: USER } }])
+    const catalog_token = await signFoodPreview(catalogFood, 'personal')
+    const res = await saveBarcode(req('/x', 'POST', await preview({ catalog_token })))
+
+    expect(res.status).toBe(201)
+    expect(user.argsOf('insert')?.[0]).toEqual({ ...catalogFood, user_id: USER })
+    expect(mocks.createAdminClient).not.toHaveBeenCalled()
   })
 
   it('writes the signed food to the catalog, ignoring altered values', async () => {
