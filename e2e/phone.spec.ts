@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, loggedEntries, stubCamera, test, TODAY } from './support/fixtures'
+import { expect, loggedEntries, seedLoggedMeal, stubCamera, test, TODAY } from './support/fixtures'
 import { pairPhone, signIn, signOut } from './support/journeys'
 
 /** A real touch swipe: the row's actions are only reachable this way. */
@@ -94,5 +94,52 @@ test('pair the phone, add foods, change servings and reload', async ({ page, use
     await openLunch(page)
     await expect(page.getByRole('button', { name: /E2e Scanned Bar.*200 cal/ })).toBeVisible()
     await expect(edited).toBeVisible()
+  })
+})
+
+test('edit a logged saved meal, delete it and undo', async ({ page, user, openDevice }) => {
+  const seeded = await seedLoggedMeal(user.id, 'E2e phone Bowl')
+  const desktop = await openDevice('desktop')
+  await signIn(desktop, user)
+  await pairPhone(page, desktop)
+  await page.getByRole('link', { name: 'Track', exact: true }).click()
+  await openLunch(page)
+
+  const row = (calories: number) =>
+    page.getByRole('button', { name: new RegExp(`E2e phone Bowl.*${calories} cal`) })
+
+  const changeServings = async (from: number, button: string) => {
+    await swipeLeft(page, row(from))
+    await page.getByRole('button', { name: 'Edit quantity' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Edit Entry' })
+    await sheet.getByRole('button', { name: button }).click()
+    await sheet.getByRole('button', { name: button }).click()
+    const saved = page.waitForResponse((r) => r.request().method() === 'PATCH')
+    await sheet.getByRole('button', { name: 'Save Changes' }).click()
+    await saved
+    await expect(sheet).toBeHidden()
+  }
+
+  await test.step('1 to 1.5 servings and back', async () => {
+    await changeServings(301, 'Increase servings')
+    await expect(row(452)).toBeVisible()
+    await changeServings(452, 'Decrease servings')
+    await expect(row(301)).toBeVisible()
+    expect(await seeded.rows()).toEqual([seeded.entry])
+  })
+
+  await test.step('delete and undo restore the same entry', async () => {
+    await swipeLeft(page, row(301))
+    await page.getByRole('button', { name: 'Delete entry' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+    await expect(row(301)).toBeHidden()
+
+    const restored = page.waitForResponse((r) => r.url().endsWith('/api/log/restore'))
+    await page.getByRole('button', { name: 'Undo' }).click()
+    expect((await restored).status()).toBe(201)
+    await page.reload()
+    await openLunch(page)
+    await expect(row(301)).toBeVisible()
+    expect(await seeded.rows()).toEqual([seeded.entry])
   })
 })

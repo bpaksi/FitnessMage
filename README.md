@@ -155,7 +155,8 @@ supabase/
 - A food with `user_id IS NULL` is in the shared catalog: read-only to users. It is written only by `src/lib/foods/shared-catalog.ts` (service role), from a provider preview the server signed. Data not tied to the barcode by a provider (a supplement label or USDA entry matched by name, or a fallback during an outage) is saved to the user's own foods instead.
 - Food request bodies are validated against the allow-lists in `src/lib/foods/schema.ts`; unknown fields, including ownership, are rejected.
 - Food references (log, meals, favorites) must point to a food the user can see.
-- A food that a saved meal or the log uses cannot be deleted.
+- A food that a saved meal or the log uses cannot be deleted. A logged saved meal cannot be deleted either.
+- A log entry keeps the serving and nutrition it was created with. Editing servings scales from that snapshot, copying copies it, and undoing a delete puts the same row back.
 - Search and barcode lookups answer `503` when the external database is unavailable and nothing local matches, so an outage is not shown as "no results".
 
 ## Calendar Dates & Timezones

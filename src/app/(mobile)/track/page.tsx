@@ -24,6 +24,7 @@ import {
   revalidateCacheKey,
   type SwrMutateLike,
 } from '@/lib/mobile/optimistic-log'
+import { restorePayload } from '@/lib/mobile/restore-payload'
 import { getMealTypeForTime } from '@/lib/utils/meal-time'
 import { BottomNav } from '@/components/mobile/bottom-nav'
 import { DatePicker } from '@/components/mobile/date-picker'
@@ -161,46 +162,31 @@ export default function TrackPage() {
       vibrate()
       setDeletingEntry(null)
       const targetDate = entry.date || selectedDate
-      const undoKey = createIdempotencyKey()
 
+      // Puts the same row back (time, type and values), so it is safe to retry
       const undoDelete = async () => {
-        try {
-          if (entry.food_id) {
-            await apiClient('/api/log', {
+        await executeOptimisticLogAdd({
+          cache,
+          mutate: typedMutate,
+          targetDate,
+          optimisticEntry: entry,
+          execute: () =>
+            apiClient<DailyLogEntry>('/api/log/restore', {
               method: 'POST',
-              idempotencyKey: undoKey,
-              body: {
-                food_id: entry.food_id,
-                date: targetDate,
-                meal_type: entry.meal_type,
-                servings: entry.servings,
+              body: restorePayload(entry),
+            }),
+          onFailure: (err) => {
+            if (isAuthLossError(err)) return
+            toast.error(getUserErrorMessage(err, 'Unable to restore entry. Please try again.'), {
+              action: {
+                label: 'Retry',
+                onClick: () => {
+                  void undoDelete()
+                },
               },
             })
-          } else if (entry.meal_id) {
-            await apiClient('/api/log', {
-              method: 'POST',
-              idempotencyKey: undoKey,
-              body: {
-                meal_id: entry.meal_id,
-                date: targetDate,
-                meal_type: entry.meal_type,
-                servings: entry.servings,
-              },
-            })
-          }
-          revalidateCacheKey(typedMutate, dailyLogKey(targetDate))
-          revalidateCacheKey(typedMutate, dailySummaryKey(targetDate))
-        } catch (err) {
-          if (isAuthLossError(err)) return
-          toast.error(getUserErrorMessage(err, 'Unable to restore entry. Please try again.'), {
-            action: {
-              label: 'Retry',
-              onClick: () => {
-                void undoDelete()
-              },
-            },
-          })
-        }
+          },
+        })
       }
 
       await executeOptimisticLogDelete({

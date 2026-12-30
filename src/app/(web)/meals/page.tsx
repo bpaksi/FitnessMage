@@ -55,7 +55,8 @@ export default function MealsPage() {
       toast.success('Meal deleted')
       fetchMeals()
     } else {
-      toast.error('Failed to delete meal')
+      const body = (await res.json().catch(() => null)) as { error?: string } | null
+      toast.error(body?.error ?? 'Failed to delete meal')
     }
   }
 

@@ -55,6 +55,35 @@ export async function loggedEntries(userId: string) {
   return (data ?? []).map((e) => ({ ...e, servings: Number(e.servings), calories: Number(e.calories) }))
 }
 
+/** A saved meal logged once at lunch today, removed with the user. */
+export async function seedLoggedMeal(userId: string, name: string) {
+  const admin = adminClient()
+  const meal = check(await admin.from('meals').insert({ user_id: userId, name }).select('id').single()).data!
+  check(
+    await admin.from('daily_log').insert({
+      user_id: userId,
+      date: TODAY,
+      meal_id: meal.id,
+      meal_type: 'lunch',
+      servings: 1,
+      calories: 301.11,
+      protein: 10.01,
+      carbs: 50.05,
+      fat: 5.55,
+      logged_at: '2026-03-11T16:00:00+00:00',
+    }),
+  )
+  const rows = async () =>
+    check(
+      await admin
+        .from('daily_log')
+        .select('id, date, meal_id, meal_type, servings, calories, protein, carbs, fat, logged_at')
+        .eq('user_id', userId),
+    ).data!
+  const [entry] = await rows()
+  return { entry, rows }
+}
+
 /** Fixed clock and no traffic beyond the app itself. */
 async function prepare(context: BrowserContext) {
   await context.clock.setFixedTime(NOW)
