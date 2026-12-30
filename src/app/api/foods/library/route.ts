@@ -1,9 +1,8 @@
-import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ok, error } from '@/lib/api/response'
+import { withUser } from '@/lib/api/route-helpers'
 
 export async function GET(request: Request) {
-  try {
-    const { userId, supabase } = await resolveUser(request)
+  return withUser(request, async ({ userId, supabase }) => {
 
     // 1. Get user's manual foods
     const { data: manualFoods, error: manualError } = await supabase
@@ -12,7 +11,7 @@ export async function GET(request: Request) {
       .eq('source', 'manual')
       .eq('user_id', userId)
 
-    if (manualError) return error(manualError.message)
+    if (manualError) return error('Failed to load food library', 500)
 
     // 2. Get distinct food_ids from the user's daily log
     const { data: logEntries, error: logError } = await supabase
@@ -21,7 +20,7 @@ export async function GET(request: Request) {
       .eq('user_id', userId)
       .not('food_id', 'is', null)
 
-    if (logError) return error(logError.message)
+    if (logError) return error('Failed to load food library', 500)
 
     const manualIds = new Set((manualFoods || []).map((f) => f.id))
     const loggedFoodIds = [...new Set(
@@ -38,7 +37,7 @@ export async function GET(request: Request) {
         .select('*')
         .in('id', loggedFoodIds)
 
-      if (foodsError) return error(foodsError.message)
+      if (foodsError) return error('Failed to load food library', 500)
       loggedFoods = data || []
     }
 
@@ -47,7 +46,5 @@ export async function GET(request: Request) {
     allFoods.sort((a, b) => a.name.localeCompare(b.name))
 
     return ok(allFoods)
-  } catch {
-    return unauthorized()
-  }
+  })
 }

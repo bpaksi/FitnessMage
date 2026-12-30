@@ -102,7 +102,7 @@ pnpm check
 
 The build needs a `.env.local`. Without a local Supabase, the placeholders are enough (`cp .env.local.example .env.local`; this overwrites an existing file). The build downloads the Inter font from Google Fonts, so it needs network access.
 
-Tests live next to the code as `src/**/*.test.ts`; shared typed fixtures are in `src/test/fixtures/`.
+Tests live next to the code as `src/**/*.test.ts`; shared typed fixtures are in `src/test/fixtures/`. `src/test/db/` applies every migration to an in-process Postgres ([PGlite](https://pglite.dev)) to test row-level security without Docker.
 
 ## Project Structure
 
@@ -127,6 +127,13 @@ supabase/
 - **Web:** Supabase session auth via cookies
 - **Mobile:** Device tokens stored in localStorage, linked via QR code scan
 - `resolveUser()` tries session auth first, then falls back to device token from the `Authorization` header
+
+## Food Ownership
+
+- A food with `user_id` set is private: only its owner can read or change it.
+- A food with `user_id IS NULL` is in the shared catalog: read-only to users. It is written only by `src/lib/foods/shared-catalog.ts` (service role), from a provider preview the server signed.
+- Food request bodies are validated against the allow-lists in `src/lib/foods/schema.ts`; unknown fields, including ownership, are rejected.
+- Search and barcode lookups answer `503` when the external database is unavailable and nothing local matches, so an outage is not shown as "no results".
 
 ## Calendar Dates & Timezones
 

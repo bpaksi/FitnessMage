@@ -22,7 +22,7 @@ export function SearchTab({ active, onSelectFood, onQuickAddFood }: SearchTabPro
       requestAnimationFrame(() => inputRef.current?.focus())
     }
   }, [active])
-  const { foods, isLoading } = useFoodSearch(query)
+  const { foods, error, isLoading } = useFoodSearch(query)
 
   return (
     <div className="space-y-3">
@@ -42,7 +42,11 @@ export function SearchTab({ active, onSelectFood, onQuickAddFood }: SearchTabPro
         </div>
       )}
 
-      {!isLoading && query.length >= 2 && foods.length === 0 && (
+      {!isLoading && error && (
+        <p role="alert" className="py-6 text-center text-sm text-[#f59e0b]">{error.message}</p>
+      )}
+
+      {!isLoading && !error && query.length >= 2 && foods.length === 0 && (
         <p className="py-6 text-center text-sm text-[#64748b]">
           No results for &ldquo;{query}&rdquo;
         </p>

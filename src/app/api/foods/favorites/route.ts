@@ -1,11 +1,11 @@
-import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ok, error } from '@/lib/api/response'
+import { parseBody, withUser } from '@/lib/api/route-helpers'
+import { foodRefSchema } from '@/lib/foods/schema'
 import { ensureUserFood } from '@/lib/utils/ensure-user-food'
 import type { Food } from '@/lib/types/food'
 
 export async function GET(request: Request) {
-  try {
-    const { userId, supabase } = await resolveUser(request)
+  return withUser(request, async ({ userId, supabase }) => {
 
     const { data, error: dbError } = await supabase
       .from('food_favorites')
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
 
-    if (dbError) return error(dbError.message)
+    if (dbError) return error('Failed to load favorites', 500)
 
     // Deduplicate by name+serving_size+brand, preferring user-owned foods
     const seen = new Map<string, { food: Record<string, unknown>; hasOwner: boolean }>()
@@ -30,15 +30,14 @@ export async function GET(request: Request) {
 
     const foods = [...seen.values()].map((v) => ({ ...v.food, is_favorite: true }))
     return ok(foods)
-  } catch {
-    return unauthorized()
-  }
+  })
 }
 
 export async function POST(request: Request) {
-  try {
-    const { userId, supabase } = await resolveUser(request)
-    const { food_id } = await request.json()
+  return withUser(request, async ({ userId, supabase }) => {
+    const body = await parseBody(request, foodRefSchema)
+    if (!body.ok) return body.response
+    const { food_id } = body.data
 
     // Look up the food and ensure we favorite the user-owned copy
     const { data: food, error: foodError } = await supabase
@@ -57,18 +56,17 @@ export async function POST(request: Request) {
 
     if (dbError) {
       if (dbError.code === '23505') return ok({ already_exists: true })
-      return error(dbError.message)
+      return error('Failed to update favorites', 500)
     }
     return ok({ added: true }, 201)
-  } catch {
-    return unauthorized()
-  }
+  })
 }
 
 export async function DELETE(request: Request) {
-  try {
-    const { userId, supabase } = await resolveUser(request)
-    const { food_id } = await request.json()
+  return withUser(request, async ({ userId, supabase }) => {
+    const body = await parseBody(request, foodRefSchema)
+    if (!body.ok) return body.response
+    const { food_id } = body.data
 
     // Look up the food to find duplicates (system + user-owned copies)
     const { data: food } = await supabase
@@ -105,7 +103,7 @@ export async function DELETE(request: Request) {
         .eq('user_id', userId)
         .in('food_id', foodIds)
 
-      if (dbError) return error(dbError.message)
+      if (dbError) return error('Failed to update favorites', 500)
     } else {
       // Fallback: delete by exact food_id
       const { error: dbError } = await supabase
@@ -114,11 +112,9 @@ export async function DELETE(request: Request) {
         .eq('user_id', userId)
         .eq('food_id', food_id)
 
-      if (dbError) return error(dbError.message)
+      if (dbError) return error('Failed to update favorites', 500)
     }
 
     return ok({ removed: true })
-  } catch {
-    return unauthorized()
-  }
+  })
 }

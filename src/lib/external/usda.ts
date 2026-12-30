@@ -85,7 +85,8 @@ export async function searchUSDA(query: string, apiKey: string): Promise<USDAFoo
     signal: AbortSignal.timeout(5000),
   })
 
-  if (!res.ok) return []
+  // An outage must not look like "no matches" (fetch failures and timeouts throw too)
+  if (!res.ok) throw new Error(`USDA search failed with status ${res.status}`)
 
   const data: USDASearchResult = await res.json()
   return data.foods ?? []

@@ -1,12 +1,18 @@
-import { resolveUser } from '@/lib/auth/resolve-user'
-import { createAdminClient } from '@/lib/supabase/admin'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ok, error } from '@/lib/api/response'
+import { parseBody, withUser } from '@/lib/api/route-helpers'
 import { barcodeLimiter } from '@/lib/api/rate-limit'
 import { searchUSDA, transformUSDAFood } from '@/lib/external/usda'
 import { searchDSLD, fetchDSLDLabel, transformDSLDFood, pickBestDSLDMatch } from '@/lib/external/dsld'
-import type { Database } from '@/lib/supabase'
-
-type FoodInsert = Database['public']['Tables']['foods']['Insert']
+import { toFoodPreview, verifyFoodPreview } from '@/lib/foods/preview-token'
+import { saveSharedCatalogFood } from '@/lib/foods/shared-catalog'
+import {
+  barcodeSchema,
+  dsldIdSchema,
+  isFoodDataEmpty,
+  savePreviewSchema,
+  toCatalogFood,
+  validationMessage,
+} from '@/lib/foods/schema'
 
 /** OpenFoodFacts nutriment key → DB column */
 const OFF_NUTRIENT_MAP: Record<string, string> = {
@@ -41,25 +47,8 @@ const OFF_NUTRIENT_MAP: Record<string, string> = {
   'alcohol_100g': 'alcohol',
 }
 
-const MICRO_FIELDS = [
-  'fiber', 'sugar', 'sodium', 'saturated_fat', 'trans_fat', 'cholesterol',
-  'potassium', 'vitamin_d', 'calcium', 'iron', 'vitamin_a', 'vitamin_c',
-  'vitamin_e', 'vitamin_k', 'thiamin', 'riboflavin', 'niacin', 'vitamin_b6',
-  'folate', 'vitamin_b12', 'choline', 'retinol', 'magnesium', 'phosphorus',
-  'zinc', 'copper', 'selenium', 'manganese', 'monounsaturated_fat',
-  'polyunsaturated_fat', 'caffeine', 'alcohol', 'water_content',
-]
-
 function round1(n: number): number {
   return Math.round(n * 10) / 10
-}
-
-/** All macros are 0 and every micronutrient is null — data source had nothing */
-function isFoodDataEmpty(food: Record<string, unknown>): boolean {
-  if (food.calories !== 0 || food.protein !== 0 || food.carbs !== 0 || food.fat !== 0) {
-    return false
-  }
-  return MICRO_FIELDS.every((f) => food[f] == null)
 }
 
 /** Food keywords that override supplement classification from OFF categories */
@@ -122,25 +111,43 @@ function buildOFFFood(
 }
 
 export async function GET(request: Request) {
-  try {
-    const { userId, supabase } = await resolveUser(request)
+  return withUser(request, async ({ userId, supabase }) => {
     const { searchParams } = new URL(request.url)
-    const code = searchParams.get('code')
+    const rawCode = searchParams.get('code')
 
-    if (!code) return error('Barcode is required')
+    if (!rawCode) return error('Barcode is required')
+    // Validated before use: the code is interpolated into a provider URL
+    const parsedCode = barcodeSchema.safeParse(rawCode)
+    if (!parsedCode.success) return error(validationMessage(parsedCode.error))
+    const code = parsedCode.data
+
+    const forcedDsldId = searchParams.get('dsld_id')
+    if (forcedDsldId && !dsldIdSchema.safeParse(forcedDsldId).success) {
+      return error('Invalid supplement id')
+    }
 
     const rateResult = await barcodeLimiter(userId)
     if (!rateResult.success) return error('Too many requests', 429)
 
     // Check local DB first (user client sees own + shared foods via RLS)
-    const { data: existing } = await supabase
+    const { data: matches, error: dbError } = await supabase
       .from('foods')
       .select('*')
       .eq('barcode', code)
-      .single()
+    if (dbError) return error('Barcode lookup failed', 500)
 
-    // Return cached food only if it has real nutritional data
-    if (existing && !isFoodDataEmpty(existing)) return ok(existing)
+    // Return a cached food only if it has real data, preferring the user's own
+    const cached = (matches ?? [])
+      .filter((food) => !isFoodDataEmpty(food))
+      .sort((a, b) => Number(b.user_id === userId) - Number(a.user_id === userId))[0]
+    if (cached) return ok(cached)
+
+    // Set when a provider fails, so an outage is not reported as "not found"
+    let providerFailed = false
+    const notFound = () =>
+      providerFailed
+        ? error('Food databases are unavailable. Try again later.', 503)
+        : error('Product not found', 404)
 
     // Try OpenFoodFacts
     let offProduct: Record<string, unknown> | null = null
@@ -151,9 +158,11 @@ export async function GET(request: Request) {
       if (offRes.ok) {
         const offData = await offRes.json()
         if (offData.status === 1) offProduct = offData.product
+      } else if (offRes.status !== 404) {
+        providerFailed = true
       }
     } catch {
-      // OFF lookup failed — continue to USDA
+      providerFailed = true // continue to USDA
     }
 
     const nutriments = (offProduct?.nutriments ?? {}) as Record<string, unknown>
@@ -165,7 +174,6 @@ export async function GET(request: Request) {
     let dsldFood: ReturnType<typeof transformDSLDFood> | null = null
     let dsldCandidates: Awaited<ReturnType<typeof searchDSLD>> | null = null
     let dsldExact = false
-    const forcedDsldId = searchParams.get('dsld_id')
 
     if (supplement && offProduct) {
       try {
@@ -232,12 +240,12 @@ export async function GET(request: Request) {
           }
         }
       } catch {
-        // USDA lookup failed — continue with OFF data
+        providerFailed = true // continue with OFF data
       }
     }
 
     // Pick best available data
-    let foodData: FoodInsert
+    let foodData: Record<string, unknown>
     if (dsldFood) {
       foodData = {
         ...dsldFood,
@@ -259,90 +267,31 @@ export async function GET(request: Request) {
     } else if (offFood) {
       foodData = offFood
     } else {
-      return error('Product not found', 404)
+      return notFound()
     }
 
     // Don't return regular foods with no nutrition data — let user enter manually.
     // Supplements are still useful for their identity (name/brand/barcode) even
     // when micronutrient mapping yields no data.
-    if (!supplement && isFoodDataEmpty(foodData as Record<string, unknown>)) {
-      return error('Product not found', 404)
-    }
+    const food = toCatalogFood(foodData)
+    if (!food || (!supplement && isFoodDataEmpty(food))) return notFound()
 
     // Return preview without saving — food is persisted only when user logs it
-    const now = new Date().toISOString()
-    return ok({ ...foodData, id: '', created_at: now, updated_at: now })
-  } catch {
-    return unauthorized()
-  }
+    return ok(await toFoodPreview(food))
+  })
 }
 
 /** Persist an external food (barcode or search) when the user logs it */
 export async function POST(request: Request) {
-  try {
-    await resolveUser(request)
-    const body = await request.json()
+  return withUser(request, async () => {
+    const body = await parseBody(request, savePreviewSchema)
+    if (!body.ok) return body.response
 
-    if (!body.name) {
-      return error('Name is required', 400)
-    }
+    // Only the signed server copy is written; client-sent values are ignored
+    const food = await verifyFoodPreview(body.data.catalog_token)
+    if (!food) return error('This food preview has expired. Search or scan again.', 400)
 
-    const admin = createAdminClient()
-
-    // Strip synthetic preview fields before saving
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { id: _id, created_at: _ca, updated_at: _ua, ...foodFields } = body
-
-    // Dedup by barcode if present
-    if (body.barcode) {
-      const { data: existing } = await admin
-        .from('foods')
-        .select('*')
-        .eq('barcode', body.barcode)
-        .single()
-
-      if (existing && !isFoodDataEmpty(existing)) {
-        return ok(existing)
-      }
-
-      if (existing) {
-        // Update the previously cached empty row
-        const { data: updated, error: updateError } = await admin
-          .from('foods')
-          .update(foodFields)
-          .eq('id', existing.id)
-          .select()
-          .single()
-        if (updateError) return error(updateError.message)
-        return ok(updated)
-      }
-    }
-
-    // Dedup by name+brand+source for non-barcode foods
-    if (!body.barcode && body.source && body.source !== 'manual') {
-      const query = admin
-        .from('foods')
-        .select('*')
-        .eq('name', body.name)
-        .eq('source', body.source)
-        .is('user_id', null)
-
-      if (body.brand) query.eq('brand', body.brand)
-      else query.is('brand', null)
-
-      const { data: existing } = await query.single()
-      if (existing) return ok(existing)
-    }
-
-    const { data: newFood, error: insertError } = await admin
-      .from('foods')
-      .insert(foodFields)
-      .select()
-      .single()
-
-    if (insertError) return error(insertError.message)
-    return ok(newFood, 201)
-  } catch {
-    return unauthorized()
-  }
+    const saved = await saveSharedCatalogFood(food)
+    return ok(saved.food, saved.created ? 201 : 200)
+  })
 }

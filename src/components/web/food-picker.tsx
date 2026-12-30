@@ -37,8 +37,10 @@ function SearchPanel({ onSelect }: { onSelect: (food: Food) => void }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Food[]>([])
   const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState('')
 
   const search = useCallback(async (q: string) => {
+    setSearchError('')
     if (q.length < 2) {
       setResults([])
       return
@@ -46,7 +48,12 @@ function SearchPanel({ onSelect }: { onSelect: (food: Food) => void }) {
     setSearching(true)
     try {
       const res = await fetch(`/api/foods/search?q=${encodeURIComponent(q)}`)
-      if (res.ok) setResults(await res.json())
+      if (res.ok) {
+        setResults(await res.json())
+      } else {
+        setResults([])
+        setSearchError((await res.json().catch(() => null))?.error ?? 'Search failed')
+      }
     } finally {
       setSearching(false)
     }
@@ -71,7 +78,10 @@ function SearchPanel({ onSelect }: { onSelect: (food: Food) => void }) {
       </div>
       <div className="space-y-2">
         {searching && <p className="py-4 text-center text-sm text-[#64748b]">Searching...</p>}
-        {!searching && query.length >= 2 && results.length === 0 && (
+        {!searching && searchError && (
+          <p role="alert" className="py-4 text-center text-sm text-[#f59e0b]">{searchError}</p>
+        )}
+        {!searching && !searchError && query.length >= 2 && results.length === 0 && (
           <p className="py-4 text-center text-sm text-[#64748b]">No foods found</p>
         )}
         {results.map((food) => (

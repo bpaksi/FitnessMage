@@ -5,6 +5,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/u
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { toast } from 'sonner'
 import { apiClient } from '@/lib/mobile/api-client'
 import type { DailyLogEntry } from '@/lib/types/log'
 
@@ -47,6 +48,8 @@ export function EditFoodSheet({ entry, open, onClose, onSaved }: EditFoodSheetPr
       })
       onSaved()
       onClose()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to save food')
     } finally {
       setSaving(false)
     }

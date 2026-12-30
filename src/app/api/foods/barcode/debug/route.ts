@@ -1,5 +1,6 @@
-import { resolveUser } from '@/lib/auth/resolve-user'
-import { ok, error, unauthorized } from '@/lib/api/response'
+import { ok, error } from '@/lib/api/response'
+import { withUser } from '@/lib/api/route-helpers'
+import { barcodeSchema, validationMessage } from '@/lib/foods/schema'
 import { barcodeLimiter } from '@/lib/api/rate-limit'
 import { searchUSDA, transformUSDAFood } from '@/lib/external/usda'
 import { searchDSLD, fetchDSLDLabel, transformDSLDFood, pickBestDSLDMatch } from '@/lib/external/dsld'
@@ -29,13 +30,20 @@ function detectSupplement(categories?: string): boolean {
   return !FOOD_KEYWORDS.some((kw) => lower.includes(kw))
 }
 
+/**
+ * Developer diagnostics for barcode matching. Disabled in production builds, and
+ * needs a web session: a linked mobile device is not enough.
+ */
 export async function GET(request: Request) {
-  try {
-    const { userId, supabase } = await resolveUser(request)
-    const { searchParams } = new URL(request.url)
-    const code = searchParams.get('code')
+  if (process.env.NODE_ENV === 'production') return error('Not found', 404)
 
-    if (!code) return error('Barcode is required')
+  return withUser(request, async ({ userId, authMethod, supabase }) => {
+    if (authMethod !== 'session') return error('Web sign-in required', 403)
+
+    const { searchParams } = new URL(request.url)
+    const parsedCode = barcodeSchema.safeParse(searchParams.get('code') ?? '')
+    if (!parsedCode.success) return error(validationMessage(parsedCode.error))
+    const code = parsedCode.data
 
     const rateResult = await barcodeLimiter(userId)
     if (!rateResult.success) return error('Too many requests', 429)
@@ -65,7 +73,8 @@ export async function GET(request: Request) {
         if (offData.status === 1) offProduct = offData.product
       }
     } catch (e) {
-      offRaw = { error: e instanceof Error ? e.message : 'Fetch failed' }
+      console.error(e)
+      offRaw = { error: 'Fetch failed' }
     }
 
     const supplement = detectSupplement(offProduct?.categories as string | undefined)
@@ -89,7 +98,8 @@ export async function GET(request: Request) {
           }
         }
       } catch (e) {
-        dsldSearchResults = { error: e instanceof Error ? e.message : 'DSLD fetch failed' }
+        console.error(e)
+        dsldSearchResults = { error: 'DSLD fetch failed' }
       }
     }
 
@@ -119,7 +129,8 @@ export async function GET(request: Request) {
           }
         }
       } catch (e) {
-        usdaByUpc = { error: e instanceof Error ? e.message : 'USDA fetch failed' }
+        console.error(e)
+        usdaByUpc = { error: 'USDA fetch failed' }
       }
     }
 
@@ -141,7 +152,7 @@ export async function GET(request: Request) {
       code,
       localDb: {
         result: localDbResult,
-        error: dbError?.message ?? null,
+        error: dbError ? 'Lookup failed' : null,
         hasData: !localDbEmpty,
       },
       openFoodFacts: {
@@ -176,7 +187,5 @@ export async function GET(request: Request) {
       }),
       processed,
     })
-  } catch {
-    return unauthorized()
-  }
+  })
 }
