@@ -77,6 +77,7 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
 
           {/* Amount / servings */}
           <AmountInput
+            foodKey={entry.food ? `${entry.food.name}|${entry.food.brand ?? ''}` : undefined}
             servingSize={servingSizeForInput}
             servings={servings}
             onServingsChange={setServings}
@@ -99,7 +100,7 @@ export function EditEntrySheet({ entry, open, onClose, onSave }: EditEntrySheetP
 
           <Button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || servings <= 0}
             className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {saving ? 'Saving...' : 'Save Changes'}

@@ -97,6 +97,7 @@ export function QuantityPicker({
 
           {/* Quantity control */}
           <AmountInput
+            foodKey={`${food.name}|${food.brand ?? ''}`}
             servingSize={food.serving_size}
             servings={servings}
             onServingsChange={setServings}
@@ -124,7 +125,7 @@ export function QuantityPicker({
 
           <Button
             onClick={handleConfirm}
-            disabled={submitting}
+            disabled={submitting || servings <= 0}
             className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {submitting ? 'Adding...' : `Add ${getAmountLabel(food.serving_size, servings)}`}

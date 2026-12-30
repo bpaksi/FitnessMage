@@ -61,7 +61,7 @@ function Day() {
         target={8}
         onAdd={() => {
           setWater((w) => w + 1)
-          showUndoableToast('Added 1 glass of water', () => setWater((w) => w - 1))
+          showUndoableToast('Added 1 cup of water', () => setWater((w) => w - 1))
         }}
       />
       <Toaster position="top-center" />
@@ -86,9 +86,9 @@ export const UndoWater: Story = {
     const canvas = within(canvasElement)
     const add = canvas.getByRole('button', { name: /Add water/ })
     await userEvent.click(add)
-    await expect(add).toHaveTextContent('5 of 8 glasses · 62%')
+    await expect(add).toHaveTextContent('5 of 8 cups · 62%')
     await userEvent.click(await within(document.body).findByRole('button', { name: 'Undo' }))
-    await expect(add).toHaveTextContent('4 of 8 glasses · 50%')
+    await expect(add).toHaveTextContent('4 of 8 cups · 50%')
   },
 }
 

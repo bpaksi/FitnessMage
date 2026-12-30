@@ -74,7 +74,7 @@ export function DailyGoalsSection({ goals, savedGoals, onGoalsChange, onSave }: 
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="goal-water" className="text-muted-foreground">Water (glasses)</Label>
+            <Label htmlFor="goal-water" className="text-muted-foreground">Water (cups)</Label>
             <Input
               id="goal-water"
               type="number"
@@ -82,6 +82,23 @@ export function DailyGoalsSection({ goals, savedGoals, onGoalsChange, onSave }: 
               onChange={(e) => handleInputChange('water', +e.target.value)}
               className="bg-background text-foreground"
             />
+            <div className="flex gap-2">
+              {[
+                { label: 'Half gallon', cups: 8 },
+                { label: 'Gallon', cups: 16 },
+              ].map((preset) => (
+                <Button
+                  key={preset.cups}
+                  type="button"
+                  variant="outline"
+                  aria-pressed={goals.water === preset.cups}
+                  onClick={() => handleInputChange('water', preset.cups)}
+                  className="min-h-11 text-xs text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary aria-pressed:underline"
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
 
